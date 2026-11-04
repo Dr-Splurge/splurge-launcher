@@ -184,6 +184,12 @@ export default function UnifiedGameDetail() {
             )}
             {meta?.deck > 0 && <DeckBadge category={meta.deck} />}
             {meta?.protondb && <ProtonBadge {...meta.protondb} />}
+            {meta?.steam_appid && (
+              <button onClick={() => window.api.openSite(`https://store.steampowered.com/app/${meta.steam_appid}/`)}
+                className="px-3 py-1 rounded-full text-xs bg-[#1b2838] text-[#66c0f4] hover:bg-[#2a475e] transition-colors">
+                View on Steam ↗
+              </button>
+            )}
           </div>
 
           {/* Genres */}

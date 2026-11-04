@@ -23,6 +23,7 @@ export interface GameMetadata {
   protondb: { tier: string; total: number } | null
   // Steam's own Steam Deck rating: 3 Verified, 2 Playable, 1 Unsupported, 0 unknown; only looked up on Linux.
   deck: number | null
+  steam_appid: number
 }
 
 async function deckRating(appId: number) {
@@ -124,6 +125,7 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
       requirements_min: safeHtml(data.pc_requirements?.minimum),
       requirements_rec: safeHtml(data.pc_requirements?.recommended),
       protondb,
+      steam_appid: item.id,
       deck,
     }
   } catch {
