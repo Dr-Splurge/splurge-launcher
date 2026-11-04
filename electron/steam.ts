@@ -6,7 +6,7 @@ import path from 'path'
 import { isLinux } from './launch'
 
 // Steam Deck: each installed game gets its own Steam entry (Library > Non-Steam) with its store artwork, so it
-// starts straight from Game Mode. The entry runs this app with `--launch <id>`, which starts the game through Proton.
+// starts straight from Game Mode.
 
 const desktopFile = (gameId: string) => path.join(os.homedir(), '.local/share/applications', `urge-${gameId}.desktop`)
 const steamRoot = () => [path.join(os.homedir(), '.steam/steam'), path.join(os.homedir(), '.local/share/Steam')]
@@ -45,24 +45,32 @@ async function addArtwork(id: number, steamAppId: number) {
   }
 }
 
-export async function addToSteam(gameId: string, title: string, steamAppId: number | null) {
+// The Steam entry starts the game's own .exe directly (Steam runs it with Proton when that's on for the entry).
+export async function addToSteam(gameId: string, title: string, exe: string, steamAppId: number | null) {
   if (!isLinux) return
-  // The launch script next to the app (see scripts/pack-linux.js), so games started from Steam avoid the same freeze.
-  const script = path.join(path.dirname(process.execPath), 'urge-to-splurge')
-  const exe = fs.existsSync(script) ? script : process.execPath
+  const name = title.replace(/[\r\n]/g, ' ')
   const file = desktopFile(gameId)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=${title.replace(/\n/g, ' ')}\nExec="${exe}" --launch ${gameId}\nIcon=${path.join(path.dirname(exe), 'icon.png')}\nCategories=Game;\n`)
+  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=${name}\nExec="${exe}"\nPath=${path.dirname(exe)}\nIcon=${path.join(path.dirname(process.execPath), 'icon.png')}\nCategories=Game;\n`)
   fs.chmodSync(file, 0o755)
   // steamos-add-to-steam is SteamOS's own "Add to Steam"; elsewhere Steam's addnonsteamgame link does the same.
   const tool = ['/usr/bin/steamos-add-to-steam', '/usr/local/bin/steamos-add-to-steam'].find(fs.existsSync)
   const p = tool ? spawn(tool, [file], { stdio: 'ignore' }) : spawn('steam', [`steam://addnonsteamgame/${encodeURIComponent(file)}`], { stdio: 'ignore', detached: true })
   p.on('error', () => {})
-  if (steamAppId) await addArtwork(shortcutId(exe, title), steamAppId).catch(() => {})
+  if (steamAppId) await addArtwork(shortcutId(exe, name), steamAppId).catch(() => {})
 }
 
 // Steam can't remove a shortcut while it's running, so this removes the app-menu entry; the Steam entry stays
 // until it's removed in Steam (it just won't start anything any more).
 export function removeFromSteam(gameId: string) {
   if (isLinux) fs.rmSync(desktopFile(gameId), { force: true })
+}
+
+// Games whose Steam entry was made the old way (it opened this app instead of the game) get a new entry that
+// starts the game's .exe, once. Returns the ids that need one.
+export function needsNewSteamEntry(gameIds: string[]) {
+  if (!isLinux) return []
+  return gameIds.filter(id => {
+    try { return fs.readFileSync(desktopFile(id), 'utf8').includes('--launch') } catch { return false }
+  })
 }

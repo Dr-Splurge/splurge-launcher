@@ -8,7 +8,7 @@ import { Database } from './database'
 import { fetchPage } from './scrapers/http'
 import { HUMAN_CHECK, PAGE_STEPS, hostLabel, linksFromBrowser, tierOf } from './auto-download'
 import { findExe, installGame, rankExes } from './installer'
-import { addToSteam, removeFromSteam } from './steam'
+import { addToSteam, needsNewSteamEntry, removeFromSteam } from './steam'
 import { findSteamAppId } from './metadata'
 
 interface ActiveDownload {
@@ -116,6 +116,11 @@ export class DownloadManager {
     // Library games still missing their .exe get one, one at a time in the background.
     ;(async () => {
       for (const g of this.db.getAllGames()) if (!g.exe_path) await this.autoExe(g.id).catch(() => {})
+      // Deck: games whose Steam entry opened this app instead of the game get a new entry that works.
+      for (const id of needsNewSteamEntry(this.db.getAllGames().filter(g => g.exe_path).map(g => g.id))) {
+        const g = this.db.getGame(id)!
+        await addToSteam(id, g.title, g.exe_path!, await findSteamAppId(g.title)).catch(() => {})
+      }
     })()
   }
 
@@ -133,7 +138,7 @@ export class DownloadManager {
       .catch(() => { note("Couldn't install the game. Pick its .exe in the Library."); return null })
     if (!exe) return
     this.db.updateGame(dl.game_id, { exe_path: exe })
-    addToSteam(dl.game_id, game.title, await findSteamAppId(game.title)).catch(() => {})
+    addToSteam(dl.game_id, game.title, exe, await findSteamAppId(game.title)).catch(() => {})
   }
 
   private listen(mainWin: BrowserWindow) {

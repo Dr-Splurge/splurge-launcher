@@ -53,7 +53,9 @@ app.whenReady().then(async () => {
   if (launchId) {
     const game = db.getGame(launchId)
     if (!game?.exe_path) return app.quit()
-    return launch(game.exe_path, game.id, () => app.quit(), game.launch_options, game.proton).catch(() => app.quit())
+    // On Windows the game runs on its own once opened, so the app can go straight away.
+    return launch(game.exe_path, game.id, () => app.quit(), game.launch_options, game.proton)
+      .then(() => { if (!isLinux) app.quit() }, () => app.quit())
   }
   downloadManager = new DownloadManager(db)
   scraperRegistry = new ScraperRegistry()
