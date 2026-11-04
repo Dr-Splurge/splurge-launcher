@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Glyph } from './Glyph'
+
+export const links = [
+  { to: '/', label: 'Home' },
+  { to: '/library', label: 'Library' },
+  { to: '/all', label: 'All Games' },
+  { to: '/search', label: 'Search' },
+  { to: '/categories', label: 'Categories' },
+  { to: '/downloads', label: 'Downloads' },
+  { to: '/settings', label: 'Settings' },
+]
+
+export const tabIndexFor = (path: string) =>
+  Math.max(0, links.findIndex(l => (l.to === '/' ? path === '/' : path.startsWith(l.to))))
+
+const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
+
+function Clock() {
+  const [now, setNow] = useState(new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15000)
+    return () => clearInterval(t)
+  }, [])
+  return <span className="text-sm text-gray-300 tabular-nums whitespace-nowrap">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+}
+
+// Big Picture style top bar: page tabs (LB / RB to switch), clock, window buttons. Drag it to move the window.
+export function TopBar() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const step = (by: number) => navigate(links[(tabIndexFor(pathname) + by + links.length) % links.length].to)
+
+  return (
+    <nav className="relative z-20 flex items-center h-16 px-6 gap-6 select-none bg-gradient-to-b from-black/50 to-transparent"
+      style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
+      <span className="font-black tracking-widest text-sm text-white/90 w-44">
+        URGE <span className="text-accent">TO</span> SPLURGE
+      </span>
+
+      <div className="flex-1 flex items-center justify-center gap-1" style={noDrag}>
+        <button tabIndex={-1} onClick={() => step(-1)} className="mr-2 opacity-70 hover:opacity-100" title="Previous tab">
+          <Glyph k="LB" />
+        </button>
+        {links.map(({ to, label }) => (
+          <NavLink key={to} to={to} end={to === '/'}
+            className={({ isActive }) =>
+              `relative px-3.5 py-2 rounded-md text-[0.95rem] font-semibold tracking-wide whitespace-nowrap transition-colors ${
+                isActive ? 'text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'
+              }`}>
+            {({ isActive }) => (
+              <>
+                {label}
+                {isActive && <span className="absolute left-3 right-3 -bottom-1 h-[3px] rounded-full bg-accent" />}
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button tabIndex={-1} onClick={() => step(1)} className="ml-2 opacity-70 hover:opacity-100" title="Next tab">
+          <Glyph k="RB" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-4 w-44 justify-end" style={noDrag}>
+        <Clock />
+        <div className="flex -mr-3">
+          {[
+            { on: () => window.api.minimize(), icon: <rect y="4.5" width="10" height="1" fill="currentColor" />, hover: 'hover:bg-white/10', name: 'Minimize' },
+            { on: () => window.api.maximize(), icon: <rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor" />, hover: 'hover:bg-white/10', name: 'Maximize' },
+            { on: () => window.api.close(), icon: <path d="M0 0l10 10M10 0L0 10" stroke="currentColor" strokeWidth="1.2" />, hover: 'hover:bg-red-500/80', name: 'Close' },
+          ].map(b => (
+            <button key={b.name} tabIndex={-1} title={b.name} onClick={b.on}
+              className={`w-10 h-9 flex items-center justify-center rounded text-gray-300 transition-colors ${b.hover}`}>
+              <svg width="10" height="10" viewBox="0 0 10 10">{b.icon}</svg>
+            </button>
+          ))}
+        </div>
+      </div>
+    </nav>
+  )
+}

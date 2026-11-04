@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react'
+import type { SiteInfo } from '../types'
+
+export function Settings() {
+  const [settings, setSettings] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState(false)
+  const [sites, setSites] = useState<SiteInfo[]>([])
+  const [newUrl, setNewUrl] = useState('')
+  const [newName, setNewName] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [siteMsg, setSiteMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    if (!window.api) return
+    window.api.getSettings().then(setSettings)
+    window.api.listSites().then(setSites)
+  }, [])
+
+  const handleAddSite = async () => {
+    if (!newUrl.trim() || adding) return
+    setAdding(true)
+    setSiteMsg(null)
+    const r = await window.api.addSite(newUrl, newName)
+    setAdding(false)
+    if (r.ok) {
+      setSiteMsg({ ok: true, text: `Added — found ${r.count} games. They'll show on the home page.` })
+      setNewUrl('')
+      setNewName('')
+      setSites(await window.api.listSites())
+    } else {
+      setSiteMsg({ ok: false, text: r.error || 'Could not add that site.' })
+    }
+  }
+
+  const handleRemoveSite = async (key: string) => {
+    await window.api.removeSite(key)
+    setSites(await window.api.listSites())
+  }
+
+  const handleChange = async (key: string, value: string) => {
+    setSettings(s => ({ ...s, [key]: value }))
+    await window.api.setSetting(key, value)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleSelectDownloadPath = async () => {
+    const folder = await window.api.selectFolder()
+    if (folder) handleChange('download_path', folder)
+  }
+
+  return (
+    <div className="max-w-3xl">
+      <h1 className="text-3xl font-bold mb-6">Settings</h1>
+
+      <div className="space-y-6">
+        <div>
+          <label className="block text-sm font-medium mb-2">Download Location</label>
+          <div className="flex gap-3">
+            <input
+              type="text"
+              value={settings.download_path || ''}
+              readOnly
+              className="flex-1 bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white"
+            />
+            <button onClick={handleSelectDownloadPath}
+              className="px-5 py-3 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm transition-colors">
+              Browse
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Max Concurrent Downloads</label>
+          <select
+            value={settings.max_concurrent_downloads || '2'}
+            onChange={e => handleChange('max_concurrent_downloads', e.target.value)}
+            className="bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white"
+          >
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Game Sites</label>
+          <div className="space-y-2 mb-3">
+            {sites.map(s => (
+              <div key={s.key} className="flex items-center gap-3 bg-surface/80 border border-white/10 rounded-lg px-4 py-2">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-white truncate">{s.name}</p>
+                  <p className="text-xs text-muted truncate">{s.url}</p>
+                </div>
+                {s.custom ? (
+                  <button onClick={() => handleRemoveSite(s.key)}
+                    className="px-3 py-1 text-xs rounded-lg border border-white/10 hover:bg-red-500/20 hover:text-red-300 transition-colors">
+                    Remove
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted">Built-in</span>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-3">
+            <input
+              type="text"
+              value={newUrl}
+              onChange={e => setNewUrl(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleAddSite()}
+              placeholder="Site address, e.g. example.com"
+              className="flex-1 bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white placeholder-muted"
+            />
+            <input
+              type="text"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleAddSite()}
+              placeholder="Name (optional)"
+              className="w-40 bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white placeholder-muted"
+            />
+            <button onClick={handleAddSite} disabled={adding || !newUrl.trim()}
+              className="px-5 py-3 bg-accent hover:bg-accent/80 disabled:opacity-50 rounded-lg text-sm text-white transition-colors">
+              {adding ? 'Checking…' : 'Add Site'}
+            </button>
+          </div>
+          {siteMsg && (
+            <p className={`text-sm mt-2 ${siteMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{siteMsg.text}</p>
+          )}
+        </div>
+
+        {saved && (
+          <p className="text-green-400 text-sm">Settings saved</p>
+        )}
+      </div>
+    </div>
+  )
+}

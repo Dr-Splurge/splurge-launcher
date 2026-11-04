@@ -1,0 +1,33 @@
+appId: com.urgetosplurge.app
+productName: Urge to Splurge
+directories:
+  buildResources: build
+  output: release
+files:
+  - dist/**
+  - dist-electron/**
+  - node_modules/**
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  shortcutName: Urge to Splurge
+asar: true
+asarUnpack:
+  - node_modules/7zip-bin/win/x64/**
+  - node_modules/7zip-bin/linux/x64/**
+# SteamOS / Steam Deck. Built as a plain folder (AppImage can't be made on Windows); scripts/pack-linux.js
+# turns it into a .tar.gz with an install script.
+linux:
+  target: dir
+  executableName: urge-to-splurge
+  category: Game
+  icon: build/icon.png

@@ -1,0 +1,50 @@
+// Packs release-linux/linux-unpacked (plus install.sh) into UrgeToSplurge-SteamOS.tar.gz with an install script.
+// Windows has no Unix file permissions, so they're set here: programs and libraries executable, the rest not.
+const fs = require('fs')
+const path = require('path')
+const tar = require('tar')
+
+const out = path.resolve(__dirname, '..', process.argv[2] || 'release-linux')
+// Packed straight from the build folder (copies of app.asar get locked by Windows right after they're made).
+const stage = path.join(out, 'linux-unpacked')
+const icon = [path.join(__dirname, '..', 'build', 'icon.png'),
+  require.resolve('app-builder-lib/templates/icons/electron-linux/256x256.png')].find(fs.existsSync)
+fs.copyFileSync(icon, path.join(stage, 'icon.png'))
+
+fs.writeFileSync(path.join(stage, 'install.sh'), `#!/bin/bash
+# Installs Urge to Splurge for this user, adds it to the app menu and to Steam (so it shows in Game Mode).
+set -e
+here="$(cd "$(dirname "$0")" && pwd)"
+dest="$HOME/Applications/UrgeToSplurge"
+rm -rf "$dest"
+mkdir -p "$dest" "$HOME/.local/share/applications"
+cp -a "$here/." "$dest/"
+desktop="$HOME/.local/share/applications/urge-to-splurge.desktop"
+cat > "$desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Urge to Splurge
+Exec="$dest/urge-to-splurge" %U
+Icon=$dest/icon.png
+Categories=Game;
+EOF
+chmod +x "$desktop"
+if command -v steamos-add-to-steam >/dev/null; then
+  steamos-add-to-steam "$desktop" && echo "Added to Steam."
+else
+  echo "In Steam, choose Games > Add a Non-Steam Game to My Library and tick Urge to Splurge."
+fi
+echo "Installed. In Game Mode it's in your Library under Non-Steam."
+read -n 1 -s -r -p "Press any key to close" || true
+`.replace(/\r\n/g, '\n'))
+
+const executable = p => /(^|\/)(urge-to-splurge|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)
+const file = path.join(out, 'UrgeToSplurge-SteamOS.tar.gz')
+tar.c({
+  gzip: true, cwd: stage, prefix: 'UrgeToSplurge', portable: true, file,
+  filter: (p, stat) => {
+    const unixPath = p.replace(/\\/g, '/')
+    stat.mode = stat.isDirectory() ? 0o40755 : executable(unixPath) ? 0o100755 : 0o100644
+    return true
+  },
+}, fs.readdirSync(stage)).then(() => console.log('packed', file, Math.round(fs.statSync(file).size / 1048576) + 'MB'))

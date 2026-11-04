@@ -1,0 +1,85 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { SearchResult } from '../types'
+import { deduplicateLocal } from '../utils/dedup'
+import { GameTile } from '../components/GameTile'
+import { Glyph } from '../components/Glyph'
+
+export function Search() {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<SearchResult[]>([])
+  const [loading, setLoading] = useState(false)
+  const [searched, setSearched] = useState(false)
+  const [covers, setCovers] = useState<Record<string, string>>({})
+
+  const doSearch = async () => {
+    if (!query.trim()) return
+    setLoading(true)
+    setSearched(true)
+    try {
+      setResults(await window.api.search(query))
+    } catch (err) {
+      console.error('Search failed:', err)
+    }
+    setLoading(false)
+  }
+
+  const games = useMemo(() => deduplicateLocal(results), [results])
+
+  useEffect(() => {
+    const need = games.filter(g => !g.cover_url).slice(0, 40).map(g => g.title)
+    if (need.length && window.api) window.api.batchGetCovers(need).then(setCovers).catch(() => {})
+  }, [games])
+
+  return (
+    <div>
+      <h1 className="text-3xl font-bold mb-6">Search</h1>
+
+      <div className="flex gap-3 mb-8 max-w-4xl">
+        <input
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && doSearch()}
+          placeholder="Search every site…"
+          className="flex-1 bg-surface/80 border border-white/10 rounded-md px-5 py-4 text-lg text-white placeholder-muted focus:border-accent transition-colors"
+        />
+        <button onClick={doSearch} disabled={loading}
+          className="px-8 py-4 bg-accent hover:bg-accent-hover disabled:opacity-50 rounded-md font-semibold text-lg transition-colors">
+          {loading ? 'Searching…' : 'Search'}
+        </button>
+      </div>
+
+      {!searched && (
+        <p className="flex items-center gap-2 text-muted">
+          With a controller, select the box and press <Glyph k="A" /> to type.
+        </p>
+      )}
+
+      {loading && (
+        <div className="flex items-center gap-3 text-gray-300 py-8">
+          <div className="w-6 h-6 border-[3px] border-accent/30 border-t-accent rounded-full animate-spin" />
+          Searching every site…
+        </div>
+      )}
+
+      {!loading && searched && games.length === 0 && (
+        <div className="text-center text-muted py-12">No results found for "{query}"</div>
+      )}
+
+      {!loading && games.length > 0 && (
+        <>
+          <p className="text-muted mb-4">{games.length} game{games.length > 1 ? 's' : ''} found</p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
+            {games.map(g => (
+              <GameTile key={g.id} title={g.title} cover={g.cover_url || covers[g.title] || null}
+                subtitle={g.sources.map(s => s.site).join(', ')}
+                onClick={() => navigate(`/unified/${g.id}`, { state: g })} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

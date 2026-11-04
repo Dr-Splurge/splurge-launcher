@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { links, tabIndexFor } from '../components/TopBar'
+
+// Standard gamepad layout (Xbox names; PlayStation is the same positions).
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const REPEAT_DELAY = 400
+const REPEAT_EVERY = 110
+
+type Dir = 'up' | 'down' | 'left' | 'right'
+
+const setNativeValue = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value)
+  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
+}
+export { setNativeValue }
+
+const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+
+// A popup (screenshot viewer, on-screen keyboard) keeps the controller inside it.
+const scope = (): ParentNode => [...document.querySelectorAll('[data-gamepad-trap]')].pop() || document
+
+function candidates(): HTMLElement[] {
+  return [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => {
+    if (el.getAttribute('tabindex') === '-1') return false // mouse-only buttons (window controls, LB/RB hints)
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+  })
+}
+
+function focusEl(el: HTMLElement | undefined) {
+  if (!el) return
+  el.focus({ preventScroll: true })
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+}
+
+const region = (el: Element) => el.closest('nav, main, [data-gamepad-trap]')
+
+// Where the controller was on each page, so going back returns to the same game.
+const memory = new Map<string, number>()
+let last: HTMLElement | null = null
+
+// Focuses the remembered spot on this page, or its first item. Retries while the page is still loading.
+function restore(tries = 6) {
+  const cur = document.activeElement
+  if (cur && cur !== document.body && candidates().includes(cur as HTMLElement)) return
+  const items = candidates()
+  const i = memory.get(location.hash)
+  if (i != null && !items[i] && tries > 0) return void setTimeout(() => restore(tries - 1), 300)
+  focusEl((i != null && items[i]) || items.find(el => el.closest('main')) || items[0])
+}
+
+// Picks the closest element in the pressed direction, preferring ones lined up with the current one.
+// Moves stay in the same area (tab bar or page); up from the top of a page reaches the tabs.
+// Left/right only move along the same row.
+function move(dir: Dir, last: HTMLElement | null) {
+  const items = candidates()
+  const cur = document.activeElement as HTMLElement | null
+  if (!cur || !items.includes(cur)) {
+    if (last && items.includes(last)) return focusEl(last)
+    return restore(0)
+  }
+  const vertical = dir === 'up' || dir === 'down'
+  const area = region(cur)
+  const pick = (anyArea: boolean) => best(cur, dir, items.filter(el => anyArea || region(el) === area))
+  focusEl(pick(false) || (vertical ? pick(true) : undefined))
+}
+
+function best(cur: HTMLElement, dir: Dir, items: HTMLElement[]) {
+  const vertical = dir === 'up' || dir === 'down'
+  const a = cur.getBoundingClientRect()
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2
+  const ahead: { el: HTMLElement; main: number; score: number }[] = []
+  for (const el of items) {
+    if (el === cur) continue
+    const r = el.getBoundingClientRect()
+    const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay
+    // main: distance ahead; cross: sideways gap (0 when the two overlap, e.g. same row or column)
+    const gapX = Math.max(0, r.left - a.right, a.left - r.right), gapY = Math.max(0, r.top - a.bottom, a.top - r.bottom)
+    const [main, cross] =
+      dir === 'right' ? [r.left - a.right, gapY] : dir === 'left' ? [a.left - r.right, gapY]
+      : dir === 'down' ? [r.top - a.bottom, gapX] : [a.top - r.bottom, gapX]
+    const isAhead = dir === 'right' ? dx > 1 : dir === 'left' ? dx < -1 : dir === 'down' ? dy > 1 : dy < -1
+    if (!isAhead || main < -Math.min(a.width, a.height) / 2 || (!vertical && cross > 0)) continue
+    ahead.push({ el, main: Math.max(0, main), score: cross + Math.abs(vertical ? dx : dy) * 0.01 })
+  }
+  // Nearest row (or column) first, then the item in it that lines up best.
+  const nearest = Math.min(...ahead.map(c => c.main))
+  return ahead.filter(c => c.main <= nearest + 30).sort((x, y) => x.score - y.score)[0]?.el
+}
+
+function scrollArea(): HTMLElement | null {
+  let el = document.activeElement as HTMLElement | null
+  while (el && el !== document.body) {
+    if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el
+    el = el.parentElement
+  }
+  return document.querySelector<HTMLElement>('main')
+}
+
+// Lets the whole app be used with a controller: D-pad/left stick moves, A selects, B goes back,
+// LB/RB switch pages, right stick scrolls. Returns whether a controller is being used.
+export function useGamepad() {
+  const navigateNow = useNavigate()
+  const pageKey = useLocation().key
+  const nav = useRef(navigateNow)
+  nav.current = navigateNow
+  const [active, setActive] = useState(false)
+
+  useEffect(() => {
+    const navigate = (to: any) => nav.current(to)
+    const prev: boolean[] = []
+    let held: Dir | null = null, heldSince = 0, lastRepeat = 0
+    let frame = 0
+
+    const markActive = () => {
+      if (!document.documentElement.dataset.gamepad) {
+        document.documentElement.dataset.gamepad = '1'
+        setActive(true)
+      }
+    }
+    const onMouse = () => {
+      if (!document.documentElement.dataset.gamepad) return
+      delete document.documentElement.dataset.gamepad
+      setActive(false)
+    }
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof HTMLElement) || !e.target.matches(FOCUSABLE)) return
+      last = e.target
+      const i = candidates().indexOf(e.target)
+      if (i >= 0 && !e.target.closest('[data-gamepad-trap]')) memory.set(window.location.hash, i)
+    }
+
+    const direction = (dir: Dir) => {
+      const el = document.activeElement as HTMLElement | null
+      // Some popups (the screenshot viewer) use arrow keys themselves.
+      if (el?.closest('[data-gamepad-keys]')) return key(el, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[dir])
+      move(dir, last)
+    }
+
+    const press = (b: number) => {
+      const el = document.activeElement as HTMLElement | null
+      const inPopup = !!el?.closest('[data-gamepad-trap]')
+      if (b === A && el && el !== document.body) {
+        if (el.matches('[data-gamepad-keys]')) return
+        if (el instanceof HTMLSelectElement) {
+          setNativeValue(el, el.options[(el.selectedIndex + 1) % el.options.length].value)
+        } else if (el instanceof HTMLInputElement && /text|search|url|email|number|^$/.test(el.type) || el instanceof HTMLTextAreaElement) {
+          window.dispatchEvent(new CustomEvent('gamepad-keyboard', { detail: el }))
+        } else {
+          el.click()
+        }
+      } else if (b === A) {
+        move('down', last)
+      } else if (b === B) {
+        if (inPopup) key(el!, 'Escape')
+        else navigate(-1)
+      } else if (b === X && inPopup) {
+        key(el!, 'Backspace')
+      } else if (b === START && inPopup) {
+        key(el!, 'Enter')
+      } else if (b === Y && !inPopup) {
+        navigate('/search')
+      } else if (b === LB || b === RB) {
+        const i = tabIndexFor(window.location.hash.slice(1) || '/')
+        navigate(links[(i + (b === RB ? 1 : links.length - 1)) % links.length].to)
+      }
+    }
+
+    const loop = () => {
+      frame = requestAnimationFrame(loop)
+      // A download or Collect window in front has its own controller support.
+      if (!document.hasFocus()) return
+      const pad = [...navigator.getGamepads()].find(p => p?.connected)
+      if (!pad) return
+      const btn = (i: number) => !!pad.buttons[i]?.pressed
+      const [lx = 0, ly = 0, , ry = 0] = pad.axes
+
+      for (const b of [A, B, X, Y, LB, RB, START]) {
+        if (btn(b) && !prev[b]) { markActive(); press(b) }
+        prev[b] = btn(b)
+      }
+
+      const dir: Dir | null =
+        btn(UP) || ly < -0.5 ? 'up' : btn(DOWN) || ly > 0.5 ? 'down'
+        : btn(LEFT) || lx < -0.5 ? 'left' : btn(RIGHT) || lx > 0.5 ? 'right' : null
+      const now = performance.now()
+      if (dir !== held) {
+        held = dir
+        heldSince = lastRepeat = now
+        if (dir) { markActive(); direction(dir) }
+      } else if (dir && now - heldSince > REPEAT_DELAY && now - lastRepeat > REPEAT_EVERY) {
+        lastRepeat = now
+        direction(dir)
+      }
+
+      if (Math.abs(ry) > 0.2) {
+        markActive()
+        scrollArea()?.scrollBy(0, ry * 22)
+      }
+    }
+
+    frame = requestAnimationFrame(loop)
+    window.addEventListener('mousemove', onMouse)
+    window.addEventListener('mousedown', onMouse)
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('mousemove', onMouse)
+      window.removeEventListener('mousedown', onMouse)
+      document.removeEventListener('focusin', onFocus)
+    }
+  }, [])
+
+  // On a new page, put the controller back where it was (or on the first item).
+  useEffect(() => {
+    last = null
+    if (document.documentElement.dataset.gamepad) setTimeout(restore, 300)
+  }, [pageKey])
+
+  return active
+}

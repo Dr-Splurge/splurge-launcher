@@ -1,0 +1,258 @@
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import path from 'path'
+import { Database } from './database'
+import { DownloadManager, type GameInfo } from './download-manager'
+import { ScraperRegistry } from './scrapers/registry'
+import { getMetadata, batchGetCovers } from './metadata'
+import { createGenericScraper } from './scrapers/generic'
+import { Catalog } from './catalog'
+import { Features, FEATURES } from './features'
+import { enableAdblock } from './adblock'
+import { launch, isLinux, inGameMode } from './launch'
+
+let mainWindow: BrowserWindow | null = null
+let db: Database
+let downloadManager: DownloadManager
+let scraperRegistry: ScraperRegistry
+let catalog: Catalog
+let features: Features
+
+const DIST = path.join(__dirname, '../dist')
+const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
+    frame: false,
+    fullscreen: inGameMode, // Steam Deck Game Mode shows one full-screen window at a time
+    backgroundColor: '#0d0816',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+
+  if (VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(VITE_DEV_SERVER_URL)
+  } else {
+    mainWindow.loadFile(path.join(DIST, 'index.html'))
+  }
+}
+
+app.whenReady().then(async () => {
+  db = new Database()
+  await db.waitReady()
+  downloadManager = new DownloadManager(db)
+  scraperRegistry = new ScraperRegistry()
+  for (const s of getCustomSites()) {
+    scraperRegistry.add(`custom:${s.url}`, createGenericScraper(s.name, s.url))
+  }
+
+  features = new Features()
+  catalog = new Catalog(() => scraperRegistry.entries(), status => mainWindow?.webContents.send('catalog:progress', status))
+
+  registerIpcHandlers()
+  registerPadHandlers()
+  createWindow()
+  downloadManager.start(mainWindow!)
+  catalog.refreshAll()
+  features.refresh()
+  setInterval(() => {
+    catalog.refreshAll()
+    features.refresh()
+  }, 60 * 60 * 1000)
+})
+
+app.on('window-all-closed', () => {
+  app.quit()
+})
+
+// Controller support in website windows: pad-preload.ts runs in every page of the hosts session and asks for
+// real mouse clicks/scrolls at its pointer, which work on anything on the page (including frames).
+function registerPadHandlers() {
+  const hosts = session.fromPartition('persist:hosts')
+  hosts.setPreloads([path.join(__dirname, 'pad-preload.js')])
+  enableAdblock(hosts).catch(e => console.error('adblock', e))
+  const fromHosts = (e: Electron.IpcMainEvent) => e.sender.session === hosts
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0)
+
+  ipcMain.on('pad:click', (e, x, y) => {
+    if (!fromHosts(e)) return
+    const z = e.sender.getZoomFactor()
+    const at = { x: Math.round(num(x) * z), y: Math.round(num(y) * z) }
+    e.sender.sendInputEvent({ type: 'mouseMove', ...at })
+    e.sender.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...at })
+    e.sender.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...at })
+  })
+  ipcMain.on('pad:scroll', (e, x, y, dy) => {
+    if (!fromHosts(e)) return
+    const z = e.sender.getZoomFactor()
+    e.sender.sendInputEvent({ type: 'mouseWheel', x: Math.round(num(x) * z), y: Math.round(num(y) * z), deltaX: 0, deltaY: Math.max(-200, Math.min(200, num(dy))) })
+  })
+  ipcMain.on('pad:close', e => {
+    if (fromHosts(e)) BrowserWindow.fromWebContents(e.sender)?.close()
+  })
+}
+
+type CustomSite = { name: string; url: string }
+
+function getCustomSites(): CustomSite[] {
+  try { return JSON.parse(db.getSettings().custom_sites || '[]') } catch { return [] }
+}
+
+function registerIpcHandlers() {
+  // Sites
+  ipcMain.handle('sites:list', () => scraperRegistry.getSiteNames())
+  ipcMain.handle('sites:add', async (_, rawUrl: string, rawName?: string) => {
+    let url: URL
+    try {
+      url = new URL(/^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : `https://${rawUrl.trim()}`)
+    } catch {
+      return { ok: false, error: "That doesn't look like a web address." }
+    }
+    const sites = getCustomSites()
+    if (scraperRegistry.getSiteNames().some(s => new URL(s.url).hostname === url.hostname)) {
+      return { ok: false, error: 'That site is already in the list.' }
+    }
+    const name = rawName?.trim() || url.hostname.replace(/^www\./, '')
+    const scraper = createGenericScraper(name, url.href)
+    let count = 0
+    try {
+      const sections = await scraper.getHomepage!()
+      count = sections.reduce((n, s) => n + s.games.length, 0)
+    } catch {
+      return { ok: false, error: "Couldn't open that site. It may be down or blocking the app." }
+    }
+    if (!count) return { ok: false, error: "Couldn't find any games on that page." }
+    scraperRegistry.add(`custom:${url.href}`, scraper)
+    db.setSetting('custom_sites', JSON.stringify([...sites, { name, url: url.href }]))
+    catalog.crawl(scraper)
+    return { ok: true, count }
+  })
+  ipcMain.handle('sites:remove', (_, key: string) => {
+    if (!key.startsWith('custom:')) return
+    const name = scraperRegistry.get(key)?.name
+    scraperRegistry.remove(key)
+    if (name) catalog.forget(name)
+    const url = key.slice('custom:'.length)
+    db.setSetting('custom_sites', JSON.stringify(getCustomSites().filter(s => s.url !== url)))
+  })
+
+  // Window controls
+  ipcMain.on('window:minimize', () => mainWindow?.minimize())
+  ipcMain.on('window:maximize', () => {
+    if (mainWindow?.isMaximized()) mainWindow.unmaximize()
+    else mainWindow?.maximize()
+  })
+  ipcMain.on('window:close', () => mainWindow?.close())
+
+  // Library
+  ipcMain.handle('library:getAll', () => db.getAllGames())
+  ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
+  ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
+  ipcMain.handle('library:setExePath', (_, id: string, exePath: string) => {
+    db.updateGame(id, { exe_path: exePath })
+    return db.getGame(id)
+  })
+  ipcMain.handle('library:launch', async (_, id: string) => {
+    const game = db.getGame(id)
+    if (!game?.exe_path) throw new Error('No executable path set')
+    // On the Deck the app steps aside while the game runs and comes back when it closes.
+    await launch(game.exe_path, id, () => { mainWindow?.show(); mainWindow?.focus() })
+    if (isLinux) mainWindow?.hide()
+    db.updateGame(id, { last_played: new Date().toISOString() })
+  })
+
+  // Search
+  ipcMain.handle('search:query', async (_, query: string, sites?: string[]) => {
+    const live = await scraperRegistry.search(query, sites)
+    const seen = new Set(live.map(g => g.url))
+    return [...live, ...catalog.search(query).filter(g => !seen.has(g.url))]
+  })
+  ipcMain.handle('catalog:get', () => catalog.getAll())
+  ipcMain.handle('catalog:status', () => catalog.status())
+  ipcMain.handle('catalog:trending', (_, limit?: number) => features.trending(catalog.getAll(), Math.min(Number(limit) || 20, 300)))
+  ipcMain.handle('catalog:features', () => ({
+    features: FEATURES.map(({ key, label }) => ({ key, label })),
+    ready: features.ready(),
+    byUrl: features.match(catalog.getAll()),
+  }))
+  ipcMain.handle('catalog:collect', (_, site: string) => {
+    const scraper = scraperRegistry.entries().map(([, s]) => s).find(s => s.name === site)
+    if (scraper && mainWindow) catalog.collectWhileBrowsing(scraper, mainWindow)
+  })
+  ipcMain.handle('search:unified', async (_, query: string) => {
+    return scraperRegistry.searchUnified(query)
+  })
+
+  // Homepage & Categories
+  ipcMain.handle('homepage:get', async () => {
+    return scraperRegistry.getHomepage()
+  })
+  ipcMain.handle('categories:getAll', async () => {
+    return scraperRegistry.getCategories()
+  })
+  ipcMain.handle('categories:get', async (_, slug: string) => {
+    return scraperRegistry.getCategory(slug)
+  })
+  ipcMain.handle('gamepage:get', async (_, url: string) => {
+    // Blocked sites (Cloudflare) fail here; the page just shows less info.
+    return scraperRegistry.getGamePage(url).catch(() => null)
+  })
+
+  // Metadata
+  ipcMain.handle('metadata:fetch', async (_, title: string) => {
+    return getMetadata(title)
+  })
+
+  ipcMain.handle('metadata:batchCovers', async (_, titles: string[]) => {
+    return batchGetCovers(titles)
+  })
+
+  // Downloads
+  ipcMain.handle('download:start', async (_, gameInfo: GameInfo) => {
+    if (!/^https?:\/\//i.test(gameInfo?.url || '')) throw new Error('Invalid download link')
+    downloadManager.openHost(gameInfo, mainWindow!)
+  })
+  // The big Download button: the app finds the links, picks a mirror and gets the file by itself.
+  ipcMain.handle('download:auto', (_, gameInfo: GameInfo, sources: { site: string; url: string }[]) => {
+    const ok = (sources || []).filter(s => /^https?:\/\//i.test(s?.url || ''))
+    if (!ok.length) throw new Error('No sources')
+    downloadManager.autoDownload(gameInfo, ok, mainWindow!, url => scraperRegistry.getGamePage(url))
+  })
+  // The game's page on its site, in the user's own web browser.
+  ipcMain.handle('site:open', (_, url: string) => {
+    if (!/^https?:\/\//i.test(url || '')) throw new Error('Invalid link')
+    return shell.openExternal(url)
+  })
+  ipcMain.handle('download:pause', (_, id: string) => downloadManager.pause(id))
+  ipcMain.handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
+  ipcMain.handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
+  ipcMain.handle('download:getAll', () => downloadManager.getAll())
+
+  // Settings
+  ipcMain.handle('settings:get', () => db.getSettings())
+  ipcMain.handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
+
+  // File dialog
+  ipcMain.handle('dialog:selectFile', async () => {
+    const { dialog } = await import('electron')
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openFile'],
+      filters: isLinux ? [] : [{ name: 'Executables', extensions: ['exe', 'bat', 'cmd', 'lnk'] }],
+    })
+    return result.canceled ? null : result.filePaths[0]
+  })
+
+  ipcMain.handle('dialog:selectFolder', async () => {
+    const { dialog } = await import('electron')
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openDirectory'],
+    })
+    return result.canceled ? null : result.filePaths[0]
+  })
+}

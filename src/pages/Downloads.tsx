@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react'
+import type { Download, DownloadProgress } from '../types'
+
+export function Downloads() {
+  const [downloads, setDownloads] = useState<Download[]>([])
+  const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
+
+  useEffect(() => {
+    if (!window.api) return
+    window.api.getDownloads().then(setDownloads)
+
+    const unsub1 = window.api.onDownloadProgress(data => {
+      setProgress(p => ({ ...p, [data.downloadId]: data }))
+    })
+    const unsub2 = window.api.onDownloadComplete(() => {
+      window.api.getDownloads().then(setDownloads)
+    })
+    const unsub3 = window.api.onDownloadError(() => {
+      window.api.getDownloads().then(setDownloads)
+    })
+
+    return () => { unsub1?.(); unsub2?.(); unsub3?.() }
+  }, [])
+
+  const formatBytes = (bytes: number) => {
+    if (bytes === 0) return '0 B'
+    const units = ['B', 'KB', 'MB', 'GB', 'TB']
+    const i = Math.floor(Math.log(bytes) / Math.log(1024))
+    return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
+  }
+
+  if (downloads.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center">
+        <svg className="w-16 h-16 text-muted/30 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <h2 className="text-xl font-semibold mb-2">No downloads</h2>
+        <p className="text-muted">Search for games and start downloading</p>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <h1 className="text-3xl font-bold mb-6">Downloads</h1>
+      <div className="space-y-3">
+        {downloads.map(dl => {
+          const prog = progress[dl.id]
+          const percent = prog?.percent ?? (dl.total_bytes > 0 ? Math.round((dl.downloaded_bytes / dl.total_bytes) * 100) : 0)
+          const downloaded = prog?.downloaded ?? dl.downloaded_bytes
+          const total = prog?.total ?? dl.total_bytes
+
+          return (
+            <div key={dl.id} className="bg-surface/80 backdrop-blur rounded-lg p-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-medium truncate mr-4">{dl.file_path.split(/[/\\]/).pop()}</span>
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={dl.status} />
+                  {dl.status === 'downloading' && (
+                    <button onClick={() => window.api.pauseDownload(dl.id)}
+                      className="text-sm px-4 py-2 bg-yellow-500/10 text-yellow-400 rounded hover:bg-yellow-500/20 transition-colors">
+                      Pause
+                    </button>
+                  )}
+                  {(dl.status === 'paused' || dl.status === 'error') && (
+                    <button onClick={() => window.api.resumeDownload(dl.id)}
+                      className="text-sm px-4 py-2 bg-green-500/10 text-green-400 rounded hover:bg-green-500/20 transition-colors">
+                      Resume
+                    </button>
+                  )}
+                  {dl.status !== 'completed' && (
+                    <button onClick={() => window.api.cancelDownload(dl.id)}
+                      className="text-sm px-4 py-2 bg-red-500/10 text-red-400 rounded hover:bg-red-500/20 transition-colors">
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="w-full h-2 bg-surface-dark rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    dl.status === 'completed' ? 'bg-green-500' :
+                    dl.status === 'error' ? 'bg-red-500' : 'bg-accent'
+                  }`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-xs text-muted mt-1">
+                <span>{formatBytes(downloaded)} / {formatBytes(total)}</span>
+                <span>{percent}%</span>
+              </div>
+              {dl.error && <p className={`text-xs mt-1 ${dl.status === 'error' ? 'text-red-400' : 'text-muted'}`}>{dl.error}</p>}
+              {dl.note && <p className={`text-sm mt-1 ${/^Installed/.test(dl.note) ? 'text-go-hover' : 'text-muted'}`}>{dl.note}</p>}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const colors: Record<string, string> = {
+    downloading: 'bg-accent/10 text-accent',
+    paused: 'bg-yellow-500/10 text-yellow-400',
+    completed: 'bg-green-500/10 text-green-400',
+    error: 'bg-red-500/10 text-red-400',
+    pending: 'bg-muted/10 text-muted',
+  }
+  return (
+    <span className={`text-xs px-2 py-0.5 rounded ${colors[status] || colors.pending}`}>
+      {status}
+    </span>
+  )
+}

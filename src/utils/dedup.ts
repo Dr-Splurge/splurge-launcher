@@ -1,0 +1,53 @@
+import type { SearchResult, UnifiedGame, GameSource } from '../types'
+
+function normalizeTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/['']/g, "'")
+    .replace(/[:®™©\-–—]/g, ' ')
+    .replace(/\s*(edition|deluxe|goty|game of the year|remastered|definitive|ultimate|premium|gold)\s*/gi, ' ')
+    .replace(/\s*v[\d.]+\s*/gi, ' ')
+    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .replace(/\s*\[.*?\]\s*/g, ' ')
+    .replace(/[^a-z0-9 ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function deduplicateLocal(results: SearchResult[]): UnifiedGame[] {
+  const map = new Map<string, UnifiedGame>()
+
+  let i = 0
+  for (const r of results) {
+    const norm = normalizeTitle(r.title)
+    if (!norm) continue
+    const existing = map.get(norm)
+    const source: GameSource = {
+      site: r.source_site,
+      url: r.url,
+      image_url: r.image_url,
+      size: r.size,
+    }
+
+    if (existing) {
+      if (!existing.sources.some(s => s.site === source.site)) {
+        existing.sources.push(source)
+      }
+      if (!existing.cover_url && r.image_url) existing.cover_url = r.image_url
+      if (!existing.size && r.size) existing.size = r.size
+    } else {
+      map.set(norm, {
+        id: `local-${i++}`,
+        title: r.title,
+        normalized_title: norm,
+        cover_url: r.image_url,
+        description: null,
+        genres: r.genre ? [r.genre] : [],
+        size: r.size,
+        sources: [source],
+      })
+    }
+  }
+
+  return Array.from(map.values())
+}

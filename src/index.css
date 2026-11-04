@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Slightly larger base size so everything reads well from the couch. */
+html {
+  font-size: 17px;
+}
+
+body {
+  font-family: theme('fontFamily.sans');
+  overflow: hidden;
+  background: theme('colors.surface.dark');
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Selected item: white ring with a soft blue glow, like Big Picture. Shows for the controller and the keyboard. */
+:focus {
+  outline: none;
+}
+:focus-visible,
+html[data-gamepad] :focus {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 24px 4px rgba(194, 82, 255, 0.45);
+}
+
+/* Game tiles grow and glow when selected or hovered; the ring goes around the art only. */
+.tile {
+  transition: transform 0.18s ease;
+}
+.tile > :first-child {
+  transition: box-shadow 0.18s ease;
+}
+.tile:hover,
+.tile:focus-visible,
+html[data-gamepad] .tile:focus {
+  transform: scale(1.06);
+  z-index: 1;
+}
+.tile:focus-visible,
+html[data-gamepad] .tile:focus {
+  outline: none;
+  box-shadow: none;
+}
+.tile:focus-visible > :first-child,
+html[data-gamepad] .tile:focus > :first-child {
+  box-shadow: 0 0 0 3px #fff, 0 0 28px 6px rgba(194, 82, 255, 0.5);
+}
+.tile:hover > :first-child {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+}
+
+/* Horizontal shelves scroll without a visible bar. */
+.shelf {
+  scrollbar-width: none;
+}
+.shelf::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fade-in {
+  animation: fade-in 0.6s ease;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3a2456;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5c3a7c;
+}
