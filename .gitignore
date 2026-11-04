@@ -4,3 +4,4 @@ dist-electron/
 *.log
 release*/
 cover-diag.json
+seed/

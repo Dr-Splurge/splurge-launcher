@@ -21,6 +21,10 @@ nsis:
   deleteAppDataOnUninstall: false
   shortcutName: Urge to Splurge
 asar: true
+# Starting catalog + Steam feature lists for fresh installs (see scripts/make-seed.js).
+extraResources:
+  - from: seed
+    to: seed
 asarUnpack:
   - node_modules/7zip-bin/win/x64/**
   - node_modules/7zip-bin/linux/x64/**

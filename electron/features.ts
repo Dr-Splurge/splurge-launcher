@@ -4,6 +4,7 @@ import path from 'path'
 import axios from 'axios'
 import { cleanSearchTitle } from './metadata'
 import type { SearchResult } from './scrapers/types'
+import { readOrSeed } from './seed'
 
 // Steam store categories. Smaller lists first so they're ready sooner.
 export const FEATURES = [
@@ -14,7 +15,9 @@ export const FEATURES = [
   { key: 'controller', label: 'Controller support', categories: [28, 18] }, // full, partial
 ]
 
-interface CategoryList { names: string[]; total: number; next: number; done: boolean }
+// `names` is the list in use; a refresh downloads into `fresh` and only swaps it in when it's complete,
+// so filters keep working while Steam is re-read.
+interface CategoryList { names: string[]; total: number; next: number; done: boolean; fresh?: string[] }
 
 const PAGE = 100
 const DELAY_MS = 600
@@ -32,7 +35,7 @@ export class Features {
   private running = false
 
   constructor() {
-    try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')) } catch {}
+    try { this.data = JSON.parse(fs.readFileSync(readOrSeed(this.file), 'utf8')) } catch {}
   }
 
   async refresh() {
@@ -46,7 +49,7 @@ export class Features {
       for (const cat of FEATURES.flatMap(f => f.categories)) {
         const list = this.data.lists[cat] ??= { names: [], total: 0, next: 0, done: false }
         if (list.done) continue
-        if (list.next === 0) list.names = []
+        if (list.next === 0 || !list.fresh) list.fresh = []
         let fails = 0
         while (!list.done) {
           try {
@@ -55,10 +58,14 @@ export class Features {
               timeout: 20000,
             })
             const titles = [...String(data.results_html).matchAll(/<span class="title">([^<]*)<\/span>/g)].map(m => normalizeTitle(m[1]))
-            list.names.push(...titles.filter(Boolean))
+            list.fresh!.push(...titles.filter(Boolean))
             list.total = data.total_count || list.total
             list.next += PAGE
             list.done = !titles.length || list.next >= list.total
+            if (list.done) {
+              list.names = list.fresh!
+              delete list.fresh
+            }
             fails = 0
             if (list.done || (list.next / PAGE) % 20 === 0) this.save()
           } catch (e) {
@@ -77,9 +84,9 @@ export class Features {
     }
   }
 
-  // Features whose Steam lists are fully downloaded.
+  // Features whose Steam lists have been fully downloaded at least once (a refresh in progress doesn't count against it).
   ready(): string[] {
-    return FEATURES.filter(f => f.categories.every(c => this.data.lists[c]?.done)).map(f => f.key)
+    return FEATURES.filter(f => f.categories.every(c => this.data.lists[c]?.names.length)).map(f => f.key)
   }
 
   // Feature keys for every game URL that has at least one.

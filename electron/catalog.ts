@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import type { Scraper, SearchResult } from './scrapers/types'
+import { readOrSeed } from './seed'
 
 interface SiteCatalog {
   games: SearchResult[]
@@ -33,7 +34,7 @@ export class Catalog {
   private errors = new Map<string, string>()
 
   constructor(private sites: () => [string, Scraper][], private notify: (s: CatalogStatus[]) => void) {
-    try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')) } catch {}
+    try { this.data = JSON.parse(fs.readFileSync(readOrSeed(this.file), 'utf8')) } catch {}
   }
 
   refreshAll() {
