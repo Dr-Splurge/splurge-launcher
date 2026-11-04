@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { UnifiedGame, GameSource } from '../types'
+import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '../types'
 import { setBackdrop } from '../components/Backdrop'
 
 type DownloadLink = { label: string; url: string; host: string | null }
@@ -20,13 +20,36 @@ export default function UnifiedGameDetail() {
   const [loadingMeta, setLoadingMeta] = useState(false)
   const [links, setLinks] = useState<Record<number, { loading: boolean; list: DownloadLink[] }>>({})
   const [notice, setNotice] = useState<string | null>(null)
+  // This game's copy in the library and its latest download, so the page shows progress and "Installed".
+  const [owned, setOwned] = useState<{ game: Game; dl: Download | null } | null>(null)
+  const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
+
+  const refreshOwned = async () => {
+    if (!game || !window.api) return
+    const urls = new Set(game.sources.map(s => s.url))
+    const [games, dls] = await Promise.all([window.api.getGames(), window.api.getDownloads()])
+    const mine = games.filter(g => g.title === game.title || (g.source_url && urls.has(g.source_url)))
+    const dl = dls.filter(d => mine.some(g => g.id === d.game_id)).sort((a, b) => b.started_at.localeCompare(a.started_at))[0] ?? null
+    const lib = (dl && mine.find(g => g.id === dl.game_id)) || mine.find(g => g.exe_path) || mine[0]
+    setOwned(lib ? { game: lib, dl } : null)
+  }
 
   useEffect(() => {
     if (!window.api) return
-    const offStarted = window.api.onDownloadStarted(d => { setBusy(false); setNotice(`Downloading ${d.title} — progress is on the Downloads page.`) })
+    refreshOwned()
+    const offStarted = window.api.onDownloadStarted(d => {
+      if (d.title !== game?.title) return
+      setBusy(false)
+      setNotice(null)
+      refreshOwned()
+    })
     const offStatus = window.api.onDownloadStatus(d => { if (d.title === game?.title) setNotice(d.message) })
-    return () => { offStarted(); offStatus() }
-  }, [])
+    const offProgress = window.api.onDownloadProgress(p => setProgress(cur => ({ ...cur, [p.downloadId]: p })))
+    // Any change to a download (finished, queued, unpacking, installed...) arrives as one of these.
+    const offDone = window.api.onDownloadComplete(() => refreshOwned())
+    const offChanged = window.api.onDownloadError(() => refreshOwned())
+    return () => { offStarted(); offStatus(); offProgress(); offDone(); offChanged() }
+  }, [game?.id])
 
   const [busy, setBusy] = useState(false)
 
@@ -120,10 +143,8 @@ export default function UnifiedGameDetail() {
         <div className="relative px-10 pb-8 w-full">
           <button tabIndex={-1} onClick={() => navigate(-1)} className="text-sm text-gray-300 hover:text-white mb-3 inline-flex items-center gap-1">&larr; Back</button>
           <h1 className="text-5xl font-bold text-white mb-5 drop-shadow-lg max-w-4xl">{meta?.name || game.title}</h1>
-          <button onClick={quickDownload} disabled={busy}
-            className="px-12 py-3.5 bg-go hover:bg-go-hover disabled:opacity-50 text-white rounded-md font-bold text-xl shadow-lg shadow-black/40 transition-colors">
-            {busy ? 'Finding fastest link…' : 'Download'}
-          </button>
+          <DownloadState owned={owned} progress={owned?.dl ? progress[owned.dl.id] : undefined}
+            busy={busy} onDownload={quickDownload} onOpen={to => navigate(to)} />
         </div>
       </section>
 
@@ -335,4 +356,74 @@ const DECK: Record<number, [string, string]> = {
 function DeckBadge({ category }: { category: number }) {
   const [label, style] = DECK[category] || []
   return label ? <span className={`px-3 py-1 rounded-full text-xs font-bold ${style}`}>{label}</span> : null
+}
+
+const size = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`
+
+// The hero's main action: Download, then live progress, then unpacking, then Installed with Play.
+function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
+  owned: { game: Game; dl: Download | null } | null
+  progress?: DownloadProgress
+  busy: boolean
+  onDownload: () => void
+  onOpen: (to: string) => void
+}) {
+  const dl = owned?.dl
+  const big = 'px-12 py-3.5 rounded-md font-bold text-xl shadow-lg shadow-black/40 transition-colors'
+
+  if (owned?.game.exe_path) {
+    return (
+      <div className="flex items-center gap-4">
+        <button onClick={() => window.api.launchGame(owned.game.id).catch((e: any) => alert(e.message))}
+          className={`${big} bg-go hover:bg-go-hover text-white`}>PLAY</button>
+        <span className="px-3 py-1 rounded-full text-sm font-semibold bg-go/20 text-go-hover">✓ Installed</span>
+        <button onClick={() => onOpen(`/game/${owned.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">In your Library</button>
+      </div>
+    )
+  }
+
+  if (dl && (dl.status === 'downloading' || dl.status === 'pending' || dl.status === 'paused')) {
+    const done = progress?.downloaded ?? dl.downloaded_bytes
+    const total = progress?.total ?? dl.total_bytes
+    const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
+    const label = dl.status === 'pending' ? 'Queued — starts when another download finishes'
+      : dl.status === 'paused' ? 'Paused'
+      : dl.error || 'Downloading'
+    return (
+      <div className="max-w-xl">
+        <div className="flex justify-between text-sm text-white mb-1.5">
+          <span className="font-semibold">{label}</span>
+          <span>{total > 0 ? `${size(done)} of ${size(total)} · ${percent}%` : size(done)}</span>
+        </div>
+        <div className="h-3 bg-black/50 rounded-full overflow-hidden">
+          <div className="h-full bg-accent rounded-full transition-all duration-300" style={{ width: `${percent}%` }} />
+        </div>
+        <button onClick={() => onOpen('/downloads')} className="mt-2 text-sm text-gray-300 hover:text-white underline">Pause or cancel on the Downloads page</button>
+      </div>
+    )
+  }
+
+  // Downloaded; now being scanned, unpacked or set up (or that needs the user).
+  if (dl?.status === 'completed') {
+    const working = /^(Scanning|Unpacking|Running)/.test(dl.note || '')
+    return (
+      <div className="flex items-center gap-4">
+        <span className={`${big} bg-surface-light/80 text-white inline-flex items-center gap-3`}>
+          {working && <span className="w-5 h-5 border-[3px] border-white border-t-transparent rounded-full animate-spin" />}
+          {working ? 'Installing…' : '✓ Downloaded'}
+        </span>
+        {dl.note && <span className="text-sm text-gray-200 max-w-md">{dl.note}</span>}
+        {!working && <button onClick={() => onOpen(`/game/${owned!.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">Finish in your Library</button>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-4">
+      <button onClick={onDownload} disabled={busy} className={`${big} bg-go hover:bg-go-hover disabled:opacity-50 text-white`}>
+        {busy ? 'Finding fastest link…' : dl?.status === 'error' ? 'Try again' : 'Download'}
+      </button>
+      {dl?.status === 'error' && dl.error && <span className="text-sm text-red-300 max-w-md">{dl.error}</span>}
+    </div>
+  )
 }
