@@ -29,8 +29,16 @@ function candidates(): HTMLElement[] {
   })
 }
 
+const isText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|email|number|)$/.test(el.type))
+
 function focusEl(el: HTMLElement | undefined) {
   if (!el) return
+  // Passing over a text box with the controller mustn't pop up the system keyboard; A opens the app's own.
+  if (isText(el) && document.documentElement.dataset.gamepad) {
+    el.dataset.padInputmode ??= el.inputMode
+    el.inputMode = 'none'
+  }
   el.focus({ preventScroll: true })
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
 }
@@ -48,7 +56,8 @@ function restore(tries = 6) {
   const items = candidates()
   const i = memory.get(location.hash)
   if (i != null && !items[i] && tries > 0) return void setTimeout(() => restore(tries - 1), 300)
-  focusEl((i != null && items[i]) || items.find(el => el.closest('main')) || items[0])
+  // A fresh page starts on its first real item, not a text box (which would want typing straight away).
+  focusEl((i != null && items[i]) || items.find(el => el.closest('main') && !isText(el)) || items.find(el => el.closest('main')) || items[0])
 }
 
 // Picks the closest element in the pressed direction, preferring ones lined up with the current one.
@@ -124,6 +133,23 @@ export function useGamepad() {
       if (!document.documentElement.dataset.gamepad) return
       delete document.documentElement.dataset.gamepad
       setActive(false)
+      // Back on mouse and keyboard: text boxes behave normally again.
+      for (const el of document.querySelectorAll<HTMLElement>('[data-pad-inputmode]')) {
+        el.inputMode = el.dataset.padInputmode || ''
+        delete el.dataset.padInputmode
+      }
+    }
+    // Arrow keys move between items too (the Deck's controls can send arrow keys, and so can a keyboard).
+    // In a text box only up/down leave it; left/right still move the cursor.
+    const onKey = (e: KeyboardEvent) => {
+      const dir = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const)[e.key as string]
+      const el = document.activeElement as HTMLElement | null
+      if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return
+      if (el?.closest('[data-gamepad-keys]') || el instanceof HTMLTextAreaElement) return
+      if (isText(el) && (dir === 'left' || dir === 'right')) return
+      e.preventDefault()
+      markActive()
+      move(dir, last)
     }
     const onFocus = (e: FocusEvent) => {
       if (!(e.target instanceof HTMLElement) || !e.target.matches(FOCUSABLE)) return
@@ -205,11 +231,13 @@ export function useGamepad() {
     window.addEventListener('mousemove', onMouse)
     window.addEventListener('mousedown', onMouse)
     document.addEventListener('focusin', onFocus)
+    window.addEventListener('keydown', onKey)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('mousemove', onMouse)
       window.removeEventListener('mousedown', onMouse)
       document.removeEventListener('focusin', onFocus)
+      window.removeEventListener('keydown', onKey)
     }
   }, [])
 
