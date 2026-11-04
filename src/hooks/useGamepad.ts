@@ -34,10 +34,11 @@ const isText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElemen
 
 function focusEl(el: HTMLElement | undefined) {
   if (!el) return
-  // Passing over a text box with the controller mustn't pop up the system keyboard; A opens the app's own.
-  if (isText(el) && document.documentElement.dataset.gamepad) {
-    el.dataset.padInputmode ??= el.inputMode
-    el.inputMode = 'none'
+  // Passing over a text box with the controller mustn't pop up Steam's or Windows' keyboard: the box is read-only
+  // while the controller is on it (the app's own keyboard, opened with A, still types into it).
+  if (isText(el) && document.documentElement.dataset.gamepad && !el.readOnly) {
+    el.dataset.padReadonly = '1'
+    el.readOnly = true
   }
   el.focus({ preventScroll: true })
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
@@ -133,11 +134,18 @@ export function useGamepad() {
       if (!document.documentElement.dataset.gamepad) return
       delete document.documentElement.dataset.gamepad
       setActive(false)
-      // Back on mouse and keyboard: text boxes behave normally again.
-      for (const el of document.querySelectorAll<HTMLElement>('[data-pad-inputmode]')) {
-        el.inputMode = el.dataset.padInputmode || ''
-        delete el.dataset.padInputmode
+      unlockTextBoxes()
+    }
+    // Back on mouse or keyboard: text boxes can be typed in again.
+    const unlockTextBoxes = () => {
+      for (const el of document.querySelectorAll<HTMLInputElement>('[data-pad-readonly]')) {
+        el.readOnly = false
+        delete el.dataset.padReadonly
       }
+    }
+    // Typing on a real keyboard into a box the controller locked unlocks it first, so the key still goes in.
+    const onType = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.dataset?.padReadonly && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) unlockTextBoxes()
     }
     // Arrow keys move between items too (the Deck's controls can send arrow keys, and so can a keyboard).
     // In a text box only up/down leave it; left/right still move the cursor.
@@ -232,7 +240,9 @@ export function useGamepad() {
     window.addEventListener('mousedown', onMouse)
     document.addEventListener('focusin', onFocus)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onType, true)
     return () => {
+      window.removeEventListener('keydown', onType, true)
       cancelAnimationFrame(frame)
       window.removeEventListener('mousemove', onMouse)
       window.removeEventListener('mousedown', onMouse)

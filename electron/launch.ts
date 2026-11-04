@@ -10,6 +10,11 @@ import path from 'path'
 export const isLinux = process.platform === 'linux'
 // Steam Deck Game Mode (gamescope), where the app should fill the screen.
 export const inGameMode = isLinux && (process.env.SteamDeck === '1' || process.env.XDG_CURRENT_DESKTOP === 'gamescope' || !!process.env.SteamGamepadUI)
+// Running on a Steam Deck (Game Mode, or the Deck's own hardware in Desktop Mode): full screen with an Exit button.
+// URGE_DECK=1 forces it, for trying the Deck layout elsewhere.
+export const onDeck = process.env.URGE_DECK === '1' || inGameMode || (isLinux && (() => {
+  try { return /^(Jupiter|Galileo)$/.test(fs.readFileSync('/sys/devices/virtual/dmi/id/product_name', 'utf8').trim()) } catch { return false }
+})())
 
 const steamRoot = () => [path.join(os.homedir(), '.steam/steam'), path.join(os.homedir(), '.local/share/Steam')]
   .find(p => fs.existsSync(path.join(p, 'steamapps')))

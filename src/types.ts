@@ -113,6 +113,7 @@ declare global {
       setGameOptions: (id: string, opts: { launch_options: string; proton: string }) => Promise<Game>
       listProtons: () => Promise<{ path: string; name: string }[]>
       platform: string
+      deck: boolean
       search: (query: string, sites?: string[]) => Promise<SearchResult[]>
       searchUnified: (query: string) => Promise<UnifiedGame[]>
       getHomepage: () => Promise<{ site: string; sections: HomepageSection[] }[]>

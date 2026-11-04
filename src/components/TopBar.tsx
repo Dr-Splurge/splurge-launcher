@@ -64,6 +64,13 @@ export function TopBar() {
 
       <div className="flex items-center gap-4 w-44 justify-end" style={noDrag}>
         <Clock />
+        {window.api?.deck ? (
+          // Steam Deck: always full screen, so a plain Exit (reachable with the controller) replaces the window buttons.
+          <button onClick={() => window.api.close()}
+            className="px-3.5 py-2 rounded-md text-[0.95rem] font-semibold text-gray-300 hover:text-white hover:bg-red-500/70 transition-colors">
+            Exit
+          </button>
+        ) : (
         <div className="flex -mr-3">
           {[
             { on: () => window.api.minimize(), icon: <rect y="4.5" width="10" height="1" fill="currentColor" />, hover: 'hover:bg-white/10', name: 'Minimize' },
@@ -76,6 +83,7 @@ export function TopBar() {
             </button>
           ))}
         </div>
+        )}
       </div>
     </nav>
   )

@@ -9,7 +9,7 @@ import { createGenericScraper } from './scrapers/generic'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
 import { enableAdblock } from './adblock'
-import { launch, isLinux, inGameMode, listProtons } from './launch'
+import { launch, isLinux, onDeck, listProtons } from './launch'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -28,10 +28,11 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     frame: false,
-    fullscreen: inGameMode, // Steam Deck Game Mode shows one full-screen window at a time
+    fullscreen: onDeck, // the Deck runs it full screen, with an Exit button in place of the window buttons
     backgroundColor: '#0d0816',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: onDeck ? ['--deck'] : [],
       contextIsolation: true,
       nodeIntegration: false,
     },

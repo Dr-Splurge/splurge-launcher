@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   setGameOptions: (id: string, opts: any) => ipcRenderer.invoke('library:setOptions', id, opts),
   listProtons: () => ipcRenderer.invoke('proton:list'),
   platform: process.platform,
+  deck: process.argv.includes('--deck'),
 
   // Search
   search: (query: string, sites?: string[]) => ipcRenderer.invoke('search:query', query, sites),
