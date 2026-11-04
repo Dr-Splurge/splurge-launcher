@@ -35,7 +35,7 @@ const isText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElemen
 function focusEl(el: HTMLElement | undefined) {
   if (!el) return
   // Passing over a text box with the controller mustn't pop up Steam's or Windows' keyboard: the box is read-only
-  // while the controller is on it (the app's own keyboard, opened with A, still types into it).
+  // while the controller is on it. A unlocks it for Steam's keyboard on the Deck, or opens the app's own elsewhere.
   if (isText(el) && document.documentElement.dataset.gamepad && !el.readOnly) {
     el.dataset.padReadonly = '1'
     el.readOnly = true
@@ -180,8 +180,16 @@ export function useGamepad() {
         if (el.matches('[data-gamepad-keys]')) return
         if (el instanceof HTMLSelectElement) {
           setNativeValue(el, el.options[(el.selectedIndex + 1) % el.options.length].value)
-        } else if (el instanceof HTMLInputElement && /text|search|url|email|number|^$/.test(el.type) || el instanceof HTMLTextAreaElement) {
-          window.dispatchEvent(new CustomEvent('gamepad-keyboard', { detail: el }))
+        } else if (isText(el)) {
+          if (window.api?.deck) {
+            // Steam Deck: unlock the box and focus it again, which brings up Steam's own keyboard.
+            el.blur()
+            el.readOnly = false
+            delete el.dataset.padReadonly
+            el.focus()
+          } else {
+            window.dispatchEvent(new CustomEvent('gamepad-keyboard', { detail: el }))
+          }
         } else {
           el.click()
         }
