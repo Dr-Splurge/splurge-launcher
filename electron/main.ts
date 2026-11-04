@@ -3,8 +3,8 @@ import path from 'path'
 import { Database } from './database'
 import { DownloadManager, listDrives, type GameInfo } from './download-manager'
 import { ScraperRegistry } from './scrapers/registry'
-import { getMetadata, batchGetCovers, findSteamAppId } from './metadata'
-import { addToSteam } from './steam'
+import { getMetadata, batchGetCovers } from './metadata'
+import { syncSteam } from './steam'
 import { createGenericScraper } from './scrapers/generic'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
@@ -52,6 +52,8 @@ const launchId = launchArg > -1 ? process.argv[launchArg + 1] : null
 app.whenReady().then(async () => {
   db = new Database()
   await db.waitReady()
+  // install.sh runs `--steam-sync` once to add the app (and any games) to Steam, then it quits.
+  if (process.argv.includes('--steam-sync')) return syncSteam(db.getAllGames()).finally(() => app.quit())
   if (launchId) {
     const game = db.getGame(launchId)
     if (!game?.exe_path) return app.quit()
@@ -167,11 +169,8 @@ function registerIpcHandlers() {
   ipcMain.handle('library:getAll', () => db.getAllGames())
   ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
   ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
-  // Deck: a fresh Steam entry for the game's current .exe (e.g. after changing it).
-  ipcMain.handle('library:steamEntry', async (_, id: string) => {
-    const g = db.getGame(id)
-    if (g?.exe_path) await addToSteam(id, g.title, g.exe_path, await findSteamAppId(g.title))
-  })
+  // Deck: Steam's entries updated to the games' current .exe files (e.g. after changing one).
+  ipcMain.handle('library:steamEntry', () => downloadManager.steam())
   ipcMain.handle('library:autoExe', (_, id: string) => downloadManager.autoExe(id))
   ipcMain.handle('library:exeChoices', (_, id: string) => downloadManager.exeChoices(id))
   ipcMain.handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))
@@ -183,6 +182,7 @@ function registerIpcHandlers() {
   ipcMain.handle('proton:list', () => listProtons().map(p => ({ path: p, name: path.basename(p) })))
   ipcMain.handle('library:setExePath', (_, id: string, exePath: string) => {
     db.updateGame(id, { exe_path: exePath })
+    downloadManager.steam() // Deck: the game's Steam entry follows the new file
     return db.getGame(id)
   })
   ipcMain.handle('library:launch', async (_, id: string) => {

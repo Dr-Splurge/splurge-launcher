@@ -8,8 +8,7 @@ import { Database } from './database'
 import { fetchPage } from './scrapers/http'
 import { HUMAN_CHECK, PAGE_STEPS, hostLabel, linksFromBrowser, tierOf } from './auto-download'
 import { findExe, installGame, rankExes } from './installer'
-import { addToSteam, needsNewSteamEntry, removeFromSteam } from './steam'
-import { findSteamAppId } from './metadata'
+import { syncSteam } from './steam'
 
 interface ActiveDownload {
   id: string
@@ -116,11 +115,8 @@ export class DownloadManager {
     // Library games still missing their .exe get one, one at a time in the background.
     ;(async () => {
       for (const g of this.db.getAllGames()) if (!g.exe_path) await this.autoExe(g.id).catch(() => {})
-      // Deck: games whose Steam entry opened this app instead of the game get a new entry that works.
-      for (const id of needsNewSteamEntry(this.db.getAllGames().filter(g => g.exe_path).map(g => g.id))) {
-        const g = this.db.getGame(id)!
-        await addToSteam(id, g.title, g.exe_path!, await findSteamAppId(g.title)).catch(() => {})
-      }
+      // Deck: Steam's list of non-Steam games matches the library (and old broken entries are cleared).
+      await this.steam()
     })()
   }
 
@@ -138,7 +134,12 @@ export class DownloadManager {
       .catch(() => { note("Couldn't install the game. Pick its .exe in the Library."); return null })
     if (!exe) return
     this.db.updateGame(dl.game_id, { exe_path: exe })
-    addToSteam(dl.game_id, game.title, exe, await findSteamAppId(game.title)).catch(() => {})
+    if (await this.steam()) note('Installed. Ready to play. It shows up in Steam after Steam restarts.')
+  }
+
+  // Deck: brings Steam's list of non-Steam games in line with the library. True if Steam needs a restart to show it.
+  steam() {
+    return syncSteam(this.db.getAllGames()).catch(() => false)
   }
 
   private listen(mainWin: BrowserWindow) {
@@ -588,8 +589,8 @@ export class DownloadManager {
     for (const d of dls) this.cancel(d.id)
     if (ours) fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(path.join(app.getPath('userData'), 'prefixes', gameId), { recursive: true, force: true })
-    removeFromSteam(gameId)
     this.db.removeGame(gameId)
+    this.steam()
   }
 
   // Fills in a game's .exe by itself: unpacks it first if it's still packed, otherwise picks the likeliest file.

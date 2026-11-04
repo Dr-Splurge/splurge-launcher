@@ -1,4 +1,4 @@
-// Packs release-linux/linux-unpacked (plus install.sh) into UrgeToSplurge-SteamOS.tar.gz with an install script.
+// Packs release-linux/linux-unpacked (plus install.sh) into SplurgeLauncher-SteamOS.tar.gz with an install script.
 // Windows has no Unix file permissions, so they're set here: programs and libraries executable, the rest not.
 const fs = require('fs')
 const path = require('path')
@@ -14,53 +14,52 @@ fs.copyFileSync(icon, path.join(stage, 'icon.png'))
 // What Steam and the app menu start. Steam's Game Mode preloads its overlay and Steam-runtime libraries into
 // everything it launches, and Chromium-based apps like this one can freeze on them (endless loading, can't
 // quit), so they're removed first. X11 is forced because Game Mode's display is X11. Output goes to a log.
-fs.writeFileSync(path.join(stage, 'urge-to-splurge'), `#!/bin/bash
+fs.writeFileSync(path.join(stage, 'splurge-launcher'), `#!/bin/bash
 here="$(dirname "$(readlink -f "$0")")"
-log="$HOME/.cache/urge-to-splurge.log"
+log="$HOME/.cache/splurge-launcher.log"
 mkdir -p "$HOME/.cache"
 unset LD_PRELOAD
 export LD_LIBRARY_PATH="$here"
 flags=(--ozone-platform=x11)
-"$here/urge-to-splurge-bin" "\${flags[@]}" "$@" >"$log" 2>&1
+"$here/splurge-launcher-bin" "\${flags[@]}" "$@" >"$log" 2>&1
 code=$?
 # Some systems block Chromium's sandbox, and it then stops at once with a sandbox error: try again without it.
 if [ $code -ne 0 ] && grep -qi "sandbox" "$log"; then
-  exec "$here/urge-to-splurge-bin" "\${flags[@]}" --no-sandbox "$@" >>"$log" 2>&1
+  exec "$here/splurge-launcher-bin" "\${flags[@]}" --no-sandbox "$@" >>"$log" 2>&1
 fi
 exit $code
 `.replace(/\r\n/g, '\n'))
 
 fs.writeFileSync(path.join(stage, 'install.sh'), `#!/bin/bash
-# Installs Urge to Splurge for this user, adds it to the app menu and to Steam (so it shows in Game Mode).
+# Installs Splurge Launcher for this user, adds it to the app menu and to Steam (so it shows in Game Mode).
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
-dest="$HOME/Applications/UrgeToSplurge"
+dest="$HOME/Applications/SplurgeLauncher"
 rm -rf "$dest"
 mkdir -p "$dest" "$HOME/.local/share/applications"
 cp -a "$here/." "$dest/"
-desktop="$HOME/.local/share/applications/urge-to-splurge.desktop"
+# The copy installed under the app's old name (Urge to Splurge) and its menu entry.
+rm -rf "$HOME/Applications/UrgeToSplurge" "$HOME/.local/share/applications/urge-to-splurge.desktop"
+desktop="$HOME/.local/share/applications/splurge-launcher.desktop"
 cat > "$desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Urge to Splurge
-Exec="$dest/urge-to-splurge"
+Name=Splurge Launcher
+Exec="$dest/splurge-launcher"
 Icon=$dest/icon.png
 Categories=Game;
 EOF
 chmod +x "$desktop"
-if command -v steamos-add-to-steam >/dev/null; then
-  steamos-add-to-steam "$desktop" && echo "Added to Steam."
-else
-  echo "In Steam, choose Games > Add a Non-Steam Game to My Library and tick Urge to Splurge."
-fi
-echo "Installed. In Game Mode it's in your Library under Non-Steam."
+# The app adds itself (and any installed games) to Steam's list of non-Steam games under the right names.
+"$dest/splurge-launcher" --steam-sync
+echo "Installed and added to Steam. Switch to Game Mode (Steam restarts) and it's in your Library under Non-Steam."
 read -n 1 -s -r -p "Press any key to close" || true
 `.replace(/\r\n/g, '\n'))
 
-const executable = p => /(^|\/)(urge-to-splurge(-bin)?|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)
-const file = path.join(out, 'UrgeToSplurge-SteamOS.tar.gz')
+const executable = p => /(^|\/)(splurge-launcher(-bin)?|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)
+const file = path.join(out, 'SplurgeLauncher-SteamOS.tar.gz')
 tar.c({
-  gzip: true, cwd: stage, prefix: 'UrgeToSplurge', portable: true, file,
+  gzip: true, cwd: stage, prefix: 'SplurgeLauncher', portable: true, file,
   filter: (p, stat) => {
     const unixPath = p.replace(/\\/g, '/')
     stat.mode = stat.isDirectory() ? 0o40755 : executable(unixPath) ? 0o100755 : 0o100644

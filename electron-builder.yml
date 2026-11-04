@@ -1,5 +1,5 @@
-appId: com.urgetosplurge.app
-productName: Urge to Splurge
+appId: com.urgetosplurge.app # kept from the old name so updates install over the existing copy
+productName: Splurge Launcher
 directories:
   buildResources: build
   output: release
@@ -19,7 +19,7 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
-  shortcutName: Urge to Splurge
+  shortcutName: Splurge Launcher
 asar: true
 # Starting catalog + Steam feature lists for fresh installs (see scripts/make-seed.js).
 extraResources:
@@ -32,6 +32,6 @@ asarUnpack:
 # turns it into a .tar.gz with an install script.
 linux:
   target: dir
-  executableName: urge-to-splurge-bin # started through the urge-to-splurge script (scripts/pack-linux.js)
+  executableName: splurge-launcher-bin # started through the splurge-launcher script (scripts/pack-linux.js)
   category: Game
   icon: build/icon.png

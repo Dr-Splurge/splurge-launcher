@@ -36,7 +36,7 @@ export function TopBar() {
     <nav className="relative z-20 flex items-center h-16 px-6 gap-6 select-none bg-gradient-to-b from-black/50 to-transparent"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
       <span className="font-black tracking-widest text-sm text-white/90 w-44">
-        URGE <span className="text-accent">TO</span> SPLURGE
+        SPLURGE <span className="text-accent">LAUNCHER</span>
       </span>
 
       <div className="flex-1 flex items-center justify-center gap-1" style={noDrag}>

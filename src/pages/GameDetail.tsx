@@ -37,13 +37,13 @@ export function GameDetail() {
     const hadExe = !!game.exe_path
     setGame(await window.api.setExePath(game.id, path))
     setPicking(false)
-    if (hadExe && linux) setSteamMsg('File changed: remake the Steam entry so Steam starts the new one.')
+    if (hadExe && linux) setSteamMsg('Steam entry updated to the new file. It shows after Steam restarts.')
   }
 
   const remakeSteam = async () => {
-    setSteamMsg('Adding to Steam…')
-    await window.api.remakeSteamEntry(game.id).catch(() => {})
-    setSteamMsg('Done. Delete the old entry in Steam if there is one.')
+    setSteamMsg('Updating Steam…')
+    const changed = await window.api.remakeSteamEntry(game.id).catch(() => false)
+    setSteamMsg(changed ? 'Done. It shows in Steam after Steam restarts.' : 'Steam already has the right entry for this game.')
   }
 
   // The system file browser is hard to use with a controller, so it's only the fallback.
@@ -220,7 +220,7 @@ export function GameDetail() {
                     className="px-4 py-2 bg-surface-light hover:bg-accent/30 rounded-lg text-sm transition-colors">
                     Remake Steam entry
                   </button>
-                  <span className="text-xs text-muted">{steamMsg || 'Makes a new Steam entry that starts the file above.'}</span>
+                  <span className="text-xs text-muted">{steamMsg || 'Points this game\'s Steam entry at the file above.'}</span>
                 </div>
               )}
             </div>
