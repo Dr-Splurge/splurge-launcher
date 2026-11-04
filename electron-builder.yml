@@ -32,6 +32,6 @@ asarUnpack:
 # turns it into a .tar.gz with an install script.
 linux:
   target: dir
-  executableName: urge-to-splurge
+  executableName: urge-to-splurge-bin # started through the urge-to-splurge script (scripts/pack-linux.js)
   category: Game
   icon: build/icon.png

@@ -11,6 +11,25 @@ const icon = [path.join(__dirname, '..', 'build', 'icon.png'),
   require.resolve('app-builder-lib/templates/icons/electron-linux/256x256.png')].find(fs.existsSync)
 fs.copyFileSync(icon, path.join(stage, 'icon.png'))
 
+// What Steam and the app menu start. Steam's Game Mode preloads its overlay and Steam-runtime libraries into
+// everything it launches, and Chromium-based apps like this one can freeze on them (endless loading, can't
+// quit), so they're removed first. X11 is forced because Game Mode's display is X11. Output goes to a log.
+fs.writeFileSync(path.join(stage, 'urge-to-splurge'), `#!/bin/bash
+here="$(dirname "$(readlink -f "$0")")"
+log="$HOME/.cache/urge-to-splurge.log"
+mkdir -p "$HOME/.cache"
+unset LD_PRELOAD
+export LD_LIBRARY_PATH="$here"
+flags=(--ozone-platform=x11)
+"$here/urge-to-splurge-bin" "\${flags[@]}" "$@" >"$log" 2>&1
+code=$?
+# Some systems block Chromium's sandbox, and it then stops at once with a sandbox error: try again without it.
+if [ $code -ne 0 ] && grep -qi "sandbox" "$log"; then
+  exec "$here/urge-to-splurge-bin" "\${flags[@]}" --no-sandbox "$@" >>"$log" 2>&1
+fi
+exit $code
+`.replace(/\r\n/g, '\n'))
+
 fs.writeFileSync(path.join(stage, 'install.sh'), `#!/bin/bash
 # Installs Urge to Splurge for this user, adds it to the app menu and to Steam (so it shows in Game Mode).
 set -e
@@ -24,7 +43,7 @@ cat > "$desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Urge to Splurge
-Exec="$dest/urge-to-splurge" %U
+Exec="$dest/urge-to-splurge"
 Icon=$dest/icon.png
 Categories=Game;
 EOF
@@ -38,7 +57,7 @@ echo "Installed. In Game Mode it's in your Library under Non-Steam."
 read -n 1 -s -r -p "Press any key to close" || true
 `.replace(/\r\n/g, '\n'))
 
-const executable = p => /(^|\/)(urge-to-splurge|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)
+const executable = p => /(^|\/)(urge-to-splurge(-bin)?|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)
 const file = path.join(out, 'UrgeToSplurge-SteamOS.tar.gz')
 tar.c({
   gzip: true, cwd: stage, prefix: 'UrgeToSplurge', portable: true, file,

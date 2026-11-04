@@ -47,7 +47,9 @@ async function addArtwork(id: number, steamAppId: number) {
 
 export async function addToSteam(gameId: string, title: string, steamAppId: number | null) {
   if (!isLinux) return
-  const exe = process.execPath
+  // The launch script next to the app (see scripts/pack-linux.js), so games started from Steam avoid the same freeze.
+  const script = path.join(path.dirname(process.execPath), 'urge-to-splurge')
+  const exe = fs.existsSync(script) ? script : process.execPath
   const file = desktopFile(gameId)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=${title.replace(/\n/g, ' ')}\nExec="${exe}" --launch ${gameId}\nIcon=${path.join(path.dirname(exe), 'icon.png')}\nCategories=Game;\n`)
