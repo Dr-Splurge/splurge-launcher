@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '../types'
 import { setBackdrop } from '../components/Backdrop'
+import { fixCover } from '../components/GameTile'
 
 type DownloadLink = { label: string; url: string; host: string | null }
 
@@ -77,7 +78,7 @@ export default function UnifiedGameDetail() {
   const openDownload = (url: string, s: GameSource) => {
     if (!game) return
     setNotice('Starting download… If the site needs a click (like a captcha), a window will pop up for it.')
-    window.api.startDownload({ title: game.title, url, source_site: s.site, source_url: s.url, cover_url: game.cover_url })
+    window.api.startDownload({ title: game.title, url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) })
   }
 
   // Both Download buttons let the app do everything: find the links, pick a mirror, get the file.
@@ -85,7 +86,7 @@ export default function UnifiedGameDetail() {
     if (!game) return
     const s = sources[0]
     setNotice('Finding download links…')
-    window.api.autoDownload({ title: game.title, url: s.url, source_site: s.site, source_url: s.url, cover_url: game.cover_url },
+    window.api.autoDownload({ title: game.title, url: s.url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) },
       sources.map(x => ({ site: x.site, url: x.url })))
   }
 
@@ -104,7 +105,7 @@ export default function UnifiedGameDetail() {
   useEffect(() => {
     if (!game || !window.api) return
     setLoadingMeta(true)
-    setBackdrop(game.cover_url)
+    setBackdrop(fixCover(game.cover_url))
     window.api.fetchMetadata(game.title).then(m => {
       setMeta(m)
       setBackdrop(m?.background || m?.cover_url)
@@ -121,7 +122,7 @@ export default function UnifiedGameDetail() {
     )
   }
 
-  const coverUrl = meta?.cover_url || game.cover_url
+  const coverUrl = meta?.cover_url || fixCover(game.cover_url)
   const description = meta?.description || game.description || sitePages.find(p => p.description)?.description
   const siteShots = [...new Set<string>(sitePages.flatMap(p => p.screenshots || []))]
     .filter(u => u !== coverUrl && !game.sources.some(s => s.image_url === u))

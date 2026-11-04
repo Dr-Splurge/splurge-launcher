@@ -1,4 +1,7 @@
 import axios from 'axios'
+import { app } from 'electron'
+import fs from 'fs'
+import path from 'path'
 
 export interface GameMetadata {
   name: string
@@ -128,47 +131,60 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
   }
 }
 
+// Steam's tall cover art; the tile falls back to header.jpg when a game has none.
+const steamCover = (id: number) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`
+
+// Found covers are kept on disk so each game is only looked up once. Failed lookups (busy, offline) aren't kept,
+// so they're tried again later.
+const coverFile = path.join(app.getPath('userData'), 'covers.json')
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(coverFile, 'utf8')))) coverCache.set(k, v as string | null) } catch {}
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+const saveCovers = () => {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => fs.promises.writeFile(coverFile, JSON.stringify(Object.fromEntries(coverCache))).catch(() => {}), 3000)
+}
+
+// A few lookups at a time so Steam doesn't start refusing them.
+let active = 0
+const waiting: (() => void)[] = []
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= 4) await new Promise<void>(r => waiting.push(r))
+  active++
+  try { return await fn() } finally { active--; waiting.shift()?.() }
+}
+
+const search = async (term: string) => (await axios.get('https://store.steampowered.com/api/storesearch/', {
+  params: { term, l: 'english', cc: 'US' }, timeout: 8000,
+})).data?.items?.[0]
+
+async function lookupCover(title: string): Promise<string | null> {
+  const clean = cleanSearchTitle(title)
+  if (coverCache.has(clean)) return coverCache.get(clean) ?? null
+  return limited(async () => {
+    try {
+      let item = await search(clean)
+      const noNums = clean.replace(/\s\d+\b/g, '')
+      if (!item && noNums !== clean) item = await search(noNums)
+      // Newer games only have art at addresses Steam has to tell us, so check the usual one exists first.
+      let cover: string | null = null
+      if (item?.id) {
+        const tall = steamCover(item.id)
+        const { status } = await axios.head(tall, { timeout: 8000, validateStatus: () => true })
+        cover = status === 200 ? tall : (await axios.get('https://store.steampowered.com/api/appdetails', {
+          params: { appids: item.id, filters: 'basic' }, timeout: 8000,
+        })).data?.[item.id]?.data?.header_image || item.tiny_image || null
+      }
+      coverCache.set(clean, cover)
+      saveCovers()
+      return cover
+    } catch {
+      return null
+    }
+  })
+}
+
 export async function batchGetCovers(titles: string[]): Promise<Record<string, string>> {
   const result: Record<string, string> = {}
-
-  for (const title of titles) {
-    const clean = cleanSearchTitle(title)
-    if (coverCache.has(clean)) {
-      const cached = coverCache.get(clean)
-      if (cached) result[title] = cached
-      continue
-    }
-
-    try {
-      const searchRes = await axios.get('https://store.steampowered.com/api/storesearch/', {
-        params: { term: clean, l: 'english', cc: 'US' },
-        timeout: 8000,
-      })
-      let item = searchRes.data?.items?.[0]
-      const noNums = clean.replace(/\s\d+\b/g, '')
-      if (!item && noNums !== clean) {
-        const retry = await axios.get('https://store.steampowered.com/api/storesearch/', {
-          params: { term: noNums, l: 'english', cc: 'US' },
-          timeout: 8000,
-        })
-        item = retry.data?.items?.[0]
-      }
-      let headerImg: string | null = null
-      if (item?.id) {
-        const detail = await axios.get('https://store.steampowered.com/api/appdetails', {
-          params: { appids: item.id, filters: 'basic' },
-          timeout: 8000,
-        })
-        headerImg = detail.data?.[item.id]?.data?.header_image || item.tiny_image || null
-      }
-      coverCache.set(clean, headerImg)
-      if (headerImg) result[title] = headerImg
-
-      await new Promise(r => setTimeout(r, 200))
-    } catch {
-      coverCache.set(clean, null)
-    }
-  }
-
+  await Promise.all(titles.map(async t => { const c = await lookupCover(t); if (c) result[t] = c }))
   return result
 }

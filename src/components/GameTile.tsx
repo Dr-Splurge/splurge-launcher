@@ -1,5 +1,44 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { setBackdrop } from './Backdrop'
+
+const STEAM = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'
+
+// Some sites' pictures can't be shown outside their own pages: AstralGames' wrap Steam art (use Steam's copy
+// directly) and SteamRIP's are refused (look the game up on Steam instead).
+export function fixCover(url: string | null | undefined): string | null {
+  if (!url || /steamrip\.com/i.test(url)) return null
+  if (!/astralgames\.net/i.test(url)) return url
+  try {
+    const inner = new URL(url).searchParams.get('url') || ''
+    const id = inner.match(/\/apps\/(\d+)\//)?.[1] || inner.match(/app_(\d+)_/)?.[1]
+    return id ? `${STEAM}${id}/library_600x900.jpg` : inner || null
+  } catch {
+    return null
+  }
+}
+
+// The picture to show, trying the next option each time one fails to load:
+// the site's picture → Steam's tall cover → Steam's wide header → none (the title is shown).
+function useCover(title: string, cover: string | null) {
+  const [src, setSrc] = useState(() => fixCover(cover))
+  const steamTried = useRef(false)
+  const lookup = () => {
+    steamTried.current = true
+    window.api?.batchGetCovers([title]).then(r => setSrc(r[title] || null)).catch(() => setSrc(null))
+  }
+  useEffect(() => {
+    steamTried.current = false
+    const s = fixCover(cover)
+    setSrc(s)
+    if (cover && !s) lookup()
+  }, [cover, title])
+  const failed = () => {
+    if (src?.includes('library_600x900')) setSrc(src.replace('library_600x900', 'header'))
+    else if (!steamTried.current) { setSrc(null); lookup() }
+    else setSrc(null)
+  }
+  return [src, failed] as const
+}
 
 interface Props {
   title: string
@@ -12,7 +51,8 @@ interface Props {
 
 // Big Picture style game capsule: cover art that grows and glows when selected or hovered,
 // and sets the blurred background to the game's art.
-export function GameTile({ title, cover, subtitle, onClick, onSelect, className = '' }: Props) {
+export function GameTile({ title, cover: given, subtitle, onClick, onSelect, className = '' }: Props) {
+  const [cover, failed] = useCover(title, given)
   const select = () => {
     setBackdrop(cover)
     onSelect?.()
@@ -22,7 +62,7 @@ export function GameTile({ title, cover, subtitle, onClick, onSelect, className 
       className={`tile group text-left rounded-lg ${className}`}>
       <div className="aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
         {cover ? (
-          <img src={cover} alt={title} loading="lazy" className="w-full h-full object-cover" />
+          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center p-3 text-center bg-gradient-to-br from-surface-light to-surface-dark">
             <span className="text-gray-300 font-semibold text-sm">{title}</span>
