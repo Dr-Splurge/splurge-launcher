@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { spawn } from 'child_process'
 import path from 'path'
 import { Database } from './database'
 import { DownloadManager, listDrives, type GameInfo } from './download-manager'
@@ -261,6 +262,13 @@ function registerIpcHandlers() {
   // The game's page on its site, in the user's own web browser.
   ipcMain.handle('site:open', (_, url: string) => {
     if (!/^https?:\/\//i.test(url || '')) throw new Error('Invalid link')
+    // On SteamOS, Steam store links open in Steam itself: signed in, and it shows in Game Mode (a browser may not).
+    const appid = process.platform === 'linux' && url.match(/^https:\/\/store\.steampowered\.com\/app\/(\d+)/)?.[1]
+    if (appid) {
+      const p = spawn('steam', [`steam://store/${appid}`], { detached: true, stdio: 'ignore' })
+      p.on('error', () => shell.openExternal(url))
+      return p.unref()
+    }
     return shell.openExternal(url)
   })
   ipcMain.handle('download:installAnyway', (_, id: string) => downloadManager.install(id, true))
