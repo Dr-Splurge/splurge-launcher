@@ -88,8 +88,32 @@ function runInstaller(exe: string, target: string, gameId: string) {
   return run('cmd.exe', ['/d', '/s', '/c', `"start "" /wait "${exe}" "/DIR=${target}""`], { verbatim: true })
 }
 
-export async function installGame(file: string, title: string, sourceUrl: string, gameId: string, note: (msg: string) => void): Promise<string | null> {
+// Windows Defender scan of the download, without letting it delete anything. Returns the threat's name, or
+// null if it's clean (or there's no Defender, e.g. on SteamOS).
+function virusScan(file: string): Promise<string | null> {
+  const exe = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')
+  if (process.platform !== 'win32' || !fs.existsSync(exe)) return Promise.resolve(null)
+  return new Promise(resolve => {
+    let out = ''
+    const p = spawn(exe, ['-Scan', '-ScanType', '3', '-File', file, '-DisableRemediation'], { windowsHide: true })
+    p.stdout.on('data', d => { out += d })
+    p.on('error', () => resolve(null))
+    p.on('exit', () => resolve(out.match(/Threat\s*:\s*(.+)/)?.[1].trim() ?? null))
+  })
+}
+
+export const FLAGGED = 'Windows Defender flagged this download'
+
+export async function installGame(file: string, title: string, sourceUrl: string, gameId: string, note: (msg: string) => void, skipScan = false): Promise<string | null> {
   const dir = path.dirname(file)
+  if (!skipScan && fs.existsSync(file)) {
+    note('Scanning for viruses...')
+    const threat = await virusScan(file)
+    if (threat) {
+      note(`${FLAGGED} (${threat}), so it wasn't installed. Cracked games often trip false alarms.`)
+      return null
+    }
+  }
   if (ARCHIVE.test(file)) {
     if (/\.part0*[2-9]\d*\.rar$|\.(r\d\d|\d{3})$/i.test(file)) return null
     note('Unpacking...')

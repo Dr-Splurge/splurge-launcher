@@ -15,6 +15,8 @@ export interface Game {
   added_at: string
   last_played: string | null
   size_bytes: number | null
+  launch_options?: string // e.g. "PROTON_USE_WINED3D=1 -dx11": settings first, then the game's own options
+  proton?: string // Proton folder to use on SteamOS; empty means the app picks
 }
 
 export interface Download {

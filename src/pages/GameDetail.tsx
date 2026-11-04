@@ -6,9 +6,13 @@ export function GameDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [game, setGame] = useState<Game | null>(null)
+  const [armed, setArmed] = useState(false)
+  const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
+  const linux = window.api?.platform === 'linux'
 
   useEffect(() => {
     if (id && window.api) window.api.getGame(id).then(setGame)
+    if (linux) window.api.listProtons().then(setProtons)
   }, [id])
 
   if (!game) return <div className="text-muted">Loading...</div>
@@ -29,11 +33,22 @@ export function GameDetail() {
     }
   }
 
-  const handleRemove = async () => {
-    if (confirm(`Remove "${game.title}" from your library?`)) {
-      await window.api.removeGame(game.id)
-      navigate('/')
+  // First press arms it, a second press within 5 seconds deletes (a pop-up box can't be used with a controller).
+  const handleUninstall = async () => {
+    if (!armed) {
+      setArmed(true)
+      setTimeout(() => setArmed(false), 5000)
+      return
     }
+    await window.api.uninstallGame(game.id)
+    navigate('/library')
+  }
+
+  const saveOptions = async (opts: { launch_options?: string; proton?: string }) => {
+    setGame(await window.api.setGameOptions(game.id, {
+      launch_options: opts.launch_options ?? game.launch_options ?? '',
+      proton: opts.proton ?? game.proton ?? '',
+    }))
   }
 
   return (
@@ -90,14 +105,37 @@ export function GameDetail() {
                 Change Exe
               </button>
             )}
-            <button onClick={handleRemove}
-              className="px-4 py-3 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg text-sm transition-colors">
-              Remove
+            <button onClick={handleUninstall}
+              className={`px-4 py-3 rounded-lg text-sm transition-colors ${armed ? 'bg-red-600 text-white' : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'}`}>
+              {armed ? 'Press again to delete' : game.install_path ? 'Uninstall' : 'Remove'}
             </button>
           </div>
 
           {game.exe_path && (
             <p className="text-xs text-muted mt-3 break-all">Executable: {game.exe_path}</p>
+          )}
+
+          {game.exe_path && (
+            <div className="mt-6 bg-surface/80 rounded-lg p-4 space-y-3 max-w-xl">
+              <h2 className="font-semibold">Launch settings</h2>
+              <label className="block text-sm text-muted">
+                Launch options
+                <input key={game.id} defaultValue={game.launch_options || ''} placeholder="e.g. -dx11 -windowed"
+                  onBlur={e => saveOptions({ launch_options: e.target.value })}
+                  className="mt-1 w-full bg-surface-dark rounded px-3 py-2 text-white text-sm" />
+              </label>
+              {linux && (
+                <label className="block text-sm text-muted">
+                  Proton version
+                  <select value={game.proton || ''} onChange={e => saveOptions({ proton: e.target.value })}
+                    className="mt-1 w-full bg-surface-dark rounded px-3 py-2 text-white text-sm">
+                    <option value="">Automatic (best installed)</option>
+                    {protons.map(p => <option key={p.path} value={p.path}>{p.name}</option>)}
+                  </select>
+                </label>
+              )}
+              <p className="text-xs text-muted">Settings like PROTON_USE_WINED3D=1 go first, then the game's own options.</p>
+            </div>
           )}
         </div>
       </div>

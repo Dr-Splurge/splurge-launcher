@@ -18,6 +18,20 @@ export interface GameMetadata {
   requirements_rec: string | null
   // How well it runs on Linux/Steam Deck through Proton (protondb.com); only looked up on Linux.
   protondb: { tier: string; total: number } | null
+  // Steam's own Steam Deck rating: 3 Verified, 2 Playable, 1 Unsupported, 0 unknown; only looked up on Linux.
+  deck: number | null
+}
+
+async function deckRating(appId: number) {
+  if (process.platform !== 'linux') return null
+  try {
+    const { data } = await axios.get('https://store.steampowered.com/saleaction/ajaxgetdeckappcompatibilityreport', {
+      params: { nAppID: appId, l: 'english' }, timeout: 8000,
+    })
+    return typeof data?.results?.resolved_category === 'number' ? data.results.resolved_category : null
+  } catch {
+    return null
+  }
 }
 
 async function protonRating(appId: number) {
@@ -55,6 +69,17 @@ export function cleanSearchTitle(title: string): string {
 
 const coverCache = new Map<string, string | null>()
 
+export async function findSteamAppId(title: string): Promise<number | null> {
+  try {
+    const { data } = await axios.get('https://store.steampowered.com/api/storesearch/', {
+      params: { term: cleanSearchTitle(title), l: 'english', cc: 'US' }, timeout: 10000,
+    })
+    return data?.items?.[0]?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function getMetadata(title: string): Promise<GameMetadata | null> {
   try {
     const clean = cleanSearchTitle(title)
@@ -66,12 +91,13 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
     const item = searchRes.data?.items?.[0]
     if (!item?.id) return null
 
-    const [detailRes, protondb] = await Promise.all([
+    const [detailRes, protondb, deck] = await Promise.all([
       axios.get('https://store.steampowered.com/api/appdetails', {
         params: { appids: item.id, l: 'english', cc: 'US' },
         timeout: 10000,
       }),
       protonRating(item.id),
+      deckRating(item.id),
     ])
 
     const data = detailRes.data?.[item.id]?.data
@@ -95,6 +121,7 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
       requirements_min: safeHtml(data.pc_requirements?.minimum),
       requirements_rec: safeHtml(data.pc_requirements?.recommended),
       protondb,
+      deck,
     }
   } catch {
     return null

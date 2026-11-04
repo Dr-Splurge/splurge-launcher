@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { SiteInfo } from '../types'
 
+const gb = (bytes: number) => `${Math.round(bytes / 1024 ** 3)} GB`
+
 export function Settings() {
   const [settings, setSettings] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
@@ -9,11 +11,13 @@ export function Settings() {
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
   const [siteMsg, setSiteMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [drives, setDrives] = useState<Awaited<ReturnType<typeof window.api.listDrives>>>([])
 
   useEffect(() => {
     if (!window.api) return
     window.api.getSettings().then(setSettings)
     window.api.listSites().then(setSites)
+    window.api.listDrives().then(setDrives)
   }, [])
 
   const handleAddSite = async () => {
@@ -68,6 +72,26 @@ export function Settings() {
               Browse
             </button>
           </div>
+          {drives.length > 0 && (
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {drives.map(d => {
+                const used = settings.download_path?.startsWith(d.path)
+                return (
+                  <button key={d.path} onClick={() => handleChange('download_path', d.games)}
+                    className={`text-left rounded-lg p-3 border transition-colors ${used ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface/80 hover:bg-surface-light'}`}>
+                    <div className="flex justify-between text-sm">
+                      <span className="font-medium">{d.label}</span>
+                      <span className="text-muted">{gb(d.free)} free of {gb(d.total)}</span>
+                    </div>
+                    <div className="mt-2 h-1.5 bg-surface-dark rounded-full overflow-hidden">
+                      <div className="h-full bg-accent" style={{ width: `${100 - (d.free / d.total) * 100}%` }} />
+                    </div>
+                    <p className="text-xs text-muted mt-1">{used ? 'Games go here' : 'Put games here'}</p>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         <div>

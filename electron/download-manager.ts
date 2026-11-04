@@ -8,6 +8,8 @@ import { Database } from './database'
 import { fetchPage } from './scrapers/http'
 import { HUMAN_CHECK, PAGE_STEPS, hostLabel, linksFromBrowser, tierOf } from './auto-download'
 import { installGame } from './installer'
+import { addToSteam, removeFromSteam } from './steam'
+import { findSteamAppId } from './metadata'
 
 interface ActiveDownload {
   id: string
@@ -47,6 +49,47 @@ async function resolveDirect(url: string): Promise<string | null> {
   return null
 }
 
+export function freeSpace(dir: string): number | null {
+  try {
+    const s = fs.statfsSync(dir)
+    return s.bavail * s.bsize
+  } catch {
+    return null
+  }
+}
+
+const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+
+// Drives games can go on, with free space: drive letters on Windows; on SteamOS the internal drive plus SD cards
+// and USB drives (mounted under /run/media).
+export function listDrives() {
+  const roots: { path: string; label: string }[] = []
+  if (process.platform === 'win32') {
+    for (const l of 'CDEFGHIJKLMNOPQRSTUVWXYZ') if (fs.existsSync(`${l}:\\`)) roots.push({ path: `${l}:\\`, label: `${l}: drive` })
+  } else {
+    roots.push({ path: app.getPath('home'), label: 'Internal storage' })
+    const media = '/run/media'
+    const walk = (dir: string, depth: number) => {
+      let names: string[] = []
+      try { names = fs.readdirSync(dir) } catch {}
+      for (const n of names) {
+        const p = path.join(dir, n)
+        if (depth === 0 && n === process.env.USER) walk(p, 1)
+        else try { if (fs.statSync(p).isDirectory()) roots.push({ path: p, label: /mmcblk/.test(n) ? 'SD card' : n }) } catch {}
+      }
+    }
+    walk(media, 0)
+  }
+  return roots.flatMap(r => {
+    try {
+      const s = fs.statfsSync(r.path)
+      return [{ ...r, free: s.bavail * s.bsize, total: s.blocks * s.bsize, games: path.join(r.path, 'Games') }]
+    } catch {
+      return []
+    }
+  })
+}
+
 export class DownloadManager {
   private active = new Map<string, ActiveDownload>()
   private items = new Map<string, DownloadItem>()
@@ -67,12 +110,14 @@ export class DownloadManager {
     this.listen(mainWin)
     for (const d of this.db.getAllDownloads()) {
       if (d.status === 'downloading') this.continue(d.id)
-      if (d.status === 'completed' && d.note === 'Unpacking...') this.install(d.id)
+      if (d.status === 'completed' && /^(Unpacking|Scanning)/.test(d.note || '')) this.install(d.id)
     }
+    this.next()
   }
 
   // Unpacks the finished download and finds the game's .exe so Play works straight away.
-  private async install(id: string) {
+  // `skipScan` is the user's "Install anyway" after a virus warning.
+  async install(id: string, skipScan = false) {
     const dl = this.db.getAllDownloads().find(d => d.id === id)
     const game = dl && this.db.getGame(dl.game_id)
     if (!dl || !game) return
@@ -80,9 +125,11 @@ export class DownloadManager {
       this.db.updateDownload(id, { note: msg })
       this.changed(id)
     }
-    const exe = await installGame(dl.file_path, game.title, game.source_url || '', dl.game_id, note)
+    const exe = await installGame(dl.file_path, game.title, game.source_url || '', dl.game_id, note, skipScan)
       .catch(() => { note("Couldn't install the game. Pick its .exe in the Library."); return null })
-    if (exe) this.db.updateGame(dl.game_id, { exe_path: exe })
+    if (!exe) return
+    this.db.updateGame(dl.game_id, { exe_path: exe })
+    addToSteam(dl.game_id, game.title, await findSteamAppId(game.title)).catch(() => {})
   }
 
   private listen(mainWin: BrowserWindow) {
@@ -107,6 +154,22 @@ export class DownloadManager {
   // Tells the Downloads page to reload its list (it refetches on any download:error event).
   private changed(downloadId: string) {
     this.mainWin?.webContents.send('download:error', { downloadId })
+    this.next()
+  }
+
+  private maxActive() {
+    return Math.max(1, parseInt(this.db.getSettings().max_concurrent_downloads, 10) || 2)
+  }
+
+  // Queue: when a download slot is free, start the oldest waiting download.
+  private next() {
+    const all = this.db.getAllDownloads()
+    if (all.filter(d => d.status === 'downloading').length >= this.maxActive()) return
+    const waiting = all.filter(d => d.status === 'pending').sort((a, b) => a.started_at.localeCompare(b.started_at))[0]
+    if (!waiting) return
+    this.db.updateDownload(waiting.id, { status: 'downloading' })
+    this.continue(waiting.id)
+    this.changed(waiting.id)
   }
 
   // A download dropped: wait a little longer each time (5s, 10s, 20s ... up to a minute), then carry on.
@@ -134,7 +197,7 @@ export class DownloadManager {
     const dl = this.db.getAllDownloads().find(d => d.id === id)
     if (!dl || dl.status !== 'downloading' || this.active.has(id)) return
     const item = this.items.get(id)
-    if (item?.canResume()) return item.resume()
+    if (item && (item.isPaused() || item.canResume())) return item.resume()
     if (item) this.items.delete(id)
     if (dl.url_chain?.length) {
       // Chromium resumes with a Range request and checks the file hasn't changed on the server.
@@ -299,7 +362,27 @@ export class DownloadManager {
     item.setSavePath(filePath)
     hostWin?.close()
     this.mainWin?.webContents.send('download:started', { downloadId, gameId, title: gameInfo.title })
+
+    // Room for the download itself, plus about as much again to unpack it (the archive is deleted afterwards).
+    const size = item.getTotalBytes()
+    const free = freeSpace(path.dirname(filePath))
+    if (size > 0 && free !== null && free < size + 512 * 1024 ** 2) {
+      item.cancel()
+      this.db.updateDownload(downloadId, {
+        status: 'error', error: `Not enough space: this needs ${gb(size)} but the drive has ${gb(free)} free. Free some up or pick another drive in Settings.`,
+      })
+      return this.changed(downloadId)
+    }
+    if (size > 0 && free !== null && free < size * 2.2) {
+      this.db.updateDownload(downloadId, { note: `Space is tight: unpacking needs about ${gb(size)} more after this finishes.` })
+    }
     this.attach(item, downloadId)
+    // Over the download limit: wait in the queue (paused) until a slot frees up.
+    if (this.db.getAllDownloads().filter(d => d.status === 'downloading').length > this.maxActive()) {
+      item.pause()
+      this.db.updateDownload(downloadId, { status: 'pending' })
+      this.changed(downloadId)
+    }
   }
 
   private attach(item: DownloadItem, downloadId: string) {
@@ -331,6 +414,7 @@ export class DownloadManager {
         const total = item.getReceivedBytes()
         this.retries.delete(downloadId)
         this.db.updateDownload(downloadId, { status: 'completed', error: null, downloaded_bytes: total, total_bytes: total })
+        this.next()
         this.db.updateGame(gameId, { size_bytes: total })
         this.mainWin?.webContents.send('download:complete', { downloadId, gameId, filePath })
         this.install(downloadId)
@@ -430,6 +514,7 @@ export class DownloadManager {
 
       this.retries.delete(downloadId)
       this.db.updateDownload(downloadId, { status: 'completed', error: null, downloaded_bytes: downloaded })
+      this.next()
       win.webContents.send('download:complete', { downloadId, gameId, filePath })
       this.install(downloadId)
     } catch (err: any) {
@@ -481,6 +566,21 @@ export class DownloadManager {
       this.db.removeDownload(id)
     }
     this.changed(id)
+  }
+
+  // Deletes a game's files and removes it from the library. Only the folder the app made for that download is
+  // deleted (the one holding its downloaded file), never anything else.
+  uninstall(gameId: string) {
+    const game = this.db.getGame(gameId)
+    if (!game) return
+    const dls = this.db.getAllDownloads().filter(d => d.game_id === gameId)
+    const dir = game.install_path ? path.resolve(game.install_path) : ''
+    const ours = !!dir && path.dirname(dir) !== dir && dls.some(d => path.resolve(d.file_path).startsWith(dir + path.sep))
+    for (const d of dls) this.cancel(d.id)
+    if (ours) fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(path.join(app.getPath('userData'), 'prefixes', gameId), { recursive: true, force: true })
+    removeFromSteam(gameId)
+    this.db.removeGame(gameId)
   }
 
   getAll() {

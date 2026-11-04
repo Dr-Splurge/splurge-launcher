@@ -12,6 +12,10 @@ contextBridge.exposeInMainWorld('api', {
   removeGame: (id: string) => ipcRenderer.invoke('library:remove', id),
   setExePath: (id: string, path: string) => ipcRenderer.invoke('library:setExePath', id, path),
   launchGame: (id: string) => ipcRenderer.invoke('library:launch', id),
+  uninstallGame: (id: string) => ipcRenderer.invoke('library:uninstall', id),
+  setGameOptions: (id: string, opts: any) => ipcRenderer.invoke('library:setOptions', id, opts),
+  listProtons: () => ipcRenderer.invoke('proton:list'),
+  platform: process.platform,
 
   // Search
   search: (query: string, sites?: string[]) => ipcRenderer.invoke('search:query', query, sites),
@@ -49,6 +53,7 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('download:status', listener)
     return () => ipcRenderer.removeListener('download:status', listener)
   },
+  installAnyway: (id: string) => ipcRenderer.invoke('download:installAnyway', id),
   pauseDownload: (id: string) => ipcRenderer.invoke('download:pause', id),
   resumeDownload: (id: string) => ipcRenderer.invoke('download:resume', id),
   cancelDownload: (id: string) => ipcRenderer.invoke('download:cancel', id),
@@ -57,6 +62,7 @@ contextBridge.exposeInMainWorld('api', {
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSetting: (key: string, value: string) => ipcRenderer.invoke('settings:set', key, value),
+  listDrives: () => ipcRenderer.invoke('settings:drives'),
 
   // Dialogs
   selectFile: () => ipcRenderer.invoke('dialog:selectFile'),

@@ -1,14 +1,14 @@
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import path from 'path'
 import { Database } from './database'
-import { DownloadManager, type GameInfo } from './download-manager'
+import { DownloadManager, listDrives, type GameInfo } from './download-manager'
 import { ScraperRegistry } from './scrapers/registry'
 import { getMetadata, batchGetCovers } from './metadata'
 import { createGenericScraper } from './scrapers/generic'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
 import { enableAdblock } from './adblock'
-import { launch, isLinux, inGameMode } from './launch'
+import { launch, isLinux, inGameMode, listProtons } from './launch'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -43,9 +43,18 @@ function createWindow() {
   }
 }
 
+// Steam Deck shortcuts start the app as `--launch <game id>`: just run that game, then quit.
+const launchArg = process.argv.indexOf('--launch')
+const launchId = launchArg > -1 ? process.argv[launchArg + 1] : null
+
 app.whenReady().then(async () => {
   db = new Database()
   await db.waitReady()
+  if (launchId) {
+    const game = db.getGame(launchId)
+    if (!game?.exe_path) return app.quit()
+    return launch(game.exe_path, game.id, () => app.quit(), game.launch_options, game.proton).catch(() => app.quit())
+  }
   downloadManager = new DownloadManager(db)
   scraperRegistry = new ScraperRegistry()
   for (const s of getCustomSites()) {
@@ -154,6 +163,13 @@ function registerIpcHandlers() {
   ipcMain.handle('library:getAll', () => db.getAllGames())
   ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
   ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
+  ipcMain.handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))
+  ipcMain.handle('library:setOptions', (_, id: string, opts: { launch_options?: string; proton?: string }) => {
+    db.updateGame(id, { launch_options: String(opts?.launch_options ?? ''), proton: String(opts?.proton ?? '') })
+    return db.getGame(id)
+  })
+  ipcMain.handle('settings:drives', () => listDrives())
+  ipcMain.handle('proton:list', () => listProtons().map(p => ({ path: p, name: path.basename(p) })))
   ipcMain.handle('library:setExePath', (_, id: string, exePath: string) => {
     db.updateGame(id, { exe_path: exePath })
     return db.getGame(id)
@@ -162,7 +178,7 @@ function registerIpcHandlers() {
     const game = db.getGame(id)
     if (!game?.exe_path) throw new Error('No executable path set')
     // On the Deck the app steps aside while the game runs and comes back when it closes.
-    await launch(game.exe_path, id, () => { mainWindow?.show(); mainWindow?.focus() })
+    await launch(game.exe_path, id, () => { mainWindow?.show(); mainWindow?.focus() }, game.launch_options, game.proton)
     if (isLinux) mainWindow?.hide()
     db.updateGame(id, { last_played: new Date().toISOString() })
   })
@@ -229,6 +245,7 @@ function registerIpcHandlers() {
     if (!/^https?:\/\//i.test(url || '')) throw new Error('Invalid link')
     return shell.openExternal(url)
   })
+  ipcMain.handle('download:installAnyway', (_, id: string) => downloadManager.install(id, true))
   ipcMain.handle('download:pause', (_, id: string) => downloadManager.pause(id))
   ipcMain.handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
   ipcMain.handle('download:cancel', (_, id: string) => downloadManager.cancel(id))

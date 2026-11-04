@@ -11,6 +11,8 @@ export interface Game {
   added_at: string
   last_played: string | null
   size_bytes: number | null
+  launch_options?: string
+  proton?: string
 }
 
 export interface SearchResult {
@@ -104,6 +106,10 @@ declare global {
       removeGame: (id: string) => Promise<void>
       setExePath: (id: string, path: string) => Promise<Game>
       launchGame: (id: string) => Promise<void>
+      uninstallGame: (id: string) => Promise<void>
+      setGameOptions: (id: string, opts: { launch_options: string; proton: string }) => Promise<Game>
+      listProtons: () => Promise<{ path: string; name: string }[]>
+      platform: string
       search: (query: string, sites?: string[]) => Promise<SearchResult[]>
       searchUnified: (query: string) => Promise<UnifiedGame[]>
       getHomepage: () => Promise<{ site: string; sections: HomepageSection[] }[]>
@@ -125,12 +131,14 @@ declare global {
       autoDownload: (gameInfo: { title: string; url: string; source_site: string; source_url: string; cover_url?: string | null }, sources: { site: string; url: string }[]) => Promise<void>
       openSite: (url: string) => Promise<void>
       onDownloadStatus:(cb: (data: { title: string; message: string }) => void) => () => void
+      installAnyway: (id: string) => Promise<void>
       pauseDownload: (id: string) => Promise<void>
       resumeDownload: (id: string) => Promise<void>
       cancelDownload: (id: string) => Promise<void>
       getDownloads: () => Promise<Download[]>
       getSettings: () => Promise<Record<string, string>>
       setSetting: (key: string, value: string) => Promise<void>
+      listDrives: () => Promise<{ path: string; label: string; free: number; total: number; games: string }[]>
       selectFile: () => Promise<string | null>
       selectFolder: () => Promise<string | null>
       onDownloadProgress: (cb: (data: DownloadProgress) => void) => () => void

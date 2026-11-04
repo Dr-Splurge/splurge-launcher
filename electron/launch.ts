@@ -24,10 +24,10 @@ function steamLibraries(root: string) {
   return [...libs]
 }
 
-// The Proton to use: GE-Proton or Proton Experimental if installed, otherwise the newest numbered one.
-export function findProton(): string | null {
+// Every installed Proton, best first: GE-Proton, then Proton Experimental, then the newest numbered one.
+export function listProtons(): string[] {
   const root = steamRoot()
-  if (!root) return null
+  if (!root) return []
   const found: string[] = []
   const dirs = [path.join(root, 'compatibilitytools.d'), ...steamLibraries(root).map(l => path.join(l, 'steamapps/common'))]
   for (const dir of dirs) {
@@ -40,14 +40,29 @@ export function findProton(): string | null {
     const v = parseFloat((n.match(/(\d+(\.\d+)?)/) || ['0'])[0])
     return /GE-Proton/i.test(n) ? 3000 + v : /Experimental/i.test(n) ? 2000 : v
   }
-  return found.sort((a, b) => rank(b) - rank(a))[0] ?? null
+  return found.sort((a, b) => rank(b) - rank(a))
+}
+
+export const findProton = (): string | null => listProtons()[0] ?? null
+
+// "VAR=1 OTHER=2 -dx11 -windowed" -> settings { VAR: '1', OTHER: '2' } and options ['-dx11', '-windowed'].
+export function parseLaunchOptions(text = '') {
+  const env: Record<string, string> = {}
+  const args: string[] = []
+  for (const raw of text.match(/"[^"]*"|\S+/g) || []) {
+    const t = raw.replace(/^"|"$/g, '')
+    const m = !args.length && /^([A-Za-z_]\w*)=(.*)$/.exec(t)
+    if (m) env[m[1]] = m[2]
+    else args.push(t)
+  }
+  return { env, args }
 }
 
 export const PROTON_MISSING = 'Proton is needed to run Windows games. In Steam, search your Library for "Proton Experimental" and install it.'
 
-// Runs a Windows program through Proton and resolves when it closes.
-export function runWithProton(exe: string, gameId: string, args: string[] = []): ChildProcess {
-  const proton = findProton()
+// Runs a Windows program through Proton (`protonDir`, or the best one installed).
+export function runWithProton(exe: string, gameId: string, args: string[] = [], env: Record<string, string> = {}, protonDir?: string): ChildProcess {
+  const proton = protonDir && fs.existsSync(path.join(protonDir, 'proton')) ? protonDir : findProton()
   const root = steamRoot()
   if (!proton || !root) throw new Error(PROTON_MISSING)
   const prefix = path.join(app.getPath('userData'), 'prefixes', gameId)
@@ -55,22 +70,24 @@ export function runWithProton(exe: string, gameId: string, args: string[] = []):
   return spawn(path.join(proton, 'proton'), ['run', exe, ...args], {
     cwd: path.dirname(exe),
     stdio: 'ignore',
-    env: { ...process.env, STEAM_COMPAT_DATA_PATH: prefix, STEAM_COMPAT_CLIENT_INSTALL_PATH: root },
+    env: { ...process.env, ...env, STEAM_COMPAT_DATA_PATH: prefix, STEAM_COMPAT_CLIENT_INSTALL_PATH: root },
   })
 }
 
-// Starts a game. `onExit` runs when it closes (Linux only; on Windows the game runs on its own).
-export async function launch(exe: string, gameId: string, onExit: () => void) {
-  if (!isLinux) {
+// Starts a game with its launch options. `onExit` runs when it closes.
+export async function launch(exe: string, gameId: string, onExit: () => void, options = '', protonDir?: string) {
+  const { env, args } = parseLaunchOptions(options)
+  if (!isLinux && !args.length && !Object.keys(env).length) {
     const err = await shell.openPath(exe)
     if (err) throw new Error(err)
     return
   }
   let child: ChildProcess
-  if (/\.(exe|bat|msi)$/i.test(exe)) child = runWithProton(exe, gameId)
+  if (isLinux && /\.(exe|bat|msi)$/i.test(exe)) child = runWithProton(exe, gameId, args, env, protonDir)
   else {
-    try { fs.chmodSync(exe, 0o755) } catch {}
-    child = spawn(exe, [], { cwd: path.dirname(exe), stdio: 'ignore' })
+    if (isLinux) try { fs.chmodSync(exe, 0o755) } catch {}
+    child = spawn(exe, args, { cwd: path.dirname(exe), stdio: 'ignore', env: { ...process.env, ...env }, detached: !isLinux })
+    if (!isLinux) child.unref()
   }
   child.on('error', onExit)
   child.on('exit', onExit)

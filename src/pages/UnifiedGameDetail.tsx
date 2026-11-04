@@ -160,6 +160,7 @@ export default function UnifiedGameDetail() {
             {game.size && (
               <span className="px-3 py-1 bg-surface rounded-full text-xs text-gray-300">{game.size}</span>
             )}
+            {meta?.deck > 0 && <DeckBadge category={meta.deck} />}
             {meta?.protondb && <ProtonBadge {...meta.protondb} />}
           </div>
 
@@ -322,4 +323,16 @@ function ProtonBadge({ tier, total }: { tier: string; total: number }) {
       ProtonDB: {tier.charAt(0).toUpperCase() + tier.slice(1)}
     </span>
   )
+}
+
+// Steam's own Steam Deck rating.
+const DECK: Record<number, [string, string]> = {
+  3: ['Deck Verified', 'bg-go text-white'],
+  2: ['Deck Playable', 'bg-[#ffc82c] text-black'],
+  1: ['Deck Unsupported', 'bg-surface-light text-gray-300'],
+}
+
+function DeckBadge({ category }: { category: number }) {
+  const [label, style] = DECK[category] || []
+  return label ? <span className={`px-3 py-1 rounded-full text-xs font-bold ${style}`}>{label}</span> : null
 }
