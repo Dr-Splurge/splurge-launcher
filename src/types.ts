@@ -107,6 +107,8 @@ declare global {
       setExePath: (id: string, path: string) => Promise<Game>
       launchGame: (id: string) => Promise<void>
       uninstallGame: (id: string) => Promise<void>
+      autoExe: (id: string) => Promise<Game>
+      exeChoices: (id: string) => Promise<{ files: { path: string; name: string; size: number; unlikely: boolean }[]; reinstall: string | null }>
       setGameOptions: (id: string, opts: { launch_options: string; proton: string }) => Promise<Game>
       listProtons: () => Promise<{ path: string; name: string }[]>
       platform: string
@@ -132,6 +134,7 @@ declare global {
       openSite: (url: string) => Promise<void>
       onDownloadStatus:(cb: (data: { title: string; message: string }) => void) => () => void
       installAnyway: (id: string) => Promise<void>
+      installDownload: (id: string) => Promise<void>
       pauseDownload: (id: string) => Promise<void>
       resumeDownload: (id: string) => Promise<void>
       cancelDownload: (id: string) => Promise<void>

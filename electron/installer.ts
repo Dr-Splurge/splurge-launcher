@@ -61,17 +61,22 @@ const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split('
 
 // The game's .exe: the one whose name looks most like the title, highest up, and biggest.
 export function findExe(dir: string, title: string): string | null {
+  const best = rankExes(dir, title)[0]
+  return best && !best.unlikely ? best.file : null
+}
+
+// Every .exe in the folder, most likely game first; setup programs, redists, crash reporters etc. go last.
+export function rankExes(dir: string, title: string) {
   const want = words(title)
-  const ranked = walk(dir)
-    .filter(x => !NOT_GAME.test(path.basename(x.file)))
+  return walk(dir)
     .map(x => {
       const name = path.basename(x.file, '.exe').toLowerCase().replace(/[^a-z0-9]/g, '')
       const hits = want.filter(w => name.includes(w)).length
       const shipping = /shipping/.test(name) ? -15 : 0 // Unreal games: the small launcher at the top is the one to start
-      return { file: x.file, score: hits * 40 - x.depth * 12 + Math.log2(x.size + 1) + shipping }
+      const unlikely = NOT_GAME.test(path.basename(x.file))
+      return { file: x.file, size: x.size, unlikely, score: hits * 40 - x.depth * 12 + Math.log2(x.size + 1) + shipping - (unlikely ? 1000 : 0) }
     })
     .sort((a, b) => b.score - a.score)
-  return ranked[0]?.file ?? null
 }
 
 // Runs a game's own installer where the person can see it, pointed at the game folder, and waits for it to close.

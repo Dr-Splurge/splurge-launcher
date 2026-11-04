@@ -7,7 +7,7 @@ import * as cheerio from 'cheerio'
 import { Database } from './database'
 import { fetchPage } from './scrapers/http'
 import { HUMAN_CHECK, PAGE_STEPS, hostLabel, linksFromBrowser, tierOf } from './auto-download'
-import { installGame } from './installer'
+import { findExe, installGame, rankExes } from './installer'
 import { addToSteam, removeFromSteam } from './steam'
 import { findSteamAppId } from './metadata'
 
@@ -113,6 +113,10 @@ export class DownloadManager {
       if (d.status === 'completed' && /^(Unpacking|Scanning)/.test(d.note || '')) this.install(d.id)
     }
     this.next()
+    // Library games still missing their .exe get one, one at a time in the background.
+    ;(async () => {
+      for (const g of this.db.getAllGames()) if (!g.exe_path) await this.autoExe(g.id).catch(() => {})
+    })()
   }
 
   // Unpacks the finished download and finds the game's .exe so Play works straight away.
@@ -581,6 +585,32 @@ export class DownloadManager {
     fs.rmSync(path.join(app.getPath('userData'), 'prefixes', gameId), { recursive: true, force: true })
     removeFromSteam(gameId)
     this.db.removeGame(gameId)
+  }
+
+  // Fills in a game's .exe by itself: unpacks it first if it's still packed, otherwise picks the likeliest file.
+  async autoExe(gameId: string) {
+    const game = this.db.getGame(gameId)
+    if (!game || game.exe_path || !game.install_path || !fs.existsSync(game.install_path)) return game
+    const packed = this.db.getAllDownloads().find(d => d.game_id === gameId && d.status === 'completed' && fs.existsSync(d.file_path)
+      && /\.(zip|7z|rar|iso)$/i.test(d.file_path) && !/^(Windows Defender|Couldn't)/.test(d.note || ''))
+    if (packed) await this.install(packed.id)
+    else {
+      const exe = findExe(game.install_path, game.title)
+      if (exe) this.db.updateGame(gameId, { exe_path: exe })
+    }
+    return this.db.getGame(gameId)
+  }
+
+  // For picking a game's .exe with the controller: the .exe files in its folder (best guess first), and the
+  // download to install again if the folder still only holds the packed archive.
+  exeChoices(gameId: string) {
+    const game = this.db.getGame(gameId)
+    const dir = game?.install_path
+    if (!game || !dir || !fs.existsSync(dir)) return { files: [], reinstall: null }
+    const files = rankExes(dir, game.title).slice(0, 20)
+      .map(f => ({ path: f.file, name: path.relative(dir, f.file), size: f.size, unlikely: f.unlikely }))
+    const dl = this.db.getAllDownloads().find(d => d.game_id === gameId && d.status === 'completed' && fs.existsSync(d.file_path))
+    return { files, reinstall: dl && /\.(zip|7z|rar|iso)$/i.test(dl.file_path) ? dl.id : null }
   }
 
   getAll() {

@@ -8,21 +8,55 @@ export function GameDetail() {
   const [game, setGame] = useState<Game | null>(null)
   const [armed, setArmed] = useState(false)
   const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
+  const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [installing, setInstalling] = useState(false)
   const linux = window.api?.platform === 'linux'
 
+  const loadChoices = () => id && window.api.exeChoices(id).then(setChoices)
+
   useEffect(() => {
-    if (id && window.api) window.api.getGame(id).then(setGame)
+    if (!id || !window.api) return
+    // No .exe set yet: let the app find it (unpacking first if needed); only ask if it can't tell.
+    window.api.getGame(id).then(async g => {
+      setGame(g)
+      if (g?.exe_path) return
+      setInstalling(true)
+      const found = await window.api.autoExe(id).catch(() => g)
+      setInstalling(false)
+      setGame(found)
+      if (!found?.exe_path) { setPicking(true); loadChoices() }
+    })
     if (linux) window.api.listProtons().then(setProtons)
   }, [id])
 
   if (!game) return <div className="text-muted">Loading...</div>
 
-  const handleSetExe = async () => {
+  const pickExe = async (path: string) => {
+    setGame(await window.api.setExePath(game.id, path))
+    setPicking(false)
+  }
+
+  // The system file browser is hard to use with a controller, so it's only the fallback.
+  const handleBrowse = async () => {
     const path = await window.api.selectFile()
-    if (path && id) {
-      const updated = await window.api.setExePath(id, path)
-      setGame(updated)
-    }
+    if (path) pickExe(path)
+  }
+
+  const handleSetExe = () => {
+    setPicking(p => !p)
+    loadChoices()
+  }
+
+  const handleReinstall = async () => {
+    if (!choices?.reinstall) return
+    setInstalling(true)
+    await window.api.installDownload(choices.reinstall).catch(() => {})
+    setInstalling(false)
+    const g = await window.api.getGame(game.id)
+    setGame(g)
+    if (g.exe_path) setPicking(false)
+    else loadChoices()
   }
 
   const handleLaunch = async () => {
@@ -110,6 +144,42 @@ export function GameDetail() {
               {armed ? 'Press again to delete' : game.install_path ? 'Uninstall' : 'Remove'}
             </button>
           </div>
+
+          {installing && !picking && <p className="mt-3 text-sm text-muted">Finding the file that starts the game…</p>}
+
+          {picking && (
+            <div className="mt-5 bg-surface/80 rounded-lg p-4 max-w-2xl">
+              <h2 className="font-semibold mb-1">Which file starts the game?</h2>
+              {choices?.reinstall && (
+                <div className="mb-3">
+                  <p className="text-sm text-muted mb-2">This game is still packed up. Unpack it and the app will find the right file itself.</p>
+                  <button onClick={handleReinstall} disabled={installing}
+                    className="px-5 py-2.5 bg-go hover:bg-go-hover disabled:opacity-60 rounded-lg font-medium transition-colors">
+                    {installing ? 'Unpacking…' : 'Unpack and install'}
+                  </button>
+                </div>
+              )}
+              {!!choices?.files.length && <p className="text-sm text-muted mb-3">Pick one with A. The best guess is first.</p>}
+              <div className="space-y-1.5 max-h-80 overflow-y-auto">
+                {choices?.files.map((f, i) => (
+                  <button key={f.path} onClick={() => pickExe(f.path)}
+                    className={`w-full text-left px-3 py-2 rounded-lg border transition-colors ${f.unlikely ? 'border-white/5 text-muted' : 'border-white/10 text-white'} hover:bg-surface-light`}>
+                    <span className="break-all">{f.name}</span>
+                    <span className="text-xs text-muted ml-2">{(f.size / 1048576).toFixed(1)} MB</span>
+                    {i === 0 && !f.unlikely && <span className="ml-2 text-xs px-2 py-0.5 rounded bg-go text-white">Best guess</span>}
+                    {f.unlikely && <span className="ml-2 text-xs">(setup or helper program)</span>}
+                  </button>
+                ))}
+              </div>
+              {choices && !choices.files.length && !choices.reinstall && (
+                <p className="text-sm text-muted mb-2">No programs found in the game's folder.</p>
+              )}
+              <button onClick={handleBrowse}
+                className="mt-3 px-4 py-2 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm transition-colors">
+                Browse files…
+              </button>
+            </div>
+          )}
 
           {game.exe_path && (
             <p className="text-xs text-muted mt-3 break-all">Executable: {game.exe_path}</p>

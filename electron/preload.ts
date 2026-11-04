@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   setExePath: (id: string, path: string) => ipcRenderer.invoke('library:setExePath', id, path),
   launchGame: (id: string) => ipcRenderer.invoke('library:launch', id),
   uninstallGame: (id: string) => ipcRenderer.invoke('library:uninstall', id),
+  exeChoices: (id: string) => ipcRenderer.invoke('library:exeChoices', id),
+  autoExe: (id: string) => ipcRenderer.invoke('library:autoExe', id),
   setGameOptions: (id: string, opts: any) => ipcRenderer.invoke('library:setOptions', id, opts),
   listProtons: () => ipcRenderer.invoke('proton:list'),
   platform: process.platform,
@@ -54,6 +56,7 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('download:status', listener)
   },
   installAnyway: (id: string) => ipcRenderer.invoke('download:installAnyway', id),
+  installDownload: (id: string) => ipcRenderer.invoke('download:install', id),
   pauseDownload: (id: string) => ipcRenderer.invoke('download:pause', id),
   resumeDownload: (id: string) => ipcRenderer.invoke('download:resume', id),
   cancelDownload: (id: string) => ipcRenderer.invoke('download:cancel', id),

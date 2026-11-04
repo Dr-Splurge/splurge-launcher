@@ -163,6 +163,8 @@ function registerIpcHandlers() {
   ipcMain.handle('library:getAll', () => db.getAllGames())
   ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
   ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
+  ipcMain.handle('library:autoExe', (_, id: string) => downloadManager.autoExe(id))
+  ipcMain.handle('library:exeChoices', (_, id: string) => downloadManager.exeChoices(id))
   ipcMain.handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))
   ipcMain.handle('library:setOptions', (_, id: string, opts: { launch_options?: string; proton?: string }) => {
     db.updateGame(id, { launch_options: String(opts?.launch_options ?? ''), proton: String(opts?.proton ?? '') })
@@ -246,6 +248,7 @@ function registerIpcHandlers() {
     return shell.openExternal(url)
   })
   ipcMain.handle('download:installAnyway', (_, id: string) => downloadManager.install(id, true))
+  ipcMain.handle('download:install', (_, id: string) => downloadManager.install(id))
   ipcMain.handle('download:pause', (_, id: string) => downloadManager.pause(id))
   ipcMain.handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
   ipcMain.handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
