@@ -11,6 +11,7 @@ export function GameDetail() {
   const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
   const [picking, setPicking] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [steamMsg, setSteamMsg] = useState('')
   const linux = window.api?.platform === 'linux'
 
   const loadChoices = () => id && window.api.exeChoices(id).then(setChoices)
@@ -33,8 +34,16 @@ export function GameDetail() {
   if (!game) return <div className="text-muted">Loading...</div>
 
   const pickExe = async (path: string) => {
+    const hadExe = !!game.exe_path
     setGame(await window.api.setExePath(game.id, path))
     setPicking(false)
+    if (hadExe && linux) setSteamMsg('File changed: remake the Steam entry so Steam starts the new one.')
+  }
+
+  const remakeSteam = async () => {
+    setSteamMsg('Adding to Steam…')
+    await window.api.remakeSteamEntry(game.id).catch(() => {})
+    setSteamMsg('Done. Delete the old entry in Steam if there is one.')
   }
 
   // The system file browser is hard to use with a controller, so it's only the fallback.
@@ -205,6 +214,15 @@ export function GameDetail() {
                 </label>
               )}
               <p className="text-xs text-muted">Settings like PROTON_USE_WINED3D=1 go first, then the game's own options.</p>
+              {linux && (
+                <div className="pt-2 border-t border-white/10 flex items-center gap-3">
+                  <button onClick={remakeSteam}
+                    className="px-4 py-2 bg-surface-light hover:bg-accent/30 rounded-lg text-sm transition-colors">
+                    Remake Steam entry
+                  </button>
+                  <span className="text-xs text-muted">{steamMsg || 'Makes a new Steam entry that starts the file above.'}</span>
+                </div>
+              )}
             </div>
           )}
         </div>

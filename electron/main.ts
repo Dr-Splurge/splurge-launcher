@@ -3,7 +3,8 @@ import path from 'path'
 import { Database } from './database'
 import { DownloadManager, listDrives, type GameInfo } from './download-manager'
 import { ScraperRegistry } from './scrapers/registry'
-import { getMetadata, batchGetCovers } from './metadata'
+import { getMetadata, batchGetCovers, findSteamAppId } from './metadata'
+import { addToSteam } from './steam'
 import { createGenericScraper } from './scrapers/generic'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
@@ -165,6 +166,11 @@ function registerIpcHandlers() {
   ipcMain.handle('library:getAll', () => db.getAllGames())
   ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
   ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
+  // Deck: a fresh Steam entry for the game's current .exe (e.g. after changing it).
+  ipcMain.handle('library:steamEntry', async (_, id: string) => {
+    const g = db.getGame(id)
+    if (g?.exe_path) await addToSteam(id, g.title, g.exe_path, await findSteamAppId(g.title))
+  })
   ipcMain.handle('library:autoExe', (_, id: string) => downloadManager.autoExe(id))
   ipcMain.handle('library:exeChoices', (_, id: string) => downloadManager.exeChoices(id))
   ipcMain.handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))

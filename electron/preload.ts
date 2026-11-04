@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   uninstallGame: (id: string) => ipcRenderer.invoke('library:uninstall', id),
   exeChoices: (id: string) => ipcRenderer.invoke('library:exeChoices', id),
   autoExe: (id: string) => ipcRenderer.invoke('library:autoExe', id),
+  remakeSteamEntry: (id: string) => ipcRenderer.invoke('library:steamEntry', id),
   setGameOptions: (id: string, opts: any) => ipcRenderer.invoke('library:setOptions', id, opts),
   listProtons: () => ipcRenderer.invoke('proton:list'),
   platform: process.platform,

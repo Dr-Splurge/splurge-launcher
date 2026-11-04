@@ -108,6 +108,7 @@ declare global {
       launchGame: (id: string) => Promise<void>
       uninstallGame: (id: string) => Promise<void>
       autoExe: (id: string) => Promise<Game>
+      remakeSteamEntry: (id: string) => Promise<void>
       exeChoices: (id: string) => Promise<{ files: { path: string; name: string; size: number; unlikely: boolean }[]; reinstall: string | null }>
       setGameOptions: (id: string, opts: { launch_options: string; proton: string }) => Promise<Game>
       listProtons: () => Promise<{ path: string; name: string }[]>
