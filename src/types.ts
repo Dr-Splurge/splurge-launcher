@@ -123,6 +123,7 @@ declare global {
       getCatalog: () => Promise<SearchResult[]>
       getCatalogStatus: () => Promise<CatalogStatus[]>
       getFeatures: () => Promise<GameFeatures>
+      getGenres: () => Promise<{ genres: { key: string; label: string; count: number }[]; byUrl: Record<string, string[]> }>
       getTrending: (limit?: number) => Promise<SearchResult[]>
       collectSite: (site: string) => Promise<void>
       onCatalogProgress: (cb: (data: CatalogStatus[]) => void) => () => void

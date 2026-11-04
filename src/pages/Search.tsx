@@ -4,13 +4,15 @@ import type { SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
 import { Glyph } from '../components/Glyph'
+import { useRemembered, useRememberedScroll } from '../hooks/usePageMemory'
 
 export function Search() {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<SearchResult[]>([])
+  // The search and its results come back when returning from a game.
+  const [query, setQuery] = useRemembered('query', '')
+  const [results, setResults] = useRemembered<SearchResult[]>('results', [])
   const [loading, setLoading] = useState(false)
-  const [searched, setSearched] = useState(false)
+  const [searched, setSearched] = useRemembered('searched', false)
   const [covers, setCovers] = useState<Record<string, string>>({})
 
   const doSearch = async () => {
@@ -26,6 +28,7 @@ export function Search() {
   }
 
   const games = useMemo(() => deduplicateLocal(results), [results])
+  useRememberedScroll(games.length > 0)
 
   useEffect(() => {
     const need = games.filter(g => !g.cover_url).slice(0, 40).map(g => g.title)

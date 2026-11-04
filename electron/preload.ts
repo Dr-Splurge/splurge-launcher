@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   getCatalog: () => ipcRenderer.invoke('catalog:get'),
   getCatalogStatus: () => ipcRenderer.invoke('catalog:status'),
   getFeatures: () => ipcRenderer.invoke('catalog:features'),
+  getGenres: () => ipcRenderer.invoke('catalog:genres'),
   getTrending: (limit?: number) => ipcRenderer.invoke('catalog:trending', limit),
   collectSite: (site: string) => ipcRenderer.invoke('catalog:collect', site),
   onCatalogProgress: (cb: (data: any) => void) => {

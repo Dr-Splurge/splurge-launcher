@@ -7,7 +7,7 @@ const path = require('path')
 const from = path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), 'game-launcher')
 const to = path.join(__dirname, '..', 'seed')
 fs.mkdirSync(to, { recursive: true })
-for (const name of ['catalog.json', 'features.json']) {
+for (const name of ['catalog.json', 'features.json', 'genres.json']) {
   const src = path.join(from, name)
   if (!fs.existsSync(src)) { console.log('no', name, 'to ship'); continue }
   const data = JSON.parse(fs.readFileSync(src, 'utf8'))

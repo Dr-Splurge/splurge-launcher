@@ -8,6 +8,7 @@ import { syncSteam } from './steam'
 import { createGenericScraper } from './scrapers/generic'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
+import { Genres } from './genres'
 import { enableAdblock } from './adblock'
 import { launch, isLinux, onDeck, listProtons } from './launch'
 
@@ -17,6 +18,7 @@ let downloadManager: DownloadManager
 let scraperRegistry: ScraperRegistry
 let catalog: Catalog
 let features: Features
+let genres: Genres
 
 const DIST = path.join(__dirname, '../dist')
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
@@ -68,6 +70,7 @@ app.whenReady().then(async () => {
   }
 
   features = new Features()
+  genres = new Genres()
   catalog = new Catalog(() => scraperRegistry.entries(), status => mainWindow?.webContents.send('catalog:progress', status))
 
   registerIpcHandlers()
@@ -76,9 +79,11 @@ app.whenReady().then(async () => {
   downloadManager.start(mainWindow!)
   catalog.refreshAll()
   features.refresh()
+  genres.refresh()
   setInterval(() => {
     catalog.refreshAll()
     features.refresh()
+    genres.refresh()
   }, 60 * 60 * 1000)
 })
 
@@ -220,6 +225,8 @@ function registerIpcHandlers() {
   ipcMain.handle('homepage:get', async () => {
     return scraperRegistry.getHomepage()
   })
+  // Categories: Steam genres/tags matched to the whole catalog (see genres.ts).
+  ipcMain.handle('catalog:genres', () => genres.match(catalog.getAll()))
   ipcMain.handle('categories:getAll', async () => {
     return scraperRegistry.getCategories()
   })

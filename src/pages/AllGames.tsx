@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { CatalogStatus, GameFeatures, SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
+import { useRemembered, useRememberedScroll } from '../hooks/usePageMemory'
 
 const PAGE = 60
 
@@ -25,17 +26,24 @@ export default function AllGames() {
   const navigate = useNavigate()
   const [games, setGames] = useState<SearchResult[]>([])
   const [status, setStatus] = useState<CatalogStatus[]>([])
-  const [filter, setFilter] = useState('')
-  // ?site=Name (from a Home row's See all) shows just that site; the All Games tab shows every site.
-  const siteParam = useSearchParams()[0].get('site') || ''
-  const [site, setSite] = useState(siteParam)
-  useEffect(() => setSite(siteParam), [siteParam])
-  const [limit, setLimit] = useState(PAGE)
+  // Filters and how many games are loaded come back when returning from a game (see usePageMemory).
+  const [filter, setFilter] = useRemembered('filter', '')
+  // ?site=Name (from a Home row's See all) shows just that site; ?genre=key (from Categories) just that category.
+  const [params] = useSearchParams()
+  const siteParam = params.get('site') || ''
+  const genre = params.get('genre') || ''
+  const [site, setSite] = useRemembered('site', siteParam)
+  const firstSite = useRef(true)
+  useEffect(() => { if (firstSite.current) firstSite.current = false; else setSite(siteParam) }, [siteParam])
+  const [limit, setLimit] = useRemembered('limit', PAGE)
   const [covers, setCovers] = useState<Map<string, string>>(new Map())
   const asked = useRef(new Set<string>())
   const lastLoad = useRef(0)
   const [feat, setFeat] = useState<GameFeatures | null>(null)
-  const [want, setWant] = useState<string[]>([])
+  const [want, setWant] = useRemembered<string[]>('want', [])
+  const [cats, setCats] = useState<Awaited<ReturnType<typeof window.api.getGenres>> | null>(null)
+  useEffect(() => { if (genre && window.api) window.api.getGenres().then(setCats) }, [genre])
+  const genreLabel = cats?.genres.find(g => g.key === genre)?.label
 
   // Feature lists download from Steam in the background; re-check until they're complete.
   useEffect(() => {
@@ -70,9 +78,11 @@ export default function AllGames() {
       const keys = new Set(g.sources.flatMap(s => feat?.byUrl[s.url] || []))
       return want.every(k => keys.has(k))
     }
-    return all.filter(g => (!q || g.title.toLowerCase().includes(q)) && (!site || g.sources.some(s => s.site === site)) && has(g))
-  }, [all, filter, site, want, feat])
+    const inGenre = (g: typeof all[number]) => !genre || g.sources.some(s => cats?.byUrl[s.url]?.includes(genre))
+    return all.filter(g => (!q || g.title.toLowerCase().includes(q)) && (!site || g.sources.some(s => s.site === site)) && has(g) && inGenre(g))
+  }, [all, filter, site, want, feat, genre, cats])
   const visible = shown.slice(0, limit)
+  useRememberedScroll(visible.length > 0 && (!genre || !!cats))
 
   useEffect(() => {
     const need = visible.filter(g => !g.cover_url && !asked.current.has(g.title)).map(g => g.title)
@@ -95,9 +105,11 @@ export default function AllGames() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-3xl font-bold text-white mb-1">All Games</h1>
+        <h1 className="text-3xl font-bold text-white mb-1">{genre ? `${genreLabel || 'Category'} games` : 'All Games'}</h1>
         <p className="text-muted text-sm">
-          {all.length.toLocaleString()} games from every site
+          {genre
+            ? <>{shown.length.toLocaleString()} games · <button onClick={() => navigate('/categories')} className="text-accent hover:underline">Other categories</button></>
+            : `${all.length.toLocaleString()} games from every site`}
           {crawling.length > 0 && ` — still collecting from ${crawling.map(s => s.site).join(', ')}…`}
         </p>
       </div>

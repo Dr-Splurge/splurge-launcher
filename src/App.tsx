@@ -12,8 +12,10 @@ import Categories from './pages/Categories'
 import UnifiedGameDetail from './pages/UnifiedGameDetail'
 import AllGames from './pages/AllGames'
 import Trending from './pages/Trending'
+import { useScrollReset } from './hooks/usePageMemory'
 
 export default function App() {
+  useScrollReset()
   return (
     <div className="relative flex flex-col h-screen text-white">
       <Backdrop />

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
+import { useRememberedScroll } from '../hooks/usePageMemory'
 
 // Every Steam top seller (top 300) that one of the sites has, best-selling first.
 export default function Trending() {
@@ -16,6 +17,7 @@ export default function Trending() {
   }, [])
 
   const games = useMemo(() => deduplicateLocal(raw || []), [raw])
+  useRememberedScroll(games.length > 0)
 
   useEffect(() => {
     const need = games.filter(g => !g.cover_url).map(g => g.title)
