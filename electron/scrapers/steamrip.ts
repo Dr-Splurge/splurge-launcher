@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { fetchPage } from './http'
+import { fetchPage, sitemapPages } from './http'
 import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
 
 const CATEGORIES: CategoryInfo[] = [
@@ -27,6 +27,17 @@ export const steamrip: Scraper = {
   name: 'SteamRIP',
   baseUrl: 'https://steamrip.com',
   browseList: { url: 'https://steamrip.com/games-list-page/', match: 'free-download' },
+
+  // Game pages block apps, but the sitemap (made for search engines) lists every game; it all comes back as
+  // page 1, since new games are added at the end. Names come from the address ("hades-ii-free-download" → "Hades Ii").
+  async listPage(page: number): Promise<SearchResult[]> {
+    if (page > 1) return []
+    const pages = await sitemapPages('https://steamrip.com/wp-sitemap.xml', /wp-sitemap-posts-post-\d+\.xml$/)
+    return pages.filter(p => /-free-download/.test(p.url)).map(p => ({
+      title: (p.url.split('/').filter(Boolean).pop() || '').replace(/-free-download.*$/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      url: p.url, image_url: null, source_site: 'SteamRIP', size: null, genre: null,
+    }))
+  },
 
   async search(query: string): Promise<SearchResult[]> {
     const html = await fetchPage(`https://steamrip.com/?s=${encodeURIComponent(query)}`)

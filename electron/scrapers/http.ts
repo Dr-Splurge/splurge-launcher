@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { session } from 'electron'
 import * as cheerio from 'cheerio'
 
 const client = axios.create({
@@ -19,6 +20,34 @@ export async function fetchPage(url: string): Promise<string> {
 export async function fetchJson(url: string, params?: Record<string, string>): Promise<any> {
   const res = await client.get(url, { params, responseType: 'json' })
   return res.data
+}
+
+// Every page a site lists in its sitemap (made for search engines), so games can be collected without paging
+// through the site. `pages` picks which sitemap files to read; pictures come from `images` files when the site has them.
+export async function sitemapPages(index: string, pages: RegExp, images?: RegExp): Promise<{ url: string; image: string | null }[]> {
+  const xml = async (url: string) => {
+    // Through Chrome's own network code (with the site windows' cookies): these sites refuse Node's requests.
+    const res = await session.fromPartition('persist:hosts').fetch(url)
+    if (!res.ok) throw new Error(`Request failed with status code ${res.status}`)
+    const text = await res.text()
+    if (!/<(urlset|sitemapindex)\b/.test(text)) throw new Error('Blocked')
+    return text
+  }
+  const blocks = (text: string) => [...text.matchAll(/<(?:url|sitemap)>([\s\S]*?)<\/(?:url|sitemap)>/g)].map(m => m[1])
+  const loc = (block: string) => block.match(/<loc>\s*([^<\s]+)\s*<\/loc>/)?.[1] || ''
+  const files = blocks(await xml(index)).map(loc)
+  const pics = new Map<string, string>()
+  for (const f of images ? files.filter(f => images.test(f)) : []) {
+    for (const b of blocks(await xml(f))) {
+      const img = b.match(/<image:loc>\s*([^<\s]+)\s*<\/image:loc>/)?.[1]
+      if (img) pics.set(loc(b), img)
+    }
+  }
+  const out: { url: string; image: string | null }[] = []
+  for (const f of files.filter(f => pages.test(f))) {
+    for (const b of blocks(await xml(f))) out.push({ url: loc(b), image: pics.get(loc(b)) || null })
+  }
+  return out
 }
 
 // Pictures in a game page's main content (screenshots, banners), skipping icons and ads.

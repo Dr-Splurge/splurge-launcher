@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { fetchPage } from './http'
+import { fetchPage, sitemapPages } from './http'
 import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
 
 const CATEGORIES: CategoryInfo[] = [
@@ -20,6 +20,16 @@ export const ankergames: Scraper = {
   name: 'AnkerGames',
   baseUrl: 'https://ankergames.net',
   browseList: { url: 'https://ankergames.net/games-list', match: '/game/' },
+
+  // The games list only grows with "Load more", but the site's sitemap (made for search engines) lists every
+  // game, with matching picture lists. All of it comes back as page 1, since new games are added at the end.
+  async listPage(page: number): Promise<SearchResult[]> {
+    if (page > 1) return []
+    const pages = await sitemapPages('https://ankergames.net/sitemap.xml', /sitemap_post_\d+\.xml$/, /sitemap_image_\d+\.xml$/)
+    return pages.filter(p => p.url.includes('/game/'))
+      .map(p => ({ title: slugToTitle(p.url.split('/game/')[1]), url: p.url, image_url: p.image, source_site: 'AnkerGames', size: null, genre: null }))
+      .filter(g => g.title.length >= 3)
+  },
 
   async search(query: string): Promise<SearchResult[]> {
     const html = await fetchPage(`https://ankergames.net/games-list?q=${encodeURIComponent(query)}`)
