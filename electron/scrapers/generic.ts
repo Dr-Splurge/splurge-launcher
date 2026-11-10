@@ -1,12 +1,21 @@
 import * as cheerio from 'cheerio'
-import { fetchPage, pageImages } from './http'
+import { fetchPage as fetchHtml, pageImages } from './http'
 import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 const DOWNLOAD_HOSTS = ['mega.nz', 'mediafire.com', 'gofile.io', '1fichier.com', 'pixeldrain.com',
   'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com', 'torrent', 'magnet:']
 
-export function createGenericScraper(name: string, baseUrl: string): Scraper {
+type Options = {
+  fetch?: (url: string) => Promise<string>
+  /** Only links whose path matches are games. */
+  keep?: RegExp
+  clean?: (title: string) => string
+}
+
+export function createGenericScraper(name: string, baseUrl: string, opts: Options = {}): Scraper {
   const base = new URL(baseUrl)
+  const fetchPage = opts.fetch || fetchHtml
+  const clean = (t: string) => (opts.clean || (s => s))(t.replace(/\s+(free\s+)?download\b.*$/i, '').trim())
 
   function abs(u: string | undefined): string | null {
     if (!u || u.startsWith('data:')) return null
@@ -25,12 +34,13 @@ export function createGenericScraper(name: string, baseUrl: string): Scraper {
       if (!url) return
       const u = new URL(url)
       if (u.hostname !== base.hostname || u.pathname.length < 3 || seen.has(url)) return
+      if (opts.keep && !opts.keep.test(u.pathname)) return
 
       const $img = $a.find('img').first()
       if (!$img.length) return
-      const title = ($img.attr('alt') || '').trim()
+      const title = clean(($img.attr('alt') || '').trim()
         || ($a.attr('title') || '').replace(/^Permanent Link to\s*/i, '').trim()
-        || $a.text().trim()
+        || $a.text().trim())
       if (title.length < 3 || /^(logo|view game|read more)$/i.test(title)) return
 
       const image_url = abs($img.attr('data-src') || $img.attr('data-lazy-src')
@@ -87,7 +97,7 @@ export function createGenericScraper(name: string, baseUrl: string): Scraper {
     async getGamePage(url: string): Promise<GamePage | null> {
       const html = await fetchPage(url)
       const $ = cheerio.load(html)
-      const title = $('meta[property="og:title"]').attr('content') || $('h1').first().text().trim()
+      const title = clean($('meta[property="og:title"]').attr('content') || $('h1').first().text().trim())
       if (!title) return null
 
       const download_links: GamePage['download_links'] = []

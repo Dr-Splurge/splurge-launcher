@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Game } from '../types'
 import { GameTile } from '../components/GameTile'
+import { useFavorites } from '../hooks/useFavorites'
 
 export function Library() {
   const [games, setGames] = useState<Game[]>([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const { isFav, toggle } = useFavorites()
 
   useEffect(() => {
     if (!window.api) { setLoading(false); return }
@@ -39,7 +41,9 @@ export function Library() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
         {games.map(game => (
           <GameTile key={game.id} title={game.title} cover={game.cover_url} subtitle={game.source_site || undefined}
-            onClick={() => navigate(`/game/${game.id}`)} />
+            onClick={() => navigate(`/game/${game.id}`)}
+            favorited={isFav(game.title)}
+            onFavorite={() => toggle({ title: game.title, cover_url: game.cover_url, game_id: game.id })} />
         ))}
       </div>
     </div>

@@ -7,11 +7,14 @@ import { ScraperRegistry } from './scrapers/registry'
 import { getMetadata, batchGetCovers } from './metadata'
 import { syncSteam } from './steam'
 import { createGenericScraper } from './scrapers/generic'
+import { fetchFmhy, FMHY_FALLBACK, type FmhySite } from './scrapers/fmhy'
 import { Catalog } from './catalog'
 import { Features, FEATURES } from './features'
 import { Genres } from './genres'
 import { enableAdblock } from './adblock'
 import { launch, isLinux, onDeck, listProtons } from './launch'
+import { ModManager, type ModQuery } from './mod-manager'
+import { initUpdater, checkForUpdates } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -20,6 +23,7 @@ let scraperRegistry: ScraperRegistry
 let catalog: Catalog
 let features: Features
 let genres: Genres
+let modManager: ModManager
 
 const DIST = path.join(__dirname, '../dist')
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
@@ -52,6 +56,20 @@ function createWindow() {
 const launchArg = process.argv.indexOf('--launch')
 const launchId = launchArg > -1 ? process.argv[launchArg + 1] : null
 
+// A website's "Mod Manager Download" link starts a second copy of the app: it hands the link over and quits.
+const linkIn = (argv: string[]) => argv.find(a => /^(nxm|ror2mm):\/\//i.test(a))
+const openModLink = (url: string) => {
+  const send = (gameId: string | null, message: string) => mainWindow?.webContents.send('mods:status', { gameId, message, link: true })
+  modManager.handleLink(url, send).catch(e => send(null, `Mod install failed: ${e.message}`))
+}
+if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock()) app.exit(0)
+app.on('second-instance', (_, argv) => {
+  const link = linkIn(argv)
+  if (link && modManager) openModLink(link)
+  mainWindow?.show()
+  mainWindow?.focus()
+})
+
 app.whenReady().then(async () => {
   db = new Database()
   await db.waitReady()
@@ -65,10 +83,12 @@ app.whenReady().then(async () => {
       .then(() => { if (!isLinux) app.quit() }, () => app.quit())
   }
   downloadManager = new DownloadManager(db)
+  modManager = new ModManager(db, app.getPath('userData'))
   scraperRegistry = new ScraperRegistry()
   for (const s of getCustomSites()) {
     scraperRegistry.add(`custom:${s.url}`, createGenericScraper(s.name, s.url))
   }
+  scraperRegistry.setFmhy(getFmhyCache().sites)
 
   features = new Features()
   genres = new Genres()
@@ -77,11 +97,17 @@ app.whenReady().then(async () => {
   registerIpcHandlers()
   registerPadHandlers()
   createWindow()
+  const startLink = linkIn(process.argv)
+  if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
+  initUpdater(mainWindow!)
+  checkForUpdates()
+  refreshFmhy()
   catalog.refreshAll()
   features.refresh()
   genres.refresh()
   setInterval(() => {
+    refreshFmhy()
     catalog.refreshAll()
     features.refresh()
     genres.refresh()
@@ -123,6 +149,30 @@ type CustomSite = { name: string; url: string }
 
 function getCustomSites(): CustomSite[] {
   try { return JSON.parse(db.getSettings().custom_sites || '[]') } catch { return [] }
+}
+
+// The site list follows FMHY's starred game download sites, fetched at most once a day.
+function getFmhyCache(): { sites: FmhySite[]; at: number } {
+  const s = db.getSettings()
+  try {
+    const sites = JSON.parse(s.fmhy_sites || '[]')
+    if (sites.length) return { sites, at: Number(s.fmhy_fetched) || 0 }
+  } catch {}
+  return { sites: FMHY_FALLBACK, at: 0 }
+}
+
+async function refreshFmhy() {
+  if (Date.now() - getFmhyCache().at < 24 * 60 * 60 * 1000) return
+  let sites: FmhySite[]
+  try { sites = await fetchFmhy() } catch { return }
+  if (!sites.length) return
+  db.setSetting('fmhy_sites', JSON.stringify(sites))
+  db.setSetting('fmhy_fetched', String(Date.now()))
+  const before = scraperRegistry.getSiteNames().map(s => s.name)
+  scraperRegistry.setFmhy(sites)
+  const now = new Set(scraperRegistry.getSiteNames().map(s => s.name))
+  for (const name of before) if (!now.has(name)) catalog.forget(name)
+  catalog.refreshAll()
 }
 
 function registerIpcHandlers() {
@@ -278,6 +328,10 @@ function registerIpcHandlers() {
   ipcMain.handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
   ipcMain.handle('download:getAll', () => downloadManager.getAll())
 
+  ipcMain.handle('folder:open', (_, folderPath: string) => {
+    shell.openPath(folderPath)
+  })
+
   // Settings
   ipcMain.handle('settings:get', () => db.getSettings())
   ipcMain.handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
@@ -298,5 +352,29 @@ function registerIpcHandlers() {
       properties: ['openDirectory'],
     })
     return result.canceled ? null : result.filePaths[0]
+  })
+
+  // Mods
+  ipcMain.handle('mods:search', (_, title: string, opts?: ModQuery) => modManager.search(String(title), opts ?? {}))
+  ipcMain.handle('mods:categories', (_, title: string) => modManager.categories(String(title)))
+  ipcMain.handle('mods:overview', () => modManager.overview())
+  const modStatus = (gameId: string) => (message: string) => mainWindow?.webContents.send('mods:status', { gameId, message })
+  ipcMain.handle('mods:install', (_, gameId: string, modId: string) => modManager.install(gameId, modId, modStatus(gameId)))
+  ipcMain.handle('mods:communities', () => modManager.communities())
+  ipcMain.handle('mods:setCommunity', (_, title: string, id: string) => modManager.setCommunity(String(title), String(id)))
+  ipcMain.handle('mods:installed', (_, gameId: string) => modManager.state(gameId))
+  ipcMain.handle('mods:toggle', (_, gameId: string, modId: string) => modManager.toggle(gameId, modId))
+  ipcMain.handle('mods:move', (_, gameId: string, modId: string, by: number) => modManager.move(gameId, modId, Math.sign(by)))
+  ipcMain.handle('mods:delete', (_, gameId: string, ids: string[]) => modManager.remove(gameId, ids))
+  ipcMain.handle('mods:checkUpdates', (_, gameId: string) => modManager.checkUpdates(gameId))
+  ipcMain.handle('mods:update', (_, gameId: string, ids: string[]) => modManager.update(gameId, ids, modStatus(gameId)))
+  ipcMain.handle('mods:profileCreate', (_, gameId: string, name: string) => modManager.createProfile(gameId, String(name)))
+  ipcMain.handle('mods:profileSwitch', (_, gameId: string, name: string) => modManager.switchProfile(gameId, String(name)))
+  ipcMain.handle('mods:profileDelete', (_, gameId: string, name: string) => modManager.deleteProfile(gameId, String(name)))
+  ipcMain.handle('mods:prefix', (_, gameId: string) => modManager.prefixDir(gameId))
+  ipcMain.handle('mods:links', (_, on: boolean) => { db.setSetting('mods_links', on ? '1' : '0'); modManager.setLinks(!!on) })
+  ipcMain.handle('mods:openPage', (_, url: string) => {
+    // Mod pages, wikis and Discords: web pages only, never files or other programs.
+    if (/^https:\/\/[^/\s]+/.test(String(url))) shell.openExternal(url)
   })
 }

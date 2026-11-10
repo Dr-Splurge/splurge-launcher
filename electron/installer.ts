@@ -25,7 +25,7 @@ createExtractorFromFile({ filepath: process.argv[2], targetPath: process.argv[3]
   .then(x => { for (const _ of x.extract().files); })
   .catch(() => process.exit(2))`
 
-function extract(file: string, dir: string, password: string) {
+export function extract(file: string, dir: string, password: string) {
   if (/\.rar$/i.test(file)) {
     return run(process.execPath, ['-e', UNRAR, require.resolve('node-unrar-js'), file, dir, password], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
   }

@@ -95,6 +95,55 @@ export interface GameSource {
   size: string | null
 }
 
+export interface ModInfo {
+  id: string
+  name: string
+  author: string
+  description: string
+  version: string
+  page_url: string
+  thumbnail: string | null
+  downloads: number
+  rating: number
+  created: string
+  updated: string
+  categories: string[]
+  source: 'thunderstore' | 'nexus'
+  installable: boolean
+}
+
+export type ModSort = 'downloads' | 'rated' | 'trending' | 'newest' | 'updated'
+
+export interface InstalledMod {
+  id: string
+  name: string
+  author: string
+  version: string
+  source: 'thunderstore' | 'nexus'
+  enabled: boolean
+  framework: boolean
+  auto: boolean
+  deps: string[]
+  categories?: string[]
+  page_url?: string
+  description?: string
+  installed_at: string
+  updated_at?: string
+}
+
+export interface ModOverview {
+  mine: { id: string; title: string; cover_url: string | null; community: string | null; nexus: string | null; mods: number; on: number; profile: string; profiles: number }[]
+  popular: { id: string; name: string; cover: string | null; mods: number; downloads: number; wiki: string | null; discord: string | null; page: string; owned: string | null }[]
+}
+
+export interface ModState {
+  mods: InstalledMod[]
+  profile: string
+  profiles: string[]
+  clashes: string[]
+  unused: InstalledMod[]
+}
+
 declare global {
   interface Window {
     api: {
@@ -135,6 +184,7 @@ declare global {
       startDownload: (gameInfo: { title: string; url: string; source_site: string; source_url: string; cover_url?: string | null }) => Promise<void>
       autoDownload: (gameInfo: { title: string; url: string; source_site: string; source_url: string; cover_url?: string | null }, sources: { site: string; url: string }[]) => Promise<void>
       openSite: (url: string) => Promise<void>
+      openFolder: (path: string) => Promise<void>
       onDownloadStatus:(cb: (data: { title: string; message: string }) => void) => () => void
       installAnyway: (id: string) => Promise<void>
       installDownload: (id: string) => Promise<void>
@@ -151,6 +201,33 @@ declare global {
       onDownloadStarted: (cb: (data: { downloadId: string; gameId: string; title: string }) => void) => () => void
       onDownloadComplete: (cb: (data: any) => void) => () => void
       onDownloadError: (cb: (data: any) => void) => () => void
+      searchMods: (title: string, opts?: { query?: string; sort?: ModSort; category?: string; page?: number }) =>
+        Promise<{ mods: ModInfo[]; more: boolean; note: string | null; community: string | null }>
+      modCategories: (title: string) => Promise<string[]>
+      modOverview: () => Promise<ModOverview>
+      modCommunities: () => Promise<{ identifier: string; name: string }[]>
+      setModCommunity: (title: string, id: string) => Promise<void>
+      installMod: (gameId: string, modId: string) => Promise<ModState>
+      getInstalledMods: (gameId: string) => Promise<ModState>
+      toggleMod: (gameId: string, modId: string) => Promise<ModState>
+      deleteMods: (gameId: string, ids: string[]) => Promise<ModState>
+      moveMod: (gameId: string, modId: string, by: number) => Promise<ModState>
+      checkModUpdates: (gameId: string) => Promise<Record<string, string>>
+      updateMods: (gameId: string, ids: string[]) => Promise<ModState>
+      createModProfile: (gameId: string, name: string) => Promise<ModState>
+      switchModProfile: (gameId: string, name: string) => Promise<ModState>
+      deleteModProfile: (gameId: string, name: string) => Promise<ModState>
+      modPrefixDir: (gameId: string) => Promise<string | null>
+      setModLinks: (on: boolean) => Promise<void>
+      openModPage: (url: string) => Promise<void>
+      onModStatus: (cb: (data: { gameId: string | null; message: string; link?: boolean }) => void) => () => void
+      checkForUpdate: () => Promise<void>
+      downloadUpdate: () => Promise<void>
+      installUpdate: () => Promise<void>
+      onUpdateAvailable: (cb: (data: { version: string; notes: string }) => void) => () => void
+      onUpdateProgress: (cb: (percent: number) => void) => () => void
+      onUpdateReady: (cb: () => void) => () => void
+      onUpdateError: (cb: (msg: string) => void) => () => void
     }
   }
 }

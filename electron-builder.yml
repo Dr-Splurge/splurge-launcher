@@ -20,6 +20,12 @@ nsis:
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
   shortcutName: Splurge Launcher
+publish:
+  provider: github
+  owner: Dr-Splurge
+  repo: splurge-launcher
+  private: true
+  releaseType: release
 asar: true
 # Starting catalog + Steam feature lists for fresh installs (see scripts/make-seed.js).
 extraResources:

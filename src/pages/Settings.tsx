@@ -110,6 +110,7 @@ export function Settings() {
 
         <div>
           <label className="block text-sm font-medium mb-2">Game Sites</label>
+          <p className="text-xs text-muted mb-2">Follows the starred game download sites on FMHY (checked daily). Sites you add yourself stay too.</p>
           <div className="space-y-2 mb-3">
             {sites.map(s => (
               <div key={s.key} className="flex items-center gap-3 bg-surface/80 border border-white/10 rounded-lg px-4 py-2">
@@ -123,7 +124,7 @@ export function Settings() {
                     Remove
                   </button>
                 ) : (
-                  <span className="text-xs text-muted">Built-in</span>
+                  <span className="text-xs text-muted">FMHY ⭐</span>
                 )}
               </div>
             ))}
@@ -153,6 +154,30 @@ export function Settings() {
           {siteMsg && (
             <p className={`text-sm mt-2 ${siteMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{siteMsg.text}</p>
           )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Mods</label>
+          <p className="text-xs text-muted mb-2">
+            Thunderstore works without an account. For Nexus Mods, paste your personal API key
+            (nexusmods.com → your profile → Site preferences → API Keys). Nexus mods open on their website to download.
+          </p>
+          <input type="password" defaultValue={settings.nexus_api_key || ''} key={settings.nexus_api_key ? 'k' : 'n'}
+            onBlur={e => handleChange('nexus_api_key', e.target.value.trim())}
+            placeholder="Nexus Mods API key (optional)"
+            className="w-full bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white placeholder-muted" />
+          <label className="flex items-center gap-3 mt-3 text-sm">
+            <input type="checkbox" checked={settings.mods_auto_deps !== '0'}
+              onChange={e => handleChange('mods_auto_deps', e.target.checked ? '1' : '0')} className="w-4 h-4 accent-accent" />
+            Also install the mods a mod needs (like BepInEx)
+          </label>
+          <label className="flex items-center gap-3 mt-2 text-sm">
+            <input type="checkbox" checked={settings.mods_links === '1'}
+              onChange={e => { setSettings(s => ({ ...s, mods_links: e.target.checked ? '1' : '0' })); window.api.setModLinks(e.target.checked) }}
+              className="w-4 h-4 accent-accent" />
+            Open "Mod Manager Download" links from Thunderstore and Nexus in this app
+          </label>
+          <p className="text-xs text-muted mt-1 ml-7">Leave off if you use r2modman or Vortex: only one app can open these links.</p>
         </div>
 
         {saved && (

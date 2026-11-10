@@ -27,7 +27,7 @@ export interface GameInfo {
 }
 
 const FILE_HOSTS = ['mega.nz', 'mediafire.com', 'gofile.io', '1fichier.com', 'pixeldrain.com',
-  'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com', 'drive.google.com', 'usercontent.google.com']
+  'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com', 'drive.google.com', 'usercontent.google.com', 'vikingfile.com', 'mocha.my', 'kryo.to']
 
 // Turns a file-host page link into the file's own download link, for hosts that offer one without a captcha.
 async function resolveDirect(url: string): Promise<string | null> {
@@ -495,7 +495,7 @@ export class DownloadManager {
 
       // A server that ignores Range sends the whole file again, so start over instead of appending.
       if (response.status !== 206) startByte = 0
-      const totalBytes = parseInt(response.headers['content-length'] || '0', 10) + startByte
+      const totalBytes = parseInt(String(response.headers['content-length'] || '0'), 10) + startByte
       this.db.updateDownload(downloadId, { total_bytes: totalBytes })
       this.db.updateGame(gameId, { size_bytes: totalBytes })
 

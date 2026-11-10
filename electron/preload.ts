@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('api', {
   startDownload: (gameInfo: any) => ipcRenderer.invoke('download:start', gameInfo),
   autoDownload: (gameInfo: any, sources: any[]) => ipcRenderer.invoke('download:auto', gameInfo, sources),
   openSite: (url: string) => ipcRenderer.invoke('site:open', url),
+  openFolder: (path: string) => ipcRenderer.invoke('folder:open', path),
   onDownloadStatus: (cb: (data: any) => void) => {
     const listener = (_: any, data: any) => cb(data)
     ipcRenderer.on('download:status', listener)
@@ -74,6 +75,31 @@ contextBridge.exposeInMainWorld('api', {
   selectFile: () => ipcRenderer.invoke('dialog:selectFile'),
   selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
 
+  // Mods
+  searchMods: (title: string, opts?: any) => ipcRenderer.invoke('mods:search', title, opts),
+  modCategories: (title: string) => ipcRenderer.invoke('mods:categories', title),
+  modOverview: () => ipcRenderer.invoke('mods:overview'),
+  installMod: (gameId: string, modId: string) => ipcRenderer.invoke('mods:install', gameId, modId),
+  modCommunities: () => ipcRenderer.invoke('mods:communities'),
+  setModCommunity: (title: string, id: string) => ipcRenderer.invoke('mods:setCommunity', title, id),
+  getInstalledMods: (gameId: string) => ipcRenderer.invoke('mods:installed', gameId),
+  toggleMod: (gameId: string, modId: string) => ipcRenderer.invoke('mods:toggle', gameId, modId),
+  deleteMods: (gameId: string, ids: string[]) => ipcRenderer.invoke('mods:delete', gameId, ids),
+  moveMod: (gameId: string, modId: string, by: number) => ipcRenderer.invoke('mods:move', gameId, modId, by),
+  checkModUpdates: (gameId: string) => ipcRenderer.invoke('mods:checkUpdates', gameId),
+  updateMods: (gameId: string, ids: string[]) => ipcRenderer.invoke('mods:update', gameId, ids),
+  createModProfile: (gameId: string, name: string) => ipcRenderer.invoke('mods:profileCreate', gameId, name),
+  switchModProfile: (gameId: string, name: string) => ipcRenderer.invoke('mods:profileSwitch', gameId, name),
+  deleteModProfile: (gameId: string, name: string) => ipcRenderer.invoke('mods:profileDelete', gameId, name),
+  modPrefixDir: (gameId: string) => ipcRenderer.invoke('mods:prefix', gameId),
+  setModLinks: (on: boolean) => ipcRenderer.invoke('mods:links', on),
+  openModPage: (url: string) => ipcRenderer.invoke('mods:openPage', url),
+  onModStatus: (cb: (data: { gameId: string; message: string }) => void) => {
+    const listener = (_: any, data: any) => cb(data)
+    ipcRenderer.on('mods:status', listener)
+    return () => ipcRenderer.removeListener('mods:status', listener)
+  },
+
   // Events
   onDownloadProgress: (cb: (data: any) => void) => {
     const listener = (_: any, data: any) => cb(data)
@@ -94,5 +120,30 @@ contextBridge.exposeInMainWorld('api', {
     const listener = (_: any, data: any) => cb(data)
     ipcRenderer.on('download:error', listener)
     return () => ipcRenderer.removeListener('download:error', listener)
+  },
+
+  // Updater
+  checkForUpdate: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateAvailable: (cb: (data: { version: string; notes: string }) => void) => {
+    const listener = (_: any, data: any) => cb(data)
+    ipcRenderer.on('updater:available', listener)
+    return () => ipcRenderer.removeListener('updater:available', listener)
+  },
+  onUpdateProgress: (cb: (percent: number) => void) => {
+    const listener = (_: any, data: any) => cb(data)
+    ipcRenderer.on('updater:progress', listener)
+    return () => ipcRenderer.removeListener('updater:progress', listener)
+  },
+  onUpdateReady: (cb: () => void) => {
+    const listener = () => cb()
+    ipcRenderer.on('updater:ready', listener)
+    return () => ipcRenderer.removeListener('updater:ready', listener)
+  },
+  onUpdateError: (cb: (msg: string) => void) => {
+    const listener = (_: any, data: any) => cb(data)
+    ipcRenderer.on('updater:error', listener)
+    return () => ipcRenderer.removeListener('updater:error', listener)
   },
 })

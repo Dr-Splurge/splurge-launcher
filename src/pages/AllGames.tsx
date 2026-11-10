@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { CatalogStatus, GameFeatures, SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
+import { useFavorites } from '../hooks/useFavorites'
 import { useRemembered, useRememberedScroll } from '../hooks/usePageMemory'
 
 const PAGE = 60
@@ -24,6 +25,7 @@ function interleave(games: SearchResult[]): SearchResult[] {
 
 export default function AllGames() {
   const navigate = useNavigate()
+  const { isFav, toggle } = useFavorites()
   const [games, setGames] = useState<SearchResult[]>([])
   const [status, setStatus] = useState<CatalogStatus[]>([])
   // Filters and how many games are loaded come back when returning from a game (see usePageMemory).
@@ -85,7 +87,7 @@ export default function AllGames() {
   useRememberedScroll(visible.length > 0 && (!genre || !!cats))
 
   useEffect(() => {
-    const need = visible.filter(g => !g.cover_url && !asked.current.has(g.title)).map(g => g.title)
+    const need = visible.filter(g => !asked.current.has(g.title)).map(g => g.title)
     if (!need.length || !window.api) return
     need.forEach(t => asked.current.add(t))
     window.api.batchGetCovers(need).then(c => setCovers(prev => new Map([...prev, ...Object.entries(c)])))
@@ -174,9 +176,11 @@ export default function AllGames() {
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
         {visible.map(g => (
-          <GameTile key={g.id} title={g.title} cover={g.cover_url || covers.get(g.title) || null}
+          <GameTile key={g.id} title={g.title} cover={covers.get(g.title) || g.cover_url || null}
             subtitle={g.sources.map(s => s.site).join(', ')}
-            onClick={() => navigate(`/unified/${g.id}`, { state: g })} />
+            onClick={() => navigate(`/unified/${g.id}`, { state: g })}
+            favorited={isFav(g.title)}
+            onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.id })} />
         ))}
       </div>
 

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
+import { useFavorites } from '../hooks/useFavorites'
 import { Glyph } from '../components/Glyph'
 import { useRemembered, useRememberedScroll } from '../hooks/usePageMemory'
 
 export function Search() {
   const navigate = useNavigate()
+  const { isFav, toggle } = useFavorites()
   // The search and its results come back when returning from a game.
   const [query, setQuery] = useRemembered('query', '')
   const [results, setResults] = useRemembered<SearchResult[]>('results', [])
@@ -15,23 +17,33 @@ export function Search() {
   const [searched, setSearched] = useRemembered('searched', false)
   const [covers, setCovers] = useState<Record<string, string>>({})
 
-  const doSearch = async () => {
-    if (!query.trim()) return
+  const doSearch = async (q = query) => {
+    if (!q.trim()) return
     setLoading(true)
     setSearched(true)
     try {
-      setResults(await window.api.search(query))
+      setResults(await window.api.search(q))
     } catch (err) {
       console.error('Search failed:', err)
     }
     setLoading(false)
   }
 
+  // Other pages (like Mods) can open a search straight away with /search?q=...
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const q = params.get('q')
+    if (!q || !window.api) return
+    setQuery(q)
+    doSearch(q)
+    setParams({}, { replace: true })
+  }, [params])
+
   const games = useMemo(() => deduplicateLocal(results), [results])
   useRememberedScroll(games.length > 0)
 
   useEffect(() => {
-    const need = games.filter(g => !g.cover_url).slice(0, 40).map(g => g.title)
+    const need = games.slice(0, 40).map(g => g.title)
     if (need.length && window.api) window.api.batchGetCovers(need).then(setCovers).catch(() => {})
   }, [games])
 
@@ -48,7 +60,7 @@ export function Search() {
           placeholder="Search every site…"
           className="flex-1 bg-surface/80 border border-white/10 rounded-md px-5 py-4 text-lg text-white placeholder-muted focus:border-accent transition-colors"
         />
-        <button onClick={doSearch} disabled={loading}
+        <button onClick={() => doSearch()} disabled={loading}
           className="px-8 py-4 bg-accent hover:bg-accent-hover disabled:opacity-50 rounded-md font-semibold text-lg transition-colors">
           {loading ? 'Searching…' : 'Search'}
         </button>
@@ -76,9 +88,11 @@ export function Search() {
           <p className="text-muted mb-4">{games.length} game{games.length > 1 ? 's' : ''} found</p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
             {games.map(g => (
-              <GameTile key={g.id} title={g.title} cover={g.cover_url || covers[g.title] || null}
+              <GameTile key={g.id} title={g.title} cover={covers[g.title] || g.cover_url || null}
                 subtitle={g.sources.map(s => s.site).join(', ')}
-                onClick={() => navigate(`/unified/${g.id}`, { state: g })} />
+                onClick={() => navigate(`/unified/${g.id}`, { state: g })}
+                favorited={isFav(g.title)}
+                onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.id })} />
             ))}
           </div>
         </>

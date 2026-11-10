@@ -35,25 +35,58 @@ fs.writeFileSync(path.join(stage, 'install.sh'), `#!/bin/bash
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 dest="$HOME/Applications/SplurgeLauncher"
+
+echo ""
+echo "========================================="
+echo "   Splurge Launcher — SteamOS Installer"
+echo "========================================="
+echo ""
+
+echo "[1/5] Removing old installation..."
 rm -rf "$dest"
-mkdir -p "$dest" "$HOME/.local/share/applications"
-cp -a "$here/." "$dest/"
 # The copy installed under the app's old name (Urge to Splurge) and its menu entry.
 rm -rf "$HOME/Applications/UrgeToSplurge" "$HOME/.local/share/applications/urge-to-splurge.desktop"
+
+echo "[2/5] Copying files to $dest..."
+mkdir -p "$dest" "$HOME/.local/share/applications"
+cp -a "$here/." "$dest/"
+echo "       Copied $(find "$dest" -type f | wc -l) files."
+
+echo "[3/5] Creating app menu shortcut..."
 desktop="$HOME/.local/share/applications/splurge-launcher.desktop"
 cat > "$desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Splurge Launcher
-Exec="$dest/splurge-launcher"
+Exec="$dest/splurge-launcher" %u
 Icon=$dest/icon.png
 Categories=Game;
+MimeType=x-scheme-handler/nxm;x-scheme-handler/ror2mm;
 EOF
 chmod +x "$desktop"
-# The app adds itself (and any installed games) to Steam's list of non-Steam games under the right names.
+echo "       Done."
+
+echo "[4/5] Adding to Steam library..."
 "$dest/splurge-launcher" --steam-sync
-echo "Installed and added to Steam. Switch to Game Mode (Steam restarts) and it's in your Library under Non-Steam."
-read -n 1 -s -r -p "Press any key to close" || true
+echo "       Done."
+
+echo "[5/5] Verifying installation..."
+if [ -x "$dest/splurge-launcher" ]; then
+  echo "       OK — splurge-launcher is installed and executable."
+else
+  echo "       WARNING — splurge-launcher may not have installed correctly."
+fi
+
+echo ""
+echo "========================================="
+echo "   Installation complete!"
+echo "========================================="
+echo ""
+echo "Switch to Game Mode (Steam restarts) and"
+echo "it will be in your Library under Non-Steam."
+echo ""
+read -n 1 -s -r -p "Press any key to close..." || true
+echo ""
 `.replace(/\r\n/g, '\n'))
 
 const executable = p => /(^|\/)(splurge-launcher(-bin)?|chrome-sandbox|chrome_crashpad_handler|install\.sh|7za)$|\.so(\.\d+)*$/.test(p)

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Glyph } from './Glyph'
+import logoImg from '../assets/logo.png'
 
 export const links = [
   { to: '/', label: 'Home' },
   { to: '/library', label: 'Library' },
+  { to: '/mods', label: 'Mods' },
+  { to: '/favorites', label: 'Favorites' },
   { to: '/all', label: 'All Games' },
   { to: '/search', label: 'Search' },
   { to: '/categories', label: 'Categories' },
@@ -33,11 +36,14 @@ export function TopBar() {
   const step = (by: number) => navigate(links[(tabIndexFor(pathname) + by + links.length) % links.length].to)
 
   return (
-    <nav className="relative z-20 flex items-center h-16 px-6 gap-6 select-none bg-gradient-to-b from-black/50 to-transparent"
+    <nav className="relative z-20 flex items-center h-16 pt-1 px-6 gap-6 select-none overflow-visible bg-gradient-to-b from-black/50 to-transparent"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
-      <span className="font-black tracking-widest text-sm text-white/90 w-44">
-        SPLURGE <span className="text-accent">LAUNCHER</span>
-      </span>
+      <div className="flex flex-col items-center w-32 self-start mt-0.5">
+        <img src={logoImg} alt="" className="h-20 w-20 object-contain" draggable={false} />
+        <span className="font-black tracking-wider text-[0.6rem] leading-tight text-white/90 text-center -mt-1">
+          SPLURGE <span className="text-accent">LAUNCHER</span>
+        </span>
+      </div>
 
       <div className="flex-1 flex items-center justify-center gap-1" style={noDrag}>
         <button tabIndex={-1} onClick={() => step(-1)} className="mr-2 opacity-70 hover:opacity-100" title="Previous tab">

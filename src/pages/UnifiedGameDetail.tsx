@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '../types'
 import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from '../components/GameTile'
+import { ModBrowser } from '../components/ModBrowser'
 
 type DownloadLink = { label: string; url: string; host: string | null }
 
@@ -318,6 +319,8 @@ export default function UnifiedGameDetail() {
           </div>
         </section>
       )}
+
+      <ModBrowser title={game.title} gameId={owned?.game.install_path ? owned.game.id : null} />
 
       {/* Full-size viewer */}
       {shot !== null && screenshots[shot] && (

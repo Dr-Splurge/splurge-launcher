@@ -17,24 +17,31 @@ export function fixCover(url: string | null | undefined): string | null {
   }
 }
 
-// The picture to show, trying the next option each time one fails to load:
-// the site's picture → Steam's tall cover → Steam's wide header → none (the title is shown).
+// The picture to show: Steam's tall cover is always preferred (portrait tiles).
+// Fallback chain: Steam tall → Steam header → site image → title text.
 function useCover(title: string, cover: string | null) {
   const [src, setSrc] = useState(() => fixCover(cover))
+  const siteImg = useRef(fixCover(cover))
   const steamTried = useRef(false)
   const lookup = () => {
     steamTried.current = true
-    window.api?.batchGetCovers([title]).then(r => setSrc(r[title] || null)).catch(() => setSrc(null))
+    window.api?.batchGetCovers([title]).then(r => {
+      const steam = r[title] || null
+      if (steam) setSrc(steam)
+      else if (!siteImg.current) setSrc(null)
+    }).catch(() => { if (!siteImg.current) setSrc(null) })
   }
   useEffect(() => {
     steamTried.current = false
     const s = fixCover(cover)
+    siteImg.current = s
     setSrc(s)
-    if (cover && !s) lookup()
+    lookup()
   }, [cover, title])
   const failed = () => {
     if (src?.includes('library_600x900')) setSrc(src.replace('library_600x900', 'header'))
-    else if (!steamTried.current) { setSrc(null); lookup() }
+    else if (src?.includes('/header.') && siteImg.current && src !== siteImg.current) setSrc(siteImg.current)
+    else if (!steamTried.current) lookup()
     else setSrc(null)
   }
   return [src, failed] as const
@@ -47,11 +54,13 @@ interface Props {
   onClick: () => void
   onSelect?: () => void
   className?: string
+  favorited?: boolean
+  onFavorite?: () => void
 }
 
 // Big Picture style game capsule: cover art that grows and glows when selected or hovered,
 // and sets the blurred background to the game's art.
-export function GameTile({ title, cover: given, subtitle, onClick, onSelect, className = '' }: Props) {
+export function GameTile({ title, cover: given, subtitle, onClick, onSelect, className = '', favorited, onFavorite }: Props) {
   const [cover, failed] = useCover(title, given)
   const select = () => {
     setBackdrop(cover)
@@ -60,13 +69,24 @@ export function GameTile({ title, cover: given, subtitle, onClick, onSelect, cla
   return (
     <button onClick={onClick} onFocus={select} onMouseEnter={select}
       className={`tile group text-left rounded-lg ${className}`}>
-      <div className="aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
+      <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
         {cover ? (
-          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-cover" />
+          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-contain" />
         ) : (
           <div className="w-full h-full flex items-center justify-center p-3 text-center bg-gradient-to-br from-surface-light to-surface-dark">
             <span className="text-gray-300 font-semibold text-sm">{title}</span>
           </div>
+        )}
+        {onFavorite && (
+          <span onClick={e => { e.stopPropagation(); onFavorite() }}
+            className={`absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full transition-all cursor-pointer ${
+              favorited ? 'bg-accent text-white opacity-100' : 'bg-black/50 text-white/70 opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-white'
+            }`}
+            title={favorited ? 'Remove from favorites' : 'Add to favorites'}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+          </span>
         )}
       </div>
       <p className="mt-2 text-sm font-medium text-gray-200 truncate group-hover:text-white group-focus:text-white">{title}</p>

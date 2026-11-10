@@ -80,7 +80,7 @@ export const ankergames: Scraper = {
   },
 }
 
-function slugToTitle(slug: string): string {
+export function slugToTitle(slug: string): string {
   return slug
     .replace(/-/g, ' ')
     .replace(/\b\w/g, c => c.toUpperCase())

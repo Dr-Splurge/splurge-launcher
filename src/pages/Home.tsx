@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { HomepageSection, SearchResult, UnifiedGame } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 import { GameTile, Shelf } from '../components/GameTile'
+import { useFavorites } from '../hooks/useFavorites'
 import { setBackdrop } from '../components/Backdrop'
 
 interface SiteData {
@@ -15,6 +16,7 @@ const CATEGORIES = ['Action', 'Adventure', 'Horror', 'RPG', 'Shooter', 'Simulati
 export default function Home() {
   const [siteData, setSiteData] = useState<SiteData[]>([])
   const [loading, setLoading] = useState(true)
+  const { isFav, toggle } = useFavorites()
   const [enriched, setEnriched] = useState<Map<string, string>>(new Map())
   const [featured, setFeatured] = useState<UnifiedGame | null>(null)
   const [trendingRaw, setTrendingRaw] = useState<SearchResult[]>([])
@@ -38,7 +40,7 @@ export default function Home() {
   const unified = deduplicateLocal(allGames)
 
   function getCover(g: UnifiedGame): string | null {
-    return g.cover_url || enriched.get(g.title) || null
+    return enriched.get(g.title) || g.cover_url || null
   }
 
   const open = (g: UnifiedGame) => navigate(`/unified/${g.id}`, { state: g })
@@ -53,9 +55,9 @@ export default function Home() {
   }, [siteData, trending])
   const hero = featured || trending[0] || newGames[0]
 
-  // Fill in missing covers from Steam (by title, since each list numbers its games separately).
+  // Look up Steam's tall covers for all games (cached, so only new titles hit the network).
   useEffect(() => {
-    const need = [...trending, ...newGames, ...unified].filter(g => !g.cover_url && !enriched.has(g.title)).slice(0, 40).map(g => g.title)
+    const need = [...trending, ...newGames, ...unified].filter(g => !enriched.has(g.title)).slice(0, 60).map(g => g.title)
     if (!window.api || !need.length) return
     window.api.batchGetCovers(need).then(covers => {
       setEnriched(prev => new Map([...prev, ...Object.entries(covers)]))
@@ -69,7 +71,9 @@ export default function Home() {
   const row = (games: UnifiedGame[]) => games.map(g => (
     <GameTile key={g.id} title={g.title} cover={getCover(g)} className="w-44 flex-shrink-0"
       subtitle={`${g.sources.length} source${g.sources.length > 1 ? 's' : ''}`}
-      onClick={() => open(g)} onSelect={() => setFeatured(g)} />
+      onClick={() => open(g)} onSelect={() => setFeatured(g)}
+      favorited={isFav(g.title)}
+      onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.id })} />
   ))
 
   if (loading) {

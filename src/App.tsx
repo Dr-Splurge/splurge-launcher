@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import { TopBar } from './components/TopBar'
 import { Backdrop } from './components/Backdrop'
 import { GamepadLayer } from './components/Gamepad'
+import { ModToast } from './components/ModToast'
 import { Library } from './pages/Library'
 import { Search } from './pages/Search'
 import { Downloads } from './pages/Downloads'
@@ -12,7 +13,10 @@ import Categories from './pages/Categories'
 import UnifiedGameDetail from './pages/UnifiedGameDetail'
 import AllGames from './pages/AllGames'
 import Trending from './pages/Trending'
+import Mods from './pages/Mods'
+import Favorites from './pages/Favorites'
 import { useScrollReset } from './hooks/usePageMemory'
+import { UpdateBanner } from './components/UpdateBanner'
 
 export default function App() {
   useScrollReset()
@@ -21,11 +25,14 @@ export default function App() {
       <Backdrop />
       <TopBar />
       <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden">
+        <UpdateBanner />
         <div className="px-10 pt-4 pb-10">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/library" element={<Library />} />
+            <Route path="/mods" element={<Mods />} />
             <Route path="/search" element={<Search />} />
+            <Route path="/favorites" element={<Favorites />} />
             <Route path="/all" element={<AllGames />} />
             <Route path="/trending" element={<Trending />} />
             <Route path="/categories" element={<Categories />} />
@@ -37,6 +44,7 @@ export default function App() {
           </Routes>
         </div>
       </main>
+      <ModToast />
       <GamepadLayer />
     </div>
   )

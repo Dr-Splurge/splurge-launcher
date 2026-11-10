@@ -243,13 +243,23 @@ export function useGamepad() {
       }
     }
 
+    // Steam Deck's virtual keyboard sends each letter twice (synthetic keydown + direct text insertion).
+    // Suppress the keydown path for printable characters so only the direct insertion goes through.
+    const onDeckKey = (e: KeyboardEvent) => {
+      if (!window.api?.deck) return
+      if (!isText(e.target as Element | null)) return
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault()
+    }
+
     frame = requestAnimationFrame(loop)
     window.addEventListener('mousemove', onMouse)
     window.addEventListener('mousedown', onMouse)
     document.addEventListener('focusin', onFocus)
     window.addEventListener('keydown', onKey)
     window.addEventListener('keydown', onType, true)
+    window.addEventListener('keydown', onDeckKey, true)
     return () => {
+      window.removeEventListener('keydown', onDeckKey, true)
       window.removeEventListener('keydown', onType, true)
       cancelAnimationFrame(frame)
       window.removeEventListener('mousemove', onMouse)

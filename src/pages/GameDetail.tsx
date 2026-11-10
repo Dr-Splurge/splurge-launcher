@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import type { Game } from '../types'
 import { fixCover } from '../components/GameTile'
+import { ModBrowser } from '../components/ModBrowser'
 
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
@@ -149,6 +150,12 @@ export function GameDetail() {
                 Change Exe
               </button>
             )}
+            {game.install_path && (
+              <button onClick={() => window.api.openFolder(game.install_path!)}
+                className="px-4 py-3 bg-surface hover:bg-surface-light rounded-lg text-sm text-muted transition-colors">
+                Browse Local Files
+              </button>
+            )}
             <button onClick={handleUninstall}
               className={`px-4 py-3 rounded-lg text-sm transition-colors ${armed ? 'bg-red-600 text-white' : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'}`}>
               {armed ? 'Press again to delete' : game.install_path ? 'Uninstall' : 'Remove'}
@@ -228,6 +235,8 @@ export function GameDetail() {
           )}
         </div>
       </div>
+
+      <ModBrowser title={game.title} gameId={game.install_path ? game.id : null} />
     </div>
   )
 }
