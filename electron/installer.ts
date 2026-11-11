@@ -132,7 +132,10 @@ export async function installGame(file: string, title: string, sourceUrl: string
         : "Couldn't unpack the download. It may be damaged or need a password.")
       return null
     }
-    fs.rmSync(file, { force: true })
+    // Remove the archive (and any sibling parts for multi-part RARs) so extracted games don't take double the disk space.
+    for (const f of fs.readdirSync(dir)) {
+      if (ARCHIVE.test(f)) fs.rmSync(path.join(dir, f), { force: true })
+    }
   }
 
   // A repack ships a setup.exe at the top; a pre-installed game doesn't.
