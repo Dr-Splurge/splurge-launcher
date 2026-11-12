@@ -8,6 +8,7 @@ export const links = [
   { to: '/library', label: 'Library' },
   { to: '/mods', label: 'Mods' },
   { to: '/favorites', label: 'Favorites' },
+  { to: '/collections', label: 'Collections' },
   { to: '/all', label: 'All Games' },
   { to: '/search', label: 'Search' },
   { to: '/categories', label: 'Categories' },
@@ -38,10 +39,10 @@ export function TopBar() {
   return (
     <nav className="relative z-20 flex items-center h-16 pt-1 px-6 gap-6 select-none overflow-visible bg-gradient-to-b from-black/50 to-transparent"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
-      <div className="flex flex-col items-center w-32 self-start mt-0.5">
-        <img src={logoImg} alt="" className="h-20 w-20 object-contain" draggable={false} />
-        <span className="font-black tracking-wider text-[0.6rem] leading-tight text-white/90 text-center -mt-1">
-          SPLURGE <span className="text-accent">LAUNCHER</span>
+      <div className="flex items-center gap-2 shrink-0">
+        <img src={logoImg} alt="" className="h-9 w-9 object-contain" draggable={false} />
+        <span className="font-black tracking-wider text-[0.7rem] leading-tight text-white/90 whitespace-nowrap">
+          SPLURGE<br /><span className="text-accent">LAUNCHER</span>
         </span>
       </div>
 

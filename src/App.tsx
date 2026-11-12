@@ -15,6 +15,7 @@ import AllGames from './pages/AllGames'
 import Trending from './pages/Trending'
 import Mods from './pages/Mods'
 import Favorites from './pages/Favorites'
+import Collections from './pages/Collections'
 import { useScrollReset } from './hooks/usePageMemory'
 import { UpdateBanner } from './components/UpdateBanner'
 
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/mods" element={<Mods />} />
             <Route path="/search" element={<Search />} />
             <Route path="/favorites" element={<Favorites />} />
+            <Route path="/collections" element={<Collections />} />
             <Route path="/all" element={<AllGames />} />
             <Route path="/trending" element={<Trending />} />
             <Route path="/categories" element={<Categories />} />
