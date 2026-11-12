@@ -75,6 +75,10 @@ contextBridge.exposeInMainWorld('api', {
   selectFile: () => ipcRenderer.invoke('dialog:selectFile'),
   selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
 
+  // Profile export/import
+  exportProfile: (localData: Record<string, any>) => ipcRenderer.invoke('profile:export', localData),
+  importProfile: () => ipcRenderer.invoke('profile:import'),
+
   // Mods
   searchMods: (title: string, opts?: any) => ipcRenderer.invoke('mods:search', title, opts),
   modCategories: (title: string) => ipcRenderer.invoke('mods:categories', title),

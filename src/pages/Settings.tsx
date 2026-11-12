@@ -12,6 +12,7 @@ export function Settings() {
   const [adding, setAdding] = useState(false)
   const [siteMsg, setSiteMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [drives, setDrives] = useState<Awaited<ReturnType<typeof window.api.listDrives>>>([])
+  const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
     if (!window.api) return
@@ -178,6 +179,39 @@ export function Settings() {
             Open "Mod Manager Download" links from Thunderstore and Nexus in this app
           </label>
           <p className="text-xs text-muted mt-1 ml-7">Leave off if you use r2modman or Vortex: only one app can open these links.</p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Profile</label>
+          <p className="text-xs text-muted mb-3">Export your collections, favorites, library, and settings to a file — or import one to restore them.</p>
+          <div className="flex gap-3">
+            <button onClick={async () => {
+              setProfileMsg(null)
+              const localData: Record<string, any> = {}
+              try { localData.favorites = JSON.parse(localStorage.getItem('splurge-favorites') || '[]') } catch {}
+              try { localData.collections = JSON.parse(localStorage.getItem('splurge-collections') || '[]') } catch {}
+              const r = await window.api.exportProfile(localData)
+              if (r.ok) setProfileMsg({ ok: true, text: `Exported to ${r.path}` })
+            }}
+              className="px-5 py-3 bg-accent hover:bg-accent-hover rounded-lg text-sm font-semibold transition-colors">
+              Export Profile
+            </button>
+            <button onClick={async () => {
+              setProfileMsg(null)
+              const r = await window.api.importProfile()
+              if (!r.ok) { if (r.error) setProfileMsg({ ok: false, text: r.error }); return }
+              const d = r.data
+              if (d.favorites) localStorage.setItem('splurge-favorites', JSON.stringify(d.favorites))
+              if (d.collections) localStorage.setItem('splurge-collections', JSON.stringify(d.collections))
+              setProfileMsg({ ok: true, text: 'Profile imported. Restart the app to see all changes.' })
+            }}
+              className="px-5 py-3 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm font-semibold transition-colors">
+              Import Profile
+            </button>
+          </div>
+          {profileMsg && (
+            <p className={`text-sm mt-2 ${profileMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{profileMsg.text}</p>
+          )}
         </div>
 
         {saved && (

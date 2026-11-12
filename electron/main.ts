@@ -354,6 +354,43 @@ function registerIpcHandlers() {
     return result.canceled ? null : result.filePaths[0]
   })
 
+  ipcMain.handle('profile:export', async (_, localData: Record<string, any>) => {
+    const { dialog } = await import('electron')
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: `splurge-profile-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false }
+    const profile = {
+      version: 1,
+      exported_at: new Date().toISOString(),
+      settings: db.getSettings(),
+      library: db.getAllGames(),
+      ...localData,
+    }
+    fs.writeFileSync(result.filePath, JSON.stringify(profile, null, 2))
+    return { ok: true, path: result.filePath }
+  })
+
+  ipcMain.handle('profile:import', async () => {
+    const { dialog } = await import('electron')
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    })
+    if (result.canceled || !result.filePaths[0]) return { ok: false }
+    try {
+      const data = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'))
+      if (!data.version) return { ok: false, error: 'Not a valid profile file.' }
+      if (data.settings) {
+        for (const [k, v] of Object.entries(data.settings)) db.setSetting(k, String(v))
+      }
+      return { ok: true, data }
+    } catch {
+      return { ok: false, error: 'Could not read the file.' }
+    }
+  })
+
   // Mods
   ipcMain.handle('mods:search', (_, title: string, opts?: ModQuery) => modManager.search(String(title), opts ?? {}))
   ipcMain.handle('mods:categories', (_, title: string) => modManager.categories(String(title)))
