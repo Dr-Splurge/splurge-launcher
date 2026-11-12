@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { GameTile } from '../components/GameTile'
 import { useCollections, type Collection, type CollectionGame } from '../hooks/useCollections'
 import { useFavorites } from '../hooks/useFavorites'
-import type { SearchResult } from '../types'
+import type { UnifiedGame } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
 
 function AddGameModal({ collection, onClose }: { collection: Collection; onClose: () => void }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<SearchResult[]>([])
+  const [results, setResults] = useState<UnifiedGame[]>([])
   const [searching, setSearching] = useState(false)
   const { addGame } = useCollections()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -19,8 +19,7 @@ function AddGameModal({ collection, onClose }: { collection: Collection; onClose
     if (!query.trim() || !window.api) return
     setSearching(true)
     try {
-      const r = await window.api.search(query)
-      setResults(deduplicateLocal(r))
+      setResults(deduplicateLocal(await window.api.search(query)))
     } catch { /* */ }
     setSearching(false)
   }

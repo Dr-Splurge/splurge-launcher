@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import type { Game } from '../types'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
+import { CollectionPicker } from '../components/CollectionPicker'
 
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
@@ -127,6 +128,10 @@ export function GameDetail() {
           {game.install_path && (
             <p className="text-muted text-sm mb-4 break-all">Path: {game.install_path}</p>
           )}
+
+          <div className="mb-4">
+            <CollectionPicker game={{ title: game.title, cover_url: game.cover_url, game_id: game.id }} />
+          </div>
 
           {game.description && (
             <p className="text-muted text-sm mb-6 line-clamp-4">{game.description}</p>

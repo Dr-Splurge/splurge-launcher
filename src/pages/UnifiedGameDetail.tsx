@@ -4,6 +4,7 @@ import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '
 import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
+import { CollectionPicker } from '../components/CollectionPicker'
 
 type DownloadLink = { label: string; url: string; host: string | null }
 
@@ -191,6 +192,7 @@ export default function UnifiedGameDetail() {
                 View on Steam ↗
               </button>
             )}
+            <CollectionPicker game={{ title: game.title, cover_url: coverUrl, unified_id: game.id }} />
           </div>
 
           {/* Genres */}
