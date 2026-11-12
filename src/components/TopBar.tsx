@@ -37,44 +37,44 @@ export function TopBar() {
   const step = (by: number) => navigate(links[(tabIndexFor(pathname) + by + links.length) % links.length].to)
 
   return (
-    <nav className="relative z-20 flex items-center h-16 pt-1 px-6 gap-6 select-none overflow-visible bg-gradient-to-b from-black/50 to-transparent"
+    <nav className="relative z-20 flex items-center h-11 px-4 gap-3 select-none overflow-visible bg-gradient-to-b from-black/50 to-transparent"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
-      <div className="flex items-center gap-2 shrink-0">
-        <img src={logoImg} alt="" className="h-9 w-9 object-contain" draggable={false} />
-        <span className="font-black tracking-wider text-[0.7rem] leading-tight text-white/90 whitespace-nowrap">
+      <div className="flex items-center gap-1.5 shrink-0">
+        <img src={logoImg} alt="" className="h-7 w-7 object-contain" draggable={false} />
+        <span className="font-black tracking-wider text-[0.6rem] leading-tight text-white/90 whitespace-nowrap">
           SPLURGE<br /><span className="text-accent">LAUNCHER</span>
         </span>
       </div>
 
-      <div className="flex-1 flex items-center justify-center gap-1" style={noDrag}>
-        <button tabIndex={-1} onClick={() => step(-1)} className="mr-2 opacity-70 hover:opacity-100" title="Previous tab">
+      <div className="flex-1 flex items-center justify-center gap-0.5 min-w-0 overflow-x-auto scrollbar-hide" style={noDrag}>
+        <button tabIndex={-1} onClick={() => step(-1)} className="mr-1 shrink-0 opacity-70 hover:opacity-100" title="Previous tab">
           <Glyph k="LB" />
         </button>
         {links.map(({ to, label }) => (
           <NavLink key={to} to={to} end={to === '/'}
             className={({ isActive }) =>
-              `relative px-3.5 py-2 rounded-md text-[0.95rem] font-semibold tracking-wide whitespace-nowrap transition-colors ${
+              `relative px-2 py-1.5 rounded-md text-xs font-semibold tracking-wide whitespace-nowrap transition-colors ${
                 isActive ? 'text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'
               }`}>
             {({ isActive }) => (
               <>
                 {label}
-                {isActive && <span className="absolute left-3 right-3 -bottom-1 h-[3px] rounded-full bg-accent" />}
+                {isActive && <span className="absolute left-2 right-2 -bottom-0.5 h-[2px] rounded-full bg-accent" />}
               </>
             )}
           </NavLink>
         ))}
-        <button tabIndex={-1} onClick={() => step(1)} className="ml-2 opacity-70 hover:opacity-100" title="Next tab">
+        <button tabIndex={-1} onClick={() => step(1)} className="ml-1 shrink-0 opacity-70 hover:opacity-100" title="Next tab">
           <Glyph k="RB" />
         </button>
       </div>
 
-      <div className="flex items-center gap-4 w-44 justify-end" style={noDrag}>
+      <div className="flex items-center gap-3 shrink-0 justify-end" style={noDrag}>
         <Clock />
         {window.api?.deck ? (
           // Steam Deck: always full screen, so a plain Exit (reachable with the controller) replaces the window buttons.
           <button onClick={() => window.api.close()}
-            className="px-3.5 py-2 rounded-md text-[0.95rem] font-semibold text-gray-300 hover:text-white hover:bg-red-500/70 transition-colors">
+            className="px-2.5 py-1 rounded-md text-xs font-semibold text-gray-300 hover:text-white hover:bg-red-500/70 transition-colors">
             Exit
           </button>
         ) : (
