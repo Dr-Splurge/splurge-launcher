@@ -3,6 +3,8 @@ import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
 
+export interface StoreLink { store: string; url: string }
+
 export interface GameMetadata {
   name: string
   cover_url: string | null
@@ -19,11 +21,10 @@ export interface GameMetadata {
   about_html: string | null
   requirements_min: string | null
   requirements_rec: string | null
-  // How well it runs on Linux/Steam Deck through Proton (protondb.com); only looked up on Linux.
   protondb: { tier: string; total: number } | null
-  // Steam's own Steam Deck rating: 3 Verified, 2 Playable, 1 Unsupported, 0 unknown; only looked up on Linux.
   deck: number | null
   steam_appid: number
+  store_links: StoreLink[]
 }
 
 async function deckRating(appId: number) {
@@ -84,6 +85,38 @@ export async function findSteamAppId(title: string): Promise<number | null> {
   }
 }
 
+async function findGogLink(title: string): Promise<StoreLink | null> {
+  try {
+    const { data } = await axios.get('https://embed.gog.com/games/ajax/filtered', {
+      params: { search: title, limit: 5 }, timeout: 8000,
+    })
+    const match = data?.products?.[0]
+    if (!match?.url) return null
+    const name = (match.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const clean = title.toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (!name.includes(clean) && !clean.includes(name)) return null
+    return { store: 'GOG', url: `https://www.gog.com${match.url}` }
+  } catch { return null }
+}
+
+async function findEpicLink(title: string): Promise<StoreLink | null> {
+  try {
+    const { data } = await axios.get('https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions', {
+      params: { locale: 'en-US', country: 'US', allowCountries: 'US' }, timeout: 8000,
+    }).catch(() => ({ data: null }))
+    // Epic doesn't have a public search API; provide a search link instead of trying to match
+    return null
+  } catch { return null }
+}
+
+async function findStoreLinks(title: string, steamAppId: number | null): Promise<StoreLink[]> {
+  const links: StoreLink[] = []
+  if (steamAppId) links.push({ store: 'Steam', url: `https://store.steampowered.com/app/${steamAppId}/` })
+  const gog = await findGogLink(cleanSearchTitle(title)).catch(() => null)
+  if (gog) links.push(gog)
+  return links
+}
+
 export async function getMetadata(title: string): Promise<GameMetadata | null> {
   try {
     const clean = cleanSearchTitle(title)
@@ -95,13 +128,14 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
     const item = searchRes.data?.items?.[0]
     if (!item?.id) return null
 
-    const [detailRes, protondb, deck] = await Promise.all([
+    const [detailRes, protondb, deck, storeLinks] = await Promise.all([
       axios.get('https://store.steampowered.com/api/appdetails', {
         params: { appids: item.id, l: 'english', cc: 'US' },
         timeout: 10000,
       }),
       protonRating(item.id),
       deckRating(item.id),
+      findStoreLinks(title, item.id),
     ])
 
     const data = detailRes.data?.[item.id]?.data
@@ -127,6 +161,7 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
       protondb,
       steam_appid: item.id,
       deck,
+      store_links: storeLinks,
     }
   } catch {
     return null

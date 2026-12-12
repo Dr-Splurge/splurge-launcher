@@ -186,12 +186,16 @@ export default function UnifiedGameDetail() {
             )}
             {meta?.deck > 0 && <DeckBadge category={meta.deck} />}
             {meta?.protondb && <ProtonBadge {...meta.protondb} />}
-            {meta?.steam_appid && (
-              <button onClick={() => window.api.openSite(`https://store.steampowered.com/app/${meta.steam_appid}/`)}
-                className="px-3 py-1 rounded-full text-xs bg-[#1b2838] text-[#66c0f4] hover:bg-[#2a475e] transition-colors">
-                View on Steam ↗
+            {(meta?.store_links || (meta?.steam_appid ? [{ store: 'Steam', url: `https://store.steampowered.com/app/${meta.steam_appid}/` }] : [])).map((l: { store: string; url: string }) => (
+              <button key={l.store} onClick={() => window.api.openSite(l.url)}
+                className={`px-3 py-1 rounded-full text-xs transition-colors ${
+                  l.store === 'Steam' ? 'bg-[#1b2838] text-[#66c0f4] hover:bg-[#2a475e]'
+                  : l.store === 'GOG' ? 'bg-[#532580] text-[#d3b0ff] hover:bg-[#6b30a3]'
+                  : 'bg-surface text-gray-300 hover:bg-surface-light'
+                }`}>
+                {l.store} ↗
               </button>
-            )}
+            ))}
             <CollectionPicker game={{ title: game.title, cover_url: coverUrl, unified_id: game.id }} />
           </div>
 

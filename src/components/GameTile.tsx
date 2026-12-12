@@ -71,7 +71,7 @@ export function GameTile({ title, cover: given, subtitle, onClick, onSelect, cla
       className={`tile group text-left rounded-lg ${className}`}>
       <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
         {cover ? (
-          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-contain" />
+          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center p-3 text-center bg-gradient-to-br from-surface-light to-surface-dark">
             <span className="text-gray-300 font-semibold text-sm">{title}</span>
