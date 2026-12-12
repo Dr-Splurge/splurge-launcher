@@ -25,6 +25,14 @@ let features: Features
 let genres: Genres
 let modManager: ModManager
 
+function getDisabledSites(): Set<string> {
+  try { return new Set(JSON.parse(db.getSettings().disabled_sites || '[]')) } catch { return new Set() }
+}
+function filteredCatalog() {
+  const disabled = getDisabledSites()
+  return disabled.size ? catalog.getAll().filter(g => !disabled.has(g.source_site)) : catalog.getAll()
+}
+
 const DIST = path.join(__dirname, '../dist')
 const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 
@@ -254,15 +262,17 @@ function registerIpcHandlers() {
   ipcMain.handle('search:query', async (_, query: string, sites?: string[]) => {
     const live = await scraperRegistry.search(query, sites)
     const seen = new Set(live.map(g => g.url))
-    return [...live, ...catalog.search(query).filter(g => !seen.has(g.url))]
+    const disabled = getDisabledSites()
+    const catalogResults = catalog.search(query).filter(g => !seen.has(g.url) && !disabled.has(g.source_site))
+    return [...live, ...catalogResults]
   })
-  ipcMain.handle('catalog:get', () => catalog.getAll())
+  ipcMain.handle('catalog:get', () => filteredCatalog())
   ipcMain.handle('catalog:status', () => catalog.status())
-  ipcMain.handle('catalog:trending', (_, limit?: number) => features.trending(catalog.getAll(), Math.min(Number(limit) || 20, 300)))
+  ipcMain.handle('catalog:trending', (_, limit?: number) => features.trending(filteredCatalog(), Math.min(Number(limit) || 20, 300)))
   ipcMain.handle('catalog:features', () => ({
     features: FEATURES.map(({ key, label }) => ({ key, label })),
     ready: features.ready(),
-    byUrl: features.match(catalog.getAll()),
+    byUrl: features.match(filteredCatalog()),
   }))
   ipcMain.handle('catalog:collect', (_, site: string) => {
     const scraper = scraperRegistry.entries().map(([, s]) => s).find(s => s.name === site)
@@ -277,7 +287,7 @@ function registerIpcHandlers() {
     return scraperRegistry.getHomepage()
   })
   // Categories: Steam genres/tags matched to the whole catalog (see genres.ts).
-  ipcMain.handle('catalog:genres', () => genres.match(catalog.getAll()))
+  ipcMain.handle('catalog:genres', () => genres.match(filteredCatalog()))
   ipcMain.handle('categories:getAll', async () => {
     return scraperRegistry.getCategories()
   })
