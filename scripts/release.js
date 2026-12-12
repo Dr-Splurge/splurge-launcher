@@ -1,4 +1,6 @@
-const { execSync, spawn } = require('child_process')
+const { execSync } = require('child_process')
+const crypto = require('crypto')
+const fs = require('fs')
 const path = require('path')
 
 const version = process.argv[2]
@@ -15,30 +17,35 @@ if (pkg.version === version) {
   console.log(`Version is already ${version}, building and publishing...`)
 } else {
   pkg.version = version
-  require('fs').writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
   console.log(`Bumped version to ${version}`)
 }
 
-let token
-try {
-  token = execSync('gh auth token', { encoding: 'utf8' }).trim()
-} catch {
+const run = cmd => execSync(cmd, { cwd: root, stdio: 'inherit' })
+const ok = cmd => { try { execSync(cmd, { cwd: root, stdio: 'ignore' }); return true } catch { return false } }
+
+if (!ok('gh auth status')) {
   console.error('Not logged into GitHub. Run: gh auth login')
   process.exit(1)
 }
 
-console.log('Building and uploading to GitHub Releases...\n')
+run('npm run electron:build -- --publish never')
 
-const child = spawn(
-  process.platform === 'win32' ? 'npm.cmd' : 'npm',
-  ['run', 'electron:build', '--', '--publish', 'always'],
-  { cwd: root, stdio: 'inherit', shell: true, env: { ...process.env, GH_TOKEN: token } }
-)
+// The in-app updater reads latest.yml and checks the installer against it, so all three must come from one build.
+const exe = `release/Splurge-Launcher-Setup-${version}.exe`
+const yml = fs.readFileSync(path.join(root, 'release/latest.yml'), 'utf8')
+const sha = crypto.createHash('sha512').update(fs.readFileSync(path.join(root, exe))).digest('base64')
+if (!yml.includes(path.basename(exe)) || !yml.includes(sha)) {
+  console.error("latest.yml doesn't match the installer; nothing was uploaded.")
+  process.exit(1)
+}
 
-child.on('exit', code => {
-  if (code !== 0) {
-    console.error(`\nBuild failed with code ${code}`)
-    process.exit(code)
-  }
-  console.log(`\nv${version} published to GitHub Releases!`)
-})
+// Uploaded to a hidden draft first, so people never see a release with files missing.
+const tag = `v${version}`
+if (!ok(`gh release view ${tag}`)) {
+  const head = execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8' }).trim()
+  run(`gh release create ${tag} --draft --title ${tag} --generate-notes --target ${head}`)
+}
+run(`gh release upload ${tag} "${exe}" "${exe}.blockmap" release/latest.yml --clobber`)
+run(`gh release edit ${tag} --draft=false --latest`)
+console.log(`\n${tag} published to GitHub Releases!`)

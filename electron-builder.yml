@@ -15,6 +15,7 @@ win:
         - x64
   icon: build/icon.png
 nsis:
+  artifactName: Splurge-Launcher-Setup-${version}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
