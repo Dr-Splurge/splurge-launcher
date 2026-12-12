@@ -186,6 +186,8 @@ declare global {
       openSite: (url: string) => Promise<void>
       openFolder: (path: string) => Promise<void>
       listFolder: (path: string) => Promise<{ name: string; isDir: boolean; size: number | null }[]>
+      exportProfile: (localData: Record<string, any>) => Promise<{ ok: boolean; path?: string }>
+      importProfile: () => Promise<any>
       onDownloadStatus:(cb: (data: { title: string; message: string }) => void) => () => void
       installAnyway: (id: string) => Promise<void>
       installDownload: (id: string) => Promise<void>
