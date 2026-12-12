@@ -40,8 +40,3 @@ export function initUpdater(mainWindow: BrowserWindow, handle: (channel: string,
   handle('updater:download', () => autoUpdater.downloadUpdate().catch(() => null))
   handle('updater:install', () => autoUpdater.quitAndInstall(false, true))
 }
-
-export function checkForUpdates() {
-  if (isLinux) return void deck.check(send).catch(failed)
-  autoUpdater.checkForUpdates().catch(() => {})
-}

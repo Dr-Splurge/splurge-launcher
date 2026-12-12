@@ -18,6 +18,8 @@ export function UpdateBanner() {
       // A failed check (offline, GitHub busy) isn't worth a banner; a failed download is.
       window.api.onUpdateError(msg => { setError(msg.split('\n')[0].slice(0, 120)); setState(s => s === 'downloading' ? 'error' : s) }),
     ]
+    // Asked for here rather than at startup, so the answer can't come before this is listening.
+    window.api.checkForUpdate()
     return () => unsubs.forEach(u => u())
   }, [])
 

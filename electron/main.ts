@@ -15,7 +15,7 @@ import { Genres } from './genres'
 import { enableAdblock } from './adblock'
 import { launch, isLinux, onDeck, listProtons } from './launch'
 import { ModManager, type ModQuery } from './mod-manager'
-import { initUpdater, checkForUpdates } from './updater'
+import { initUpdater } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -129,7 +129,6 @@ app.whenReady().then(async () => {
   if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
   initUpdater(mainWindow!, handle)
-  checkForUpdates()
   refreshFmhy()
   catalog.refreshAll()
   features.refresh()
