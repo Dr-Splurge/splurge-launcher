@@ -62,6 +62,8 @@ interface Props {
 // and sets the blurred background to the game's art.
 export function GameTile({ title, cover: given, subtitle, onClick, onSelect, className = '', favorited, onFavorite }: Props) {
   const [cover, failed] = useCover(title, given)
+  // Wide art is shown whole over a blurred copy of itself; cropping it to a tall tile cuts through the title.
+  const [wide, setWide] = useState(false)
   const select = () => {
     setBackdrop(cover)
     onSelect?.()
@@ -71,7 +73,12 @@ export function GameTile({ title, cover: given, subtitle, onClick, onSelect, cla
       className={`tile group text-left rounded-lg ${className}`}>
       <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
         {cover ? (
-          <img src={cover} alt={title} loading="lazy" onError={failed} className="w-full h-full object-cover" />
+          <>
+            {wide && <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover blur-xl scale-125 opacity-60" />}
+            <img src={cover} alt={title} loading="lazy" onError={failed}
+              onLoad={e => setWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight)}
+              className={`relative w-full h-full ${wide ? 'object-contain' : 'object-cover'}`} />
+          </>
         ) : (
           <div className="w-full h-full flex items-center justify-center p-3 text-center bg-gradient-to-br from-surface-light to-surface-dark">
             <span className="text-gray-300 font-semibold text-sm">{title}</span>

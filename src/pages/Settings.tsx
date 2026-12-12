@@ -128,7 +128,7 @@ export function Settings() {
               const enabled = !disabledSites.has(s.name)
               return (
               <div key={s.key} className={`flex items-center gap-3 bg-surface/80 border rounded-lg px-4 py-2 transition-opacity ${enabled ? 'border-white/10' : 'border-white/5 opacity-50'}`}>
-                <button onClick={() => toggleSite(s.name)}
+                <button onClick={() => toggleSite(s.name)} role="switch" aria-checked={enabled} aria-label={`Show games from ${s.name}`}
                   className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${enabled ? 'bg-accent' : 'bg-white/10'}`}>
                   <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${enabled ? 'translate-x-4' : ''}`} />
                 </button>
@@ -201,7 +201,7 @@ export function Settings() {
 
         <div>
           <label className="block text-sm font-medium mb-2">Profile</label>
-          <p className="text-xs text-muted mb-3">Export your collections, favorites, library, and settings to a file — or import one to restore them.</p>
+          <p className="text-xs text-muted mb-3">Save your collections, favorites, game list and settings to a file. Importing one brings back collections, favorites and settings; games have to be downloaded again.</p>
           <div className="flex gap-3">
             <button onClick={async () => {
               setProfileMsg(null)

@@ -17,9 +17,14 @@ function externalAll(id: string) {
   return false
 }
 
+// The app window loads only its own scripts, so code hidden in a website's text or pictures can't run in it.
+// (Build only: the dev server needs inline scripts.)
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data:; media-src https:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+
 export default defineConfig({
   plugins: [
     react(),
+    { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }] },
     electron([
       {
         entry: 'electron/main.ts',

@@ -10,7 +10,7 @@ export default function Categories() {
 
   useEffect(() => {
     // Old links (/category/<name>) go straight to that category.
-    if (slug) return navigate(`/all?genre=${encodeURIComponent(slug)}`, { replace: true })
+    if (slug) return void navigate(`/all?genre=${encodeURIComponent(slug)}`, { replace: true })
     window.api?.getGenres().then(r => setCats(r.genres.filter(g => g.count > 0)))
   }, [slug])
 

@@ -24,7 +24,7 @@ flags=(--ozone-platform=x11)
 "$here/splurge-launcher-bin" "\${flags[@]}" "$@" >"$log" 2>&1
 code=$?
 # Some systems block Chromium's sandbox, and it then stops at once with a sandbox error: try again without it.
-if [ $code -ne 0 ] && grep -qi "sandbox" "$log"; then
+if [ $code -ne 0 ] && grep -qiE "no usable sandbox|SUID sandbox helper" "$log"; then
   exec "$here/splurge-launcher-bin" "\${flags[@]}" --no-sandbox "$@" >>"$log" 2>&1
 fi
 exit $code

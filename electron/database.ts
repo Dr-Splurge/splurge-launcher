@@ -34,6 +34,7 @@ export interface Download {
   etag?: string
   last_modified?: string
   mime?: string
+  ask?: boolean // came from a pop-up or is a bare program: only opened once the user says so
   note?: string // unpack/install progress shown under the download
 }
 
@@ -59,7 +60,10 @@ export class Database {
       if (fs.existsSync(this.filePath)) {
         return JSON.parse(fs.readFileSync(this.filePath, 'utf-8'))
       }
-    } catch {}
+    } catch {
+      // Keep the unreadable file, or the next save would wipe the library for good.
+      try { fs.copyFileSync(this.filePath, this.filePath + '.broken') } catch {}
+    }
     return {
       games: [],
       downloads: [],
@@ -71,7 +75,9 @@ export class Database {
   }
 
   private save() {
-    fs.writeFileSync(this.filePath, JSON.stringify(this.store, null, 2))
+    // Written beside the real file and swapped in, so a crash mid-save can't leave half a library.
+    fs.writeFileSync(this.filePath + '.tmp', JSON.stringify(this.store, null, 2))
+    fs.renameSync(this.filePath + '.tmp', this.filePath)
   }
 
   // Games

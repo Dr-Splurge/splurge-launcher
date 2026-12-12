@@ -1,9 +1,9 @@
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow } from 'electron'
 
 let win: BrowserWindow | null = null
 
-export function initUpdater(mainWindow: BrowserWindow) {
+export function initUpdater(mainWindow: BrowserWindow, handle: (channel: string, fn: () => unknown) => void) {
   win = mainWindow
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
@@ -24,9 +24,9 @@ export function initUpdater(mainWindow: BrowserWindow) {
     win?.webContents.send('updater:error', err?.message || 'Update check failed')
   })
 
-  ipcMain.handle('updater:check', () => autoUpdater.checkForUpdates().catch(() => null))
-  ipcMain.handle('updater:download', () => autoUpdater.downloadUpdate().catch(() => null))
-  ipcMain.handle('updater:install', () => autoUpdater.quitAndInstall(false, true))
+  handle('updater:check', () => autoUpdater.checkForUpdates().catch(() => null))
+  handle('updater:download', () => autoUpdater.downloadUpdate().catch(() => null))
+  handle('updater:install', () => autoUpdater.quitAndInstall(false, true))
 }
 
 export function checkForUpdates() {

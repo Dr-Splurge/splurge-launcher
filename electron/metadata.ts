@@ -2,6 +2,8 @@ import axios from 'axios'
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
+import * as cheerio from 'cheerio'
+import { SCENE, sameGame, titleKey } from '../src/utils/dedup'
 
 export interface StoreLink { store: string; url: string }
 
@@ -23,7 +25,7 @@ export interface GameMetadata {
   requirements_rec: string | null
   protondb: { tier: string; total: number } | null
   deck: number | null
-  steam_appid: number
+  steam_appid: number | null
   store_links: StoreLink[]
 }
 
@@ -49,20 +51,29 @@ async function protonRating(appId: number) {
   }
 }
 
-// Steam store HTML, minus anything that could run code or navigate the app window.
+// Steam store HTML cut down to plain formatting, pictures and videos. Anything not listed here is dropped, as this
+// is shown inside the app's own window.
+const TAGS = new Set('p br b strong i em u h1 h2 h3 h4 ul ol li div span blockquote table tbody thead tr td th img video source'.split(' '))
+const ATTRS = new Set(['src', 'poster', 'type', 'width', 'height', 'autoplay', 'muted', 'loop', 'playsinline', 'controls'])
 function safeHtml(html?: string): string | null {
   if (!html) return null
-  return html
-    .replace(/<(script|style|iframe|object|embed|form)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/?(a|script|iframe|object|embed|form|input|button|link|meta)\b[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript:/gi, '')
+  const $ = cheerio.load(html, null, false)
+  $('script, style, iframe, object, embed, form, svg, math, noscript, template, textarea, title').remove()
+  $.root().find('*').addBack().contents().each((_, n) => { if (n.type === 'comment') $(n).remove() })
+  $('*').each((_, el: any) => {
+    if (!TAGS.has(el.tagName.toLowerCase())) return void $(el).replaceWith($(el).contents())
+    for (const [k, v] of Object.entries(el.attribs as Record<string, string>)) {
+      if (!ATTRS.has(k) || ((k === 'src' || k === 'poster') && !/^https:\/\//i.test(v))) $(el).removeAttr(k)
+    }
+  })
+  return $.html()
 }
 
 export function cleanSearchTitle(title: string): string {
   return title
+    .normalize('NFKD').replace(/\p{M}/gu, '')
     .replace(/MULTi\d+-?\w*/i, '')
-    .replace(/-?(ElAmigos|DODI|FitGirl|GOG|CODEX|PLAZA|SKIDROW|RELOADED|TiNYiSO)/gi, '')
+    .replace(SCENE, '')
     .replace(/Free Download\s*\(.*?\)/gi, '')
     .replace(/\s+(\w+\s+)?Edition\b.*$/i, '')
     .replace(/\s*(Deluxe|Anniversary|Ultimate|Premium|Gold|Complete|GOTY|Remastered)\b/gi, '')
@@ -74,68 +85,55 @@ export function cleanSearchTitle(title: string): string {
 
 const coverCache = new Map<string, string | null>()
 
+// Steam answers a search for a game it doesn't sell with something else entirely, so only a result that really
+// is the game counts.
+async function steamGame(title: string): Promise<{ id: number; name: string; tiny_image?: string } | null> {
+  const clean = cleanSearchTitle(title)
+  if (!clean) return null
+  const { data } = await axios.get('https://store.steampowered.com/api/storesearch/', {
+    params: { term: clean, l: 'english', cc: 'US' }, timeout: 10000,
+  })
+  return pickGame(title, data?.items || [], (x: any) => x.name)
+}
+
+function pickGame<T>(title: string, list: T[], name: (x: T) => string): T | null {
+  const games = list.filter(x => !/soundtrack|\bost\b|art ?book|\bdemo\b|wallpaper/i.test(name(x)))
+  return games.find(x => titleKey(name(x)) === titleKey(title)) ?? games.find(x => sameGame(name(x), cleanSearchTitle(title))) ?? null
+}
+
 export async function findSteamAppId(title: string): Promise<number | null> {
-  try {
-    const { data } = await axios.get('https://store.steampowered.com/api/storesearch/', {
-      params: { term: cleanSearchTitle(title), l: 'english', cc: 'US' }, timeout: 10000,
-    })
-    return data?.items?.[0]?.id ?? null
-  } catch {
-    return null
-  }
+  return steamGame(title).then(g => g?.id ?? null, () => null)
 }
 
-async function findGogLink(title: string): Promise<StoreLink | null> {
-  try {
-    const { data } = await axios.get('https://embed.gog.com/games/ajax/filtered', {
-      params: { search: title, limit: 5 }, timeout: 8000,
-    })
-    const match = data?.products?.[0]
-    if (!match?.url) return null
-    const name = (match.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-    const clean = title.toLowerCase().replace(/[^a-z0-9]/g, '')
-    if (!name.includes(clean) && !clean.includes(name)) return null
-    return { store: 'GOG', url: `https://www.gog.com${match.url}` }
-  } catch { return null }
-}
-
-async function findEpicLink(title: string): Promise<StoreLink | null> {
-  try {
-    const { data } = await axios.get('https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions', {
-      params: { locale: 'en-US', country: 'US', allowCountries: 'US' }, timeout: 8000,
-    }).catch(() => ({ data: null }))
-    // Epic doesn't have a public search API; provide a search link instead of trying to match
-    return null
-  } catch { return null }
-}
-
-async function findStoreLinks(title: string, steamAppId: number | null): Promise<StoreLink[]> {
-  const links: StoreLink[] = []
-  if (steamAppId) links.push({ store: 'Steam', url: `https://store.steampowered.com/app/${steamAppId}/` })
-  const gog = await findGogLink(cleanSearchTitle(title)).catch(() => null)
-  if (gog) links.push(gog)
-  return links
+async function gogGame(title: string): Promise<{ title: string; storeLink: string; coverVertical?: string } | null> {
+  const { data } = await axios.get('https://catalog.gog.com/v1/catalog', {
+    params: { query: `like:${cleanSearchTitle(title)}`, limit: 10, productType: 'in:game,pack', countryCode: 'US', currencyCode: 'USD', locale: 'en-US' }, timeout: 8000,
+  })
+  const game = pickGame(title, (data?.products || []) as any[], x => x.title)
+  return game && /^https:\/\/www\.gog\.com\//.test(game.storeLink) ? game : null
 }
 
 export async function getMetadata(title: string): Promise<GameMetadata | null> {
   try {
-    const clean = cleanSearchTitle(title)
-    const searchRes = await axios.get('https://store.steampowered.com/api/storesearch/', {
-      params: { term: clean, l: 'english', cc: 'US' },
-      timeout: 10000,
-    })
+    const [item, gog] = await Promise.all([steamGame(title), gogGame(title).catch(() => null)])
+    const links: StoreLink[] = gog ? [{ store: 'GOG', url: gog.storeLink }] : []
+    if (!item) {
+      // Epic has no public search to check against, so this opens its own search for the game.
+      if (!gog) links.push({ store: 'Search Epic Games', url: `https://store.epicgames.com/en-US/browse?q=${encodeURIComponent(cleanSearchTitle(title))}` })
+      return {
+        name: title, cover_url: gog?.coverVertical || null, description: null, genre: null, released: null, rating: null, metacritic: null,
+        screenshots: [], background: null, developers: [], publishers: [], features: [], about_html: null, requirements_min: null,
+        requirements_rec: null, protondb: null, deck: null, steam_appid: null, store_links: links,
+      }
+    }
 
-    const item = searchRes.data?.items?.[0]
-    if (!item?.id) return null
-
-    const [detailRes, protondb, deck, storeLinks] = await Promise.all([
+    const [detailRes, protondb, deck] = await Promise.all([
       axios.get('https://store.steampowered.com/api/appdetails', {
         params: { appids: item.id, l: 'english', cc: 'US' },
         timeout: 10000,
       }),
       protonRating(item.id),
       deckRating(item.id),
-      findStoreLinks(title, item.id),
     ])
 
     const data = detailRes.data?.[item.id]?.data
@@ -161,7 +159,7 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
       protondb,
       steam_appid: item.id,
       deck,
-      store_links: storeLinks,
+      store_links: [{ store: 'Steam', url: `https://store.steampowered.com/app/${item.id}/` }, ...links],
     }
   } catch {
     return null
@@ -173,7 +171,7 @@ const steamCover = (id: number) => `https://shared.akamai.steamstatic.com/store_
 
 // Found covers are kept on disk so each game is only looked up once. Failed lookups (busy, offline) aren't kept,
 // so they're tried again later.
-const coverFile = path.join(app.getPath('userData'), 'covers.json')
+const coverFile = path.join(app.getPath('userData'), 'covers2.json') // covers.json held covers of wrong games
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(coverFile, 'utf8')))) coverCache.set(k, v as string | null) } catch {}
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 const saveCovers = () => {
@@ -190,26 +188,23 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn() } finally { active--; waiting.shift()?.() }
 }
 
-const search = async (term: string) => (await axios.get('https://store.steampowered.com/api/storesearch/', {
-  params: { term, l: 'english', cc: 'US' }, timeout: 8000,
-})).data?.items?.[0]
-
 async function lookupCover(title: string): Promise<string | null> {
   const clean = cleanSearchTitle(title)
   if (coverCache.has(clean)) return coverCache.get(clean) ?? null
   return limited(async () => {
     try {
-      let item = await search(clean)
-      const noNums = clean.replace(/\s\d+\b/g, '')
-      if (!item && noNums !== clean) item = await search(noNums)
+      const item = await steamGame(title)
       // Newer games only have art at addresses Steam has to tell us, so check the usual one exists first.
       let cover: string | null = null
-      if (item?.id) {
+      if (item) {
         const tall = steamCover(item.id)
         const { status } = await axios.head(tall, { timeout: 8000, validateStatus: () => true })
-        cover = status === 200 ? tall : (await axios.get('https://store.steampowered.com/api/appdetails', {
+        // No tall picture on Steam: GOG may have one, otherwise the wide one has to do.
+        cover = status === 200 ? tall : (await gogGame(title).catch(() => null))?.coverVertical || (await axios.get('https://store.steampowered.com/api/appdetails', {
           params: { appids: item.id, filters: 'basic' }, timeout: 8000,
         })).data?.[item.id]?.data?.header_image || item.tiny_image || null
+      } else {
+        cover = (await gogGame(title))?.coverVertical || null
       }
       coverCache.set(clean, cover)
       saveCovers()

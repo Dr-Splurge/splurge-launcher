@@ -1,4 +1,4 @@
-import type { Scraper, SearchResult, HomepageSection, CategoryInfo, UnifiedGame } from './types'
+import type { Scraper, SearchResult, HomepageSection } from './types'
 import { ovagames } from './ovagames'
 import { steamrip } from './steamrip'
 import { astralgames } from './astralgames'
@@ -7,7 +7,6 @@ import { ankergames } from './ankergames'
 import { kryoto } from './kryoto'
 import { onlinefix } from './onlinefix'
 import { createGenericScraper } from './generic'
-import { deduplicateGames } from './dedup'
 import type { FmhySite } from './fmhy'
 
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, '')
@@ -50,11 +49,6 @@ export class ScraperRegistry {
     return all
   }
 
-  async searchUnified(query: string): Promise<UnifiedGame[]> {
-    const results = await this.search(query)
-    return deduplicateGames(results)
-  }
-
   async getHomepage(): Promise<{ site: string; sections: HomepageSection[] }[]> {
     const entries = [...this.scrapers.entries()]
     const results = await Promise.allSettled(
@@ -72,40 +66,9 @@ export class ScraperRegistry {
     return out
   }
 
-  async getCategories(): Promise<CategoryInfo[]> {
-    const allCats: CategoryInfo[] = []
-    const seen = new Set<string>()
-
-    for (const s of this.scrapers.values()) {
-      if (!s.getCategories) continue
-      const cats = await s.getCategories()
-      for (const c of cats) {
-        if (!seen.has(c.slug)) {
-          seen.add(c.slug)
-          allCats.push(c)
-        }
-      }
-    }
-
-    return allCats.sort((a, b) => a.name.localeCompare(b.name))
-  }
-
-  async getCategory(slug: string): Promise<UnifiedGame[]> {
-    const targets = [...this.scrapers.values()].filter(s => s.getCategory)
-    const results = await Promise.allSettled(
-      targets.map(s => s.getCategory!(slug))
-    )
-
-    const all: SearchResult[] = []
-    for (const r of results) {
-      if (r.status === 'fulfilled') all.push(...r.value)
-    }
-    return deduplicateGames(all)
-  }
-
   async getGamePage(url: string) {
     for (const scraper of this.scrapers.values()) {
-      if (url.includes(new URL(scraper.baseUrl).hostname)) {
+      if (host(url) === host(scraper.baseUrl)) {
         return scraper.getGamePage(url)
       }
     }

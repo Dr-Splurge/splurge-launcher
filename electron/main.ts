@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -51,8 +51,12 @@ function createWindow() {
       additionalArguments: onDeck ? ['--deck'] : [],
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   })
+  // This window can start programs, so it only ever shows the app's own page.
+  mainWindow.webContents.on('will-navigate', e => e.preventDefault())
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   if (VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(VITE_DEV_SERVER_URL)
@@ -69,7 +73,12 @@ const launchId = launchArg > -1 ? process.argv[launchArg + 1] : null
 const linkIn = (argv: string[]) => argv.find(a => /^(nxm|ror2mm):\/\//i.test(a))
 const openModLink = (url: string) => {
   const send = (gameId: string | null, message: string) => mainWindow?.webContents.send('mods:status', { gameId, message, link: true })
-  modManager.handleLink(url, send).catch(e => send(null, `Mod install failed: ${e.message}`))
+  // Any website can open these links, so ask before putting a mod (which is a program) into a game.
+  const ask = async (mod: string, game: string) => (await dialog.showMessageBox(mainWindow!, {
+    type: 'question', buttons: ['Install', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: `Install the mod "${mod}" for ${game}?`, detail: 'Only continue if you just pressed a Mod Manager Download button.',
+  })).response === 0
+  modManager.handleLink(url, send, ask).catch(e => send(null, `Mod install failed: ${e.message}`))
 }
 if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock()) app.exit(0)
 app.on('second-instance', (_, argv) => {
@@ -78,6 +87,14 @@ app.on('second-instance', (_, argv) => {
   mainWindow?.show()
   mainWindow?.focus()
 })
+
+// Electron says yes to every permission unless told otherwise: camera, location, opening other programs...
+// Websites only get what their pages need to work (human checks use storage-access).
+const ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access'])
+function limitPermissions(ses: Electron.Session) {
+  ses.setPermissionRequestHandler((_wc, permission, done) => done(ALLOWED.has(permission)))
+  ses.setPermissionCheckHandler((_wc, permission) => ALLOWED.has(permission))
+}
 
 app.whenReady().then(async () => {
   db = new Database()
@@ -103,13 +120,15 @@ app.whenReady().then(async () => {
   genres = new Genres()
   catalog = new Catalog(() => scraperRegistry.entries(), status => mainWindow?.webContents.send('catalog:progress', status))
 
+  limitPermissions(session.defaultSession)
+  limitPermissions(session.fromPartition('persist:hosts'))
   registerIpcHandlers()
   registerPadHandlers()
   createWindow()
   const startLink = linkIn(process.argv)
   if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
-  initUpdater(mainWindow!)
+  initUpdater(mainWindow!, handle)
   checkForUpdates()
   refreshFmhy()
   catalog.refreshAll()
@@ -131,7 +150,7 @@ app.on('window-all-closed', () => {
 // real mouse clicks/scrolls at its pointer, which work on anything on the page (including frames).
 function registerPadHandlers() {
   const hosts = session.fromPartition('persist:hosts')
-  hosts.setPreloads([path.join(__dirname, 'pad-preload.js')])
+  hosts.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'pad-preload.js') })
   enableAdblock(hosts).catch(e => console.error('adblock', e))
   const fromHosts = (e: Electron.IpcMainEvent) => e.sender.session === hosts
   const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0)
@@ -184,10 +203,24 @@ async function refreshFmhy() {
   catalog.refreshAll()
 }
 
+// Only the app's own window may use these; website windows run other people's code.
+const handle = (channel: string, fn: (e: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) =>
+  ipcMain.handle(channel, (e, ...args) => {
+    if (e.sender !== mainWindow?.webContents) throw new Error('Not allowed')
+    return fn(e, ...args)
+  })
+
+// The folders the app may show: games' own folders and their Proton drives.
+const inGameFolder = (p: unknown) => {
+  const full = path.resolve(String(p))
+  const roots = [path.join(app.getPath('userData'), 'prefixes'), ...db.getAllGames().flatMap(g => g.install_path ? [g.install_path] : [])]
+  return roots.some(r => full === path.resolve(r) || full.startsWith(path.resolve(r) + path.sep))
+}
+
 function registerIpcHandlers() {
   // Sites
-  ipcMain.handle('sites:list', () => scraperRegistry.getSiteNames())
-  ipcMain.handle('sites:add', async (_, rawUrl: string, rawName?: string) => {
+  handle('sites:list', () => scraperRegistry.getSiteNames())
+  handle('sites:add', async (_, rawUrl: string, rawName?: string) => {
     let url: URL
     try {
       url = new URL(/^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : `https://${rawUrl.trim()}`)
@@ -213,7 +246,7 @@ function registerIpcHandlers() {
     catalog.crawl(scraper)
     return { ok: true, count }
   })
-  ipcMain.handle('sites:remove', (_, key: string) => {
+  handle('sites:remove', (_, key: string) => {
     if (!key.startsWith('custom:')) return
     const name = scraperRegistry.get(key)?.name
     scraperRegistry.remove(key)
@@ -231,26 +264,26 @@ function registerIpcHandlers() {
   ipcMain.on('window:close', () => mainWindow?.close())
 
   // Library
-  ipcMain.handle('library:getAll', () => db.getAllGames())
-  ipcMain.handle('library:get', (_, id: string) => db.getGame(id))
-  ipcMain.handle('library:remove', (_, id: string) => db.removeGame(id))
+  handle('library:getAll', () => db.getAllGames())
+  handle('library:get', (_, id: string) => db.getGame(id))
+  handle('library:remove', (_, id: string) => db.removeGame(id))
   // Deck: Steam's entries updated to the games' current .exe files (e.g. after changing one).
-  ipcMain.handle('library:steamEntry', () => downloadManager.steam())
-  ipcMain.handle('library:autoExe', (_, id: string) => downloadManager.autoExe(id))
-  ipcMain.handle('library:exeChoices', (_, id: string) => downloadManager.exeChoices(id))
-  ipcMain.handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))
-  ipcMain.handle('library:setOptions', (_, id: string, opts: { launch_options?: string; proton?: string }) => {
+  handle('library:steamEntry', () => downloadManager.steam())
+  handle('library:autoExe', (_, id: string) => downloadManager.autoExe(id))
+  handle('library:exeChoices', (_, id: string) => downloadManager.exeChoices(id))
+  handle('library:uninstall', (_, id: string) => downloadManager.uninstall(id))
+  handle('library:setOptions', (_, id: string, opts: { launch_options?: string; proton?: string }) => {
     db.updateGame(id, { launch_options: String(opts?.launch_options ?? ''), proton: String(opts?.proton ?? '') })
     return db.getGame(id)
   })
-  ipcMain.handle('settings:drives', () => listDrives())
-  ipcMain.handle('proton:list', () => listProtons().map(p => ({ path: p, name: path.basename(p) })))
-  ipcMain.handle('library:setExePath', (_, id: string, exePath: string) => {
+  handle('settings:drives', () => listDrives())
+  handle('proton:list', () => listProtons().map(p => ({ path: p, name: path.basename(p) })))
+  handle('library:setExePath', (_, id: string, exePath: string) => {
     db.updateGame(id, { exe_path: exePath })
     downloadManager.steam() // Deck: the game's Steam entry follows the new file
     return db.getGame(id)
   })
-  ipcMain.handle('library:launch', async (_, id: string) => {
+  handle('library:launch', async (_, id: string) => {
     const game = db.getGame(id)
     if (!game?.exe_path) throw new Error('No executable path set')
     // On the Deck the app steps aside while the game runs and comes back when it closes.
@@ -260,68 +293,60 @@ function registerIpcHandlers() {
   })
 
   // Search
-  ipcMain.handle('search:query', async (_, query: string, sites?: string[]) => {
-    const live = await scraperRegistry.search(query, sites)
-    const seen = new Set(live.map(g => g.url))
+  handle('search:query', async (_, query: string, sites?: string[]) => {
     const disabled = getDisabledSites()
+    const live = (await scraperRegistry.search(query, sites)).filter(g => !disabled.has(g.source_site))
+    const seen = new Set(live.map(g => g.url))
     const catalogResults = catalog.search(query).filter(g => !seen.has(g.url) && !disabled.has(g.source_site))
     return [...live, ...catalogResults]
   })
-  ipcMain.handle('catalog:get', () => filteredCatalog())
-  ipcMain.handle('catalog:status', () => catalog.status())
-  ipcMain.handle('catalog:trending', (_, limit?: number) => features.trending(filteredCatalog(), Math.min(Number(limit) || 20, 300)))
-  ipcMain.handle('catalog:features', () => ({
+  handle('catalog:get', () => filteredCatalog())
+  handle('catalog:status', () => catalog.status())
+  handle('catalog:trending', (_, limit?: number) => features.trending(filteredCatalog(), Math.min(Number(limit) || 20, 300)))
+  handle('catalog:features', () => ({
     features: FEATURES.map(({ key, label }) => ({ key, label })),
     ready: features.ready(),
     byUrl: features.match(filteredCatalog()),
   }))
-  ipcMain.handle('catalog:collect', (_, site: string) => {
+  handle('catalog:collect', (_, site: string) => {
     const scraper = scraperRegistry.entries().map(([, s]) => s).find(s => s.name === site)
     if (scraper && mainWindow) catalog.collectWhileBrowsing(scraper, mainWindow)
   })
-  ipcMain.handle('search:unified', async (_, query: string) => {
-    return scraperRegistry.searchUnified(query)
-  })
 
   // Homepage & Categories
-  ipcMain.handle('homepage:get', async () => {
-    return scraperRegistry.getHomepage()
+  handle('homepage:get', async () => {
+    const disabled = getDisabledSites()
+    return (await scraperRegistry.getHomepage()).filter(h => !disabled.has(h.site))
   })
   // Categories: Steam genres/tags matched to the whole catalog (see genres.ts).
-  ipcMain.handle('catalog:genres', () => genres.match(filteredCatalog()))
-  ipcMain.handle('categories:getAll', async () => {
-    return scraperRegistry.getCategories()
-  })
-  ipcMain.handle('categories:get', async (_, slug: string) => {
-    return scraperRegistry.getCategory(slug)
-  })
-  ipcMain.handle('gamepage:get', async (_, url: string) => {
+  handle('catalog:genres', () => genres.match(filteredCatalog()))
+  handle('gamepage:get', async (_, url: string) => {
     // Blocked sites (Cloudflare) fail here; the page just shows less info.
     return scraperRegistry.getGamePage(url).catch(() => null)
   })
 
   // Metadata
-  ipcMain.handle('metadata:fetch', async (_, title: string) => {
+  handle('metadata:fetch', async (_, title: string) => {
     return getMetadata(title)
   })
 
-  ipcMain.handle('metadata:batchCovers', async (_, titles: string[]) => {
+  handle('metadata:batchCovers', async (_, titles: string[]) => {
     return batchGetCovers(titles)
   })
 
   // Downloads
-  ipcMain.handle('download:start', async (_, gameInfo: GameInfo) => {
+  handle('download:start', async (_, gameInfo: GameInfo) => {
     if (!/^https?:\/\//i.test(gameInfo?.url || '')) throw new Error('Invalid download link')
     downloadManager.openHost(gameInfo, mainWindow!)
   })
   // The big Download button: the app finds the links, picks a mirror and gets the file by itself.
-  ipcMain.handle('download:auto', (_, gameInfo: GameInfo, sources: { site: string; url: string }[]) => {
+  handle('download:auto', (_, gameInfo: GameInfo, sources: { site: string; url: string }[]) => {
     const ok = (sources || []).filter(s => /^https?:\/\//i.test(s?.url || ''))
     if (!ok.length) throw new Error('No sources')
     downloadManager.autoDownload(gameInfo, ok, mainWindow!, url => scraperRegistry.getGamePage(url))
   })
   // The game's page on its site, in the user's own web browser.
-  ipcMain.handle('site:open', (_, url: string) => {
+  handle('site:open', (_, url: string) => {
     if (!/^https?:\/\//i.test(url || '')) throw new Error('Invalid link')
     // On SteamOS, Steam store links open in Steam itself: signed in, and it shows in Game Mode (a browser may not).
     const appid = process.platform === 'linux' && url.match(/^https:\/\/store\.steampowered\.com\/app\/(\d+)/)?.[1]
@@ -332,19 +357,20 @@ function registerIpcHandlers() {
     }
     return shell.openExternal(url)
   })
-  ipcMain.handle('download:installAnyway', (_, id: string) => downloadManager.install(id, true))
-  ipcMain.handle('download:install', (_, id: string) => downloadManager.install(id))
-  ipcMain.handle('download:pause', (_, id: string) => downloadManager.pause(id))
-  ipcMain.handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
-  ipcMain.handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
-  ipcMain.handle('download:getAll', () => downloadManager.getAll())
+  handle('download:installAnyway', (_, id: string) => downloadManager.confirm(id, true))
+  handle('download:install', (_, id: string) => downloadManager.confirm(id))
+  handle('download:pause', (_, id: string) => downloadManager.pause(id))
+  handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
+  handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
+  handle('download:getAll', () => downloadManager.getAll())
 
-  ipcMain.handle('folder:open', (_, folderPath: string) => {
-    if (!fs.existsSync(folderPath)) return
-    shell.openPath(folderPath)
+  handle('folder:open', (_, folderPath: string) => {
+    // A folder only: opening a file would run it.
+    if (inGameFolder(folderPath) && fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) shell.openPath(folderPath)
   })
 
-  ipcMain.handle('folder:list', (_, dirPath: string) => {
+  handle('folder:list', (_, dirPath: string) => {
+    if (!inGameFolder(dirPath)) return []
     try {
       const entries = fs.readdirSync(dirPath, { withFileTypes: true })
       return entries.map(e => ({
@@ -356,12 +382,11 @@ function registerIpcHandlers() {
   })
 
   // Settings
-  ipcMain.handle('settings:get', () => db.getSettings())
-  ipcMain.handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
+  handle('settings:get', () => db.getSettings())
+  handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
 
   // File dialog
-  ipcMain.handle('dialog:selectFile', async () => {
-    const { dialog } = await import('electron')
+  handle('dialog:selectFile', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile'],
       filters: isLinux ? [] : [{ name: 'Executables', extensions: ['exe', 'bat', 'cmd', 'lnk'] }],
@@ -369,25 +394,25 @@ function registerIpcHandlers() {
     return result.canceled ? null : result.filePaths[0]
   })
 
-  ipcMain.handle('dialog:selectFolder', async () => {
-    const { dialog } = await import('electron')
+  handle('dialog:selectFolder', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openDirectory'],
     })
     return result.canceled ? null : result.filePaths[0]
   })
 
-  ipcMain.handle('profile:export', async (_, localData: Record<string, any>) => {
-    const { dialog } = await import('electron')
+  handle('profile:export', async (_, localData: Record<string, any>) => {
     const result = await dialog.showSaveDialog(mainWindow!, {
       defaultPath: `splurge-profile-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     })
     if (result.canceled || !result.filePath) return { ok: false }
+    // The file may be shared, so the Nexus key stays out of it.
+    const { nexus_api_key, ...settings } = db.getSettings()
     const profile = {
       version: 1,
       exported_at: new Date().toISOString(),
-      settings: db.getSettings(),
+      settings,
       library: db.getAllGames(),
       ...localData,
     }
@@ -395,8 +420,7 @@ function registerIpcHandlers() {
     return { ok: true, path: result.filePath }
   })
 
-  ipcMain.handle('profile:import', async () => {
-    const { dialog } = await import('electron')
+  handle('profile:import', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       filters: [{ name: 'JSON', extensions: ['json'] }],
       properties: ['openFile'],
@@ -404,9 +428,14 @@ function registerIpcHandlers() {
     if (result.canceled || !result.filePaths[0]) return { ok: false }
     try {
       const data = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'))
-      if (!data.version) return { ok: false, error: 'Not a valid profile file.' }
+      if (!data?.version) return { ok: false, error: 'Not a valid profile file.' }
       if (data.settings) {
-        for (const [k, v] of Object.entries(data.settings)) db.setSetting(k, String(v))
+        // Only known settings, and no folder this PC doesn't have: a profile can come from someone else.
+        for (const [k, v] of Object.entries(data.settings)) {
+          if (typeof v !== 'string' || !/^(max_concurrent_downloads|custom_sites|disabled_sites|mods_auto_deps|mods_ts_[a-z0-9]+|download_path)$/.test(k)) continue
+          if (k === 'download_path' && !fs.existsSync(v)) continue
+          db.setSetting(k, v)
+        }
       }
       return { ok: true, data }
     } catch {
@@ -415,25 +444,25 @@ function registerIpcHandlers() {
   })
 
   // Mods
-  ipcMain.handle('mods:search', (_, title: string, opts?: ModQuery) => modManager.search(String(title), opts ?? {}))
-  ipcMain.handle('mods:categories', (_, title: string) => modManager.categories(String(title)))
-  ipcMain.handle('mods:overview', () => modManager.overview())
+  handle('mods:search', (_, title: string, opts?: ModQuery) => modManager.search(String(title), opts ?? {}))
+  handle('mods:categories', (_, title: string) => modManager.categories(String(title)))
+  handle('mods:overview', () => modManager.overview())
   const modStatus = (gameId: string) => (message: string) => mainWindow?.webContents.send('mods:status', { gameId, message })
-  ipcMain.handle('mods:install', (_, gameId: string, modId: string) => modManager.install(gameId, modId, modStatus(gameId)))
-  ipcMain.handle('mods:communities', () => modManager.communities())
-  ipcMain.handle('mods:setCommunity', (_, title: string, id: string) => modManager.setCommunity(String(title), String(id)))
-  ipcMain.handle('mods:installed', (_, gameId: string) => modManager.state(gameId))
-  ipcMain.handle('mods:toggle', (_, gameId: string, modId: string) => modManager.toggle(gameId, modId))
-  ipcMain.handle('mods:move', (_, gameId: string, modId: string, by: number) => modManager.move(gameId, modId, Math.sign(by)))
-  ipcMain.handle('mods:delete', (_, gameId: string, ids: string[]) => modManager.remove(gameId, ids))
-  ipcMain.handle('mods:checkUpdates', (_, gameId: string) => modManager.checkUpdates(gameId))
-  ipcMain.handle('mods:update', (_, gameId: string, ids: string[]) => modManager.update(gameId, ids, modStatus(gameId)))
-  ipcMain.handle('mods:profileCreate', (_, gameId: string, name: string) => modManager.createProfile(gameId, String(name)))
-  ipcMain.handle('mods:profileSwitch', (_, gameId: string, name: string) => modManager.switchProfile(gameId, String(name)))
-  ipcMain.handle('mods:profileDelete', (_, gameId: string, name: string) => modManager.deleteProfile(gameId, String(name)))
-  ipcMain.handle('mods:prefix', (_, gameId: string) => modManager.prefixDir(gameId))
-  ipcMain.handle('mods:links', (_, on: boolean) => { db.setSetting('mods_links', on ? '1' : '0'); modManager.setLinks(!!on) })
-  ipcMain.handle('mods:openPage', (_, url: string) => {
+  handle('mods:install', (_, gameId: string, modId: string) => modManager.install(gameId, modId, modStatus(gameId)))
+  handle('mods:communities', () => modManager.communities())
+  handle('mods:setCommunity', (_, title: string, id: string) => modManager.setCommunity(String(title), String(id)))
+  handle('mods:installed', (_, gameId: string) => modManager.state(gameId))
+  handle('mods:toggle', (_, gameId: string, modId: string) => modManager.toggle(gameId, modId))
+  handle('mods:move', (_, gameId: string, modId: string, by: number) => modManager.move(gameId, modId, Math.sign(by)))
+  handle('mods:delete', (_, gameId: string, ids: string[]) => modManager.remove(gameId, ids))
+  handle('mods:checkUpdates', (_, gameId: string) => modManager.checkUpdates(gameId))
+  handle('mods:update', (_, gameId: string, ids: string[]) => modManager.update(gameId, ids, modStatus(gameId)))
+  handle('mods:profileCreate', (_, gameId: string, name: string) => modManager.createProfile(gameId, String(name)))
+  handle('mods:profileSwitch', (_, gameId: string, name: string) => modManager.switchProfile(gameId, String(name)))
+  handle('mods:profileDelete', (_, gameId: string, name: string) => modManager.deleteProfile(gameId, String(name)))
+  handle('mods:prefix', (_, gameId: string) => modManager.prefixDir(gameId))
+  handle('mods:links', (_, on: boolean) => { db.setSetting('mods_links', on ? '1' : '0'); modManager.setLinks(!!on) })
+  handle('mods:openPage', (_, url: string) => {
     // Mod pages, wikis and Discords: web pages only, never files or other programs.
     if (/^https:\/\/[^/\s]+/.test(String(url))) shell.openExternal(url)
   })

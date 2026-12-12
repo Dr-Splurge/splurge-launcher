@@ -429,7 +429,7 @@ function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
           {working ? 'Installing…' : '✓ Downloaded'}
         </span>
         {dl.note && <span className="text-sm text-gray-200 max-w-md">{dl.note}</span>}
-        {!working && <button onClick={() => onOpen(`/game/${owned!.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">Finish in your Library</button>}
+        {!working && <button onClick={() => onOpen(dl.ask ? '/downloads' : `/game/${owned!.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">{dl.ask ? 'Check it on the Downloads page' : 'Finish in your Library'}</button>}
       </div>
     )
   }

@@ -22,7 +22,11 @@ const run = (cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv; verba
 const UNRAR = `
 const { createExtractorFromFile } = require(process.argv[1])
 createExtractorFromFile({ filepath: process.argv[2], targetPath: process.argv[3], password: process.argv[4] || undefined })
-  .then(x => { for (const _ of x.extract().files); })
+  .then(x => {
+    // Refuse an archive that tries to write outside its own folder.
+    for (const h of x.getFileList().fileHeaders) if (/^([a-z]:|[\\\\/])|(^|[\\\\/])\\.\\.([\\\\/]|$)/i.test(h.name)) process.exit(3)
+    for (const _ of x.extract().files);
+  })
   .catch(() => process.exit(2))`
 
 export function extract(file: string, dir: string, password: string) {
@@ -123,13 +127,20 @@ export async function installGame(file: string, title: string, sourceUrl: string
     if (/\.part0*[2-9]\d*\.rar$|\.(r\d\d|\d{3})$/i.test(file)) return null
     note('Unpacking...')
     let ok = false
+    let locked = false
     for (const pw of passwords(sourceUrl)) {
-      if (await extract(file, dir, pw) === 0) { ok = true; break }
+      if (await extract(file, dir, pw) === 0) { ok = true; locked = !!pw; break }
     }
     if (!ok) {
       note(/\.part0*1\.rar$/i.test(file)
         ? "Couldn't unpack: this game comes in several parts and only one was downloaded."
         : "Couldn't unpack the download. It may be damaged or need a password.")
+      return null
+    }
+    // The first scan can't see inside a password-protected archive, so look again now it's open.
+    const threat = locked && !skipScan ? (note('Scanning for viruses...'), await virusScan(dir)) : null
+    if (threat) {
+      note(`${FLAGGED} (${threat}), so it wasn't installed. Cracked games often trip false alarms.`)
       return null
     }
     // Remove the archive (and any sibling parts for multi-part RARs) so extracted games don't take double the disk space.

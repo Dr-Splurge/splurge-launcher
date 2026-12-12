@@ -15,7 +15,8 @@ export function UpdateBanner() {
       window.api.onUpdateAvailable(({ version }) => { setVersion(version); setState('available') }),
       window.api.onUpdateProgress(p => { setPercent(p); setState('downloading') }),
       window.api.onUpdateReady(() => setState('ready')),
-      window.api.onUpdateError(msg => { setError(msg); setState('error') }),
+      // A failed check (offline, GitHub busy) isn't worth a banner; a failed download is.
+      window.api.onUpdateError(msg => { setError(msg.split('\n')[0].slice(0, 120)); setState(s => s === 'downloading' ? 'error' : s) }),
     ]
     return () => unsubs.forEach(u => u())
   }, [])
@@ -61,7 +62,7 @@ export function UpdateBanner() {
 
       {state === 'error' && (
         <>
-          <span className="flex-1 text-muted">Update check failed{error ? `: ${error}` : ''}</span>
+          <span className="flex-1 text-muted">Update failed{error ? `: ${error}` : ''}</span>
           <button onClick={() => setDismissed(true)} className="text-muted hover:text-white text-xs">Dismiss</button>
         </>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface Entry { name: string; isDir: boolean; size: number | null }
 
@@ -16,11 +16,14 @@ export function FileBrowser({ root, onClose }: { root: string; onClose: () => vo
   const [cwd, setCwd] = useState(root)
   const [entries, setEntries] = useState<Entry[]>([])
   const [loading, setLoading] = useState(true)
+  const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setLoading(true)
     window.api.listFolder(cwd).then(e => { setEntries(e); setLoading(false) })
   }, [cwd])
+  // Keeps a controller inside this window: each folder starts on its first row.
+  useEffect(() => { if (!loading) (box.current?.querySelector<HTMLElement>('[data-row]') ?? box.current?.querySelector('button'))?.focus() }, [loading, cwd])
 
   const sep = root.includes('\\') ? '\\' : '/'
   const parent = cwd !== root ? cwd.slice(0, Math.max(cwd.lastIndexOf('/'), cwd.lastIndexOf('\\'))) || root : null
@@ -28,7 +31,8 @@ export function FileBrowser({ root, onClose }: { root: string; onClose: () => vo
   const navigate = (name: string) => setCwd(cwd + sep + name)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" data-gamepad-trap>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" data-gamepad-trap ref={box}
+      onKeyDown={e => { if (e.key === 'Escape') parent ? setCwd(parent) : onClose() }}>
       <div className="bg-surface-dark border border-white/10 rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col m-4">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 shrink-0">
@@ -46,7 +50,7 @@ export function FileBrowser({ root, onClose }: { root: string; onClose: () => vo
         {/* File list */}
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           {parent && (
-            <button onClick={() => setCwd(parent)}
+            <button data-row onClick={() => setCwd(parent)}
               className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-left hover:bg-white/5 transition-colors">
               <span className="text-base w-6 text-center">⬆️</span>
               <span className="text-sm text-muted">..</span>
@@ -57,7 +61,7 @@ export function FileBrowser({ root, onClose }: { root: string; onClose: () => vo
           ) : entries.length === 0 ? (
             <p className="text-sm text-muted px-3 py-4 text-center">Empty folder</p>
           ) : entries.map(e => (
-            <button key={e.name}
+            <button key={e.name} data-row
               onClick={() => e.isDir ? navigate(e.name) : undefined}
               className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg text-left transition-colors ${e.isDir ? 'hover:bg-white/5 cursor-pointer' : 'opacity-70 cursor-default'}`}>
               <span className="text-base w-6 text-center">{icon(e)}</span>

@@ -1,14 +1,14 @@
 {
   "name": "game-launcher",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Game launcher with library management and multi-site search",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && electron-builder",
+    "build": "npm run electron:build",
     "preview": "vite preview",
     "electron:dev": "vite",
-    "electron:build": "vite build && node scripts/make-seed.js && electron-builder",
+    "electron:build": "tsc && vite build && node scripts/make-seed.js && electron-builder",
     "electron:build:linux": "vite build && node scripts/make-seed.js && electron-builder --linux --config.directories.output=release-linux && node scripts/pack-linux.js release-linux",
     "release": "node scripts/release.js"
   },
@@ -21,7 +21,7 @@
     "node-unrar-js": "^2.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.7",
     "uuid": "^11.0.3"
   },
   "devDependencies": {
@@ -32,8 +32,8 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.1.0",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",

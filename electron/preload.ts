@@ -23,7 +23,6 @@ contextBridge.exposeInMainWorld('api', {
 
   // Search
   search: (query: string, sites?: string[]) => ipcRenderer.invoke('search:query', query, sites),
-  searchUnified: (query: string) => ipcRenderer.invoke('search:unified', query),
 
   // Homepage & Categories
   getHomepage: () => ipcRenderer.invoke('homepage:get'),
@@ -41,8 +40,6 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('catalog:progress', listener)
     return () => ipcRenderer.removeListener('catalog:progress', listener)
   },
-  getCategories: () => ipcRenderer.invoke('categories:getAll'),
-  getCategory: (slug: string) => ipcRenderer.invoke('categories:get', slug),
   getGamePage: (url: string) => ipcRenderer.invoke('gamepage:get', url),
 
   // Metadata

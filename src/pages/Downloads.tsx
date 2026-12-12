@@ -108,6 +108,18 @@ export function Downloads() {
               </div>
               {dl.error && <p className={`text-xs mt-1 ${dl.status === 'error' ? 'text-red-400' : 'text-muted'}`}>{dl.error}</p>}
               {dl.note && <p className={`text-sm mt-1 ${/^Installed/.test(dl.note) ? 'text-go-hover' : /^Windows Defender/.test(dl.note) ? 'text-red-400' : 'text-muted'}`}>{dl.note}</p>}
+              {dl.ask && dl.status === 'completed' && (
+                <div className="mt-2 flex gap-2">
+                  <button onClick={() => window.api.installDownload(dl.id)}
+                    className="text-sm px-4 py-2 bg-go hover:bg-go-hover text-white rounded transition-colors">
+                    Yes, install it
+                  </button>
+                  <button onClick={() => window.api.cancelDownload(dl.id)}
+                    className="text-sm px-4 py-2 bg-red-500/10 text-red-400 rounded hover:bg-red-500/20 transition-colors">
+                    Delete it
+                  </button>
+                </div>
+              )}
               {dl.note?.startsWith('Windows Defender flagged') && (
                 <button onClick={() => window.api.installAnyway(dl.id)}
                   className="mt-2 text-sm px-4 py-2 bg-surface-light hover:bg-red-500/20 text-white rounded transition-colors">

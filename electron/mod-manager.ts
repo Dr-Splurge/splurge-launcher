@@ -412,11 +412,14 @@ export class ModManager {
 
   // Puts a Thunderstore package (newest version) into the cache, and, first, every package it needs.
   private async fetchThunderstore(gameId: string, dir: string, fullName: string, status: (m: string) => void, auto: boolean, seen = new Set<string>()) {
+    // These become folder names, so nothing but plain names.
+    if (!/^\w+-\w+$/.test(fullName)) throw new Error('Unknown mod.')
     if (seen.has(fullName)) return
     seen.add(fullName)
     const [ns, pkg] = fullName.split('-')
     const info: any = await getJson(`${TS}/api/experimental/package/${ns}/${pkg}/`)
     const v = info.latest
+    if (!/^\d+\.\d+\.\d+$/.test(v.version_number)) throw new Error('Unknown mod version.')
     const categories = [...new Set<string>((info.community_listings || []).flatMap((l: any) => l.categories || []))]
     const now = new Date().toISOString()
     const deps = (v.dependencies as string[]).map(d => d.split('-').slice(0, 2).join('-'))
@@ -635,19 +638,20 @@ export class ModManager {
     }
   }
 
-  async handleLink(url: string, status: (gameId: string | null, m: string) => void) {
+  async handleLink(url: string, status: (gameId: string | null, m: string) => void, ask: (mod: string, game: string) => Promise<boolean>) {
     const games = this.db.getAllGames().filter(g => g.install_path)
-    const ts = /^ror2mm:\/\/v1\/install\/thunderstore\.io\/([^/]+)\/([^/]+)\//i.exec(url)
+    const ts = /^ror2mm:\/\/v1\/install\/thunderstore\.io\/(\w+)\/(\w+)\//i.exec(url)
     if (ts) {
       const id = `${ts[1]}-${ts[2]}`
       const info: any = await getJson(`${TS}/api/experimental/package/${ts[1]}/${ts[2]}/`)
       const wanted = new Set((info.community_listings || []).map((l: any) => l.community))
       const game = await this.firstMatch(games, async g => wanted.has(await this.community(g.title)))
       if (!game) return status(null, `None of your installed games uses ${info.name}.`)
+      if (!await ask(info.name, game.title)) return
       await this.install(game.id, id, m => status(game.id, m))
       return status(game.id, `${info.name} installed for ${game.title}.`)
     }
-    const nx = /^nxm:\/\/([^/]+)\/mods\/(\d+)\/files\/(\d+)\?(.*)$/i.exec(url)
+    const nx = /^nxm:\/\/([a-z0-9]+)\/mods\/(\d+)\/files\/(\d+)\?(.*)$/i.exec(url)
     if (!nx) return
     const apikey = this.db.getSettings().nexus_api_key || ''
     if (!apikey) return status(null, 'Add your Nexus Mods API key in Settings first.')
@@ -663,6 +667,7 @@ export class ModManager {
       getJson(`${NX}/games/${domain}/mods/${modId}/files/${fileId}.json`, h),
       getJson(`${NX}/games/${domain}/mods/${modId}/files/${fileId}/download_link.json${once}`, h),
     ])
+    if (!await ask(mod.name, game.title)) return
     const dir = this.gameDir(game.id)
     const cat = (await this.nexusGame(game.title, apikey))?.categories?.find(k => k.category_id === mod.category_id)?.name
     const now = new Date().toISOString()

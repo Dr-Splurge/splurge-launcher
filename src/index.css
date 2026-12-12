@@ -58,10 +58,10 @@ html[data-gamepad] .tile:focus > :first-child {
 }
 
 /* Horizontal shelves scroll without a visible bar. */
-.shelf {
+.shelf, .scrollbar-hide {
   scrollbar-width: none;
 }
-.shelf::-webkit-scrollbar {
+.shelf::-webkit-scrollbar, .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
 

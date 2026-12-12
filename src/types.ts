@@ -34,6 +34,7 @@ export interface Download {
   status: 'pending' | 'downloading' | 'paused' | 'completed' | 'error'
   error: string | null
   started_at: string
+  ask?: boolean
   note?: string
 }
 
@@ -164,7 +165,6 @@ declare global {
       platform: string
       deck: boolean
       search: (query: string, sites?: string[]) => Promise<SearchResult[]>
-      searchUnified: (query: string) => Promise<UnifiedGame[]>
       getHomepage: () => Promise<{ site: string; sections: HomepageSection[] }[]>
       listSites: () => Promise<SiteInfo[]>
       addSite: (url: string, name?: string) => Promise<{ ok: boolean; count?: number; error?: string }>
@@ -176,8 +176,6 @@ declare global {
       getTrending: (limit?: number) => Promise<SearchResult[]>
       collectSite: (site: string) => Promise<void>
       onCatalogProgress: (cb: (data: CatalogStatus[]) => void) => () => void
-      getCategories: () => Promise<CategoryInfo[]>
-      getCategory: (slug: string) => Promise<UnifiedGame[]>
       getGamePage: (url: string) => Promise<any>
       fetchMetadata: (title: string) => Promise<any>
       batchGetCovers: (titles: string[]) => Promise<Record<string, string>>

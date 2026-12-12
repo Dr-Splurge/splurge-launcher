@@ -32,7 +32,7 @@ console.log('Building and uploading to GitHub Releases...\n')
 const child = spawn(
   process.platform === 'win32' ? 'npm.cmd' : 'npm',
   ['run', 'electron:build', '--', '--publish', 'always'],
-  { cwd: root, stdio: 'inherit', env: { ...process.env, GH_TOKEN: token } }
+  { cwd: root, stdio: 'inherit', shell: true, env: { ...process.env, GH_TOKEN: token } }
 )
 
 child.on('exit', code => {
