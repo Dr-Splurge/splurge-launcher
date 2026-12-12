@@ -10,8 +10,7 @@
     "electron:dev": "vite",
     "electron:build": "vite build && node scripts/make-seed.js && electron-builder",
     "electron:build:linux": "vite build && node scripts/make-seed.js && electron-builder --linux --config.directories.output=release-linux && node scripts/pack-linux.js release-linux",
-    "release": "node scripts/release.js",
-    "sync-site": "node scripts/sync-public-site.js"
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",

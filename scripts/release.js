@@ -41,10 +41,4 @@ child.on('exit', code => {
     process.exit(code)
   }
   console.log(`\nv${version} published to GitHub Releases!`)
-  console.log('Syncing to public download site...\n')
-  try {
-    execSync('node scripts/sync-public-site.js', { cwd: root, stdio: 'inherit' })
-  } catch {
-    console.error('Public site sync failed — run "npm run sync-site" manually.')
-  }
 })
