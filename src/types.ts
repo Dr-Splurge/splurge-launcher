@@ -185,6 +185,7 @@ declare global {
       autoDownload: (gameInfo: { title: string; url: string; source_site: string; source_url: string; cover_url?: string | null }, sources: { site: string; url: string }[]) => Promise<void>
       openSite: (url: string) => Promise<void>
       openFolder: (path: string) => Promise<void>
+      listFolder: (path: string) => Promise<{ name: string; isDir: boolean; size: number | null }[]>
       onDownloadStatus:(cb: (data: { title: string; message: string }) => void) => () => void
       installAnyway: (id: string) => Promise<void>
       installDownload: (id: string) => Promise<void>

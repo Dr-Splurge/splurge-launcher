@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('api', {
   autoDownload: (gameInfo: any, sources: any[]) => ipcRenderer.invoke('download:auto', gameInfo, sources),
   openSite: (url: string) => ipcRenderer.invoke('site:open', url),
   openFolder: (path: string) => ipcRenderer.invoke('folder:open', path),
+  listFolder: (path: string) => ipcRenderer.invoke('folder:list', path) as Promise<{ name: string; isDir: boolean; size: number | null }[]>,
   onDownloadStatus: (cb: (data: any) => void) => {
     const listener = (_: any, data: any) => cb(data)
     ipcRenderer.on('download:status', listener)

@@ -4,6 +4,7 @@ import type { Game } from '../types'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
+import { FileBrowser } from '../components/FileBrowser'
 
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
@@ -15,6 +16,7 @@ export function GameDetail() {
   const [picking, setPicking] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [steamMsg, setSteamMsg] = useState('')
+  const [browsing, setBrowsing] = useState(false)
   const linux = window.api?.platform === 'linux'
 
   const loadChoices = () => id && window.api.exeChoices(id).then(setChoices)
@@ -156,7 +158,7 @@ export function GameDetail() {
               </button>
             )}
             {game.install_path && (
-              <button onClick={() => window.api.openFolder(game.install_path!)}
+              <button onClick={() => window.api?.deck ? setBrowsing(true) : window.api.openFolder(game.install_path!)}
                 className="px-4 py-3 bg-surface hover:bg-surface-light rounded-lg text-sm text-muted transition-colors">
                 Browse Local Files
               </button>
@@ -242,6 +244,7 @@ export function GameDetail() {
       </div>
 
       <ModBrowser title={game.title} gameId={game.install_path ? game.id : null} />
+      {browsing && game.install_path && <FileBrowser root={game.install_path} onClose={() => setBrowsing(false)} />}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import { spawn } from 'child_process'
+import fs from 'fs'
 import path from 'path'
 import { Database } from './database'
 import { DownloadManager, listDrives, type GameInfo } from './download-manager'
@@ -339,7 +340,19 @@ function registerIpcHandlers() {
   ipcMain.handle('download:getAll', () => downloadManager.getAll())
 
   ipcMain.handle('folder:open', (_, folderPath: string) => {
+    if (!fs.existsSync(folderPath)) return
     shell.openPath(folderPath)
+  })
+
+  ipcMain.handle('folder:list', (_, dirPath: string) => {
+    try {
+      const entries = fs.readdirSync(dirPath, { withFileTypes: true })
+      return entries.map(e => ({
+        name: e.name,
+        isDir: e.isDirectory(),
+        size: e.isFile() ? ((): number | null => { try { return fs.statSync(path.join(dirPath, e.name)).size } catch { return null } })() : null,
+      })).sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1))
+    } catch { return [] }
   })
 
   // Settings
