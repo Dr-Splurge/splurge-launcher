@@ -1,6 +1,6 @@
 import { app, BrowserWindow, DownloadItem, session, shell } from 'electron'
 import axios from 'axios'
-import fs from 'fs'
+import fs from 'original-fs' // plain fs treats a game's .asar files as folders and can't delete them
 import path from 'path'
 import { v4 as uuid } from 'uuid'
 import * as cheerio from 'cheerio'

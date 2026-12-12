@@ -12,7 +12,7 @@ const externalDeps = [
 ]
 
 function externalAll(id: string) {
-  if (id.startsWith('node:') || id.startsWith('electron')) return true
+  if (id.startsWith('node:') || id.startsWith('electron') || id === 'original-fs') return true
   if (externalDeps.some(d => id === d || id.startsWith(d + '/'))) return true
   return false
 }
