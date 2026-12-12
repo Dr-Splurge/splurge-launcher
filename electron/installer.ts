@@ -1,5 +1,5 @@
 import { spawn } from 'child_process'
-import fs from 'fs'
+import fs from 'original-fs' // plain fs treats a game's .asar files as folders and can't delete them
 import path from 'path'
 import { path7za } from '7zip-bin'
 import { PROTON_MISSING, findProton, isLinux, runWithProton } from './launch'

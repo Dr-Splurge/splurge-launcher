@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { execFile, spawn } from 'child_process'
 import crypto from 'crypto'
-import fs from 'fs'
+import fs from 'original-fs' // plain fs treats app.asar as a folder
 import path from 'path'
 import { Readable } from 'stream'
 import { pipeline } from 'stream/promises'

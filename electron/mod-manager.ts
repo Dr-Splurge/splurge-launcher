@@ -1,5 +1,5 @@
 import path from 'path'
-import fs from 'fs'
+import fs from 'original-fs' // plain fs treats a game's .asar files as folders and can't delete them
 import os from 'os'
 import { execFile } from 'child_process'
 import { app } from 'electron'
