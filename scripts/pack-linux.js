@@ -1,5 +1,6 @@
 // Packs release-linux/linux-unpacked (plus install.sh) into SplurgeLauncher-SteamOS.tar.gz with an install script.
 // Windows has no Unix file permissions, so they're set here: programs and libraries executable, the rest not.
+const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const tar = require('tar')
@@ -98,4 +99,9 @@ tar.c({
     stat.mode = stat.isDirectory() ? 0o40755 : executable(unixPath) ? 0o100755 : 0o100644
     return true
   },
-}, fs.readdirSync(stage)).then(() => console.log('packed', file, Math.round(fs.statSync(file).size / 1048576) + 'MB'))
+}, fs.readdirSync(stage)).then(() => {
+  // What installed copies read to find and check an update (electron/deck-updater.ts).
+  const sha512 = crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64')
+  fs.writeFileSync(path.join(out, 'latest-steamos.json'), JSON.stringify({ version: require('../package.json').version, sha512 }))
+  console.log('packed', file, Math.round(fs.statSync(file).size / 1048576) + 'MB')
+})

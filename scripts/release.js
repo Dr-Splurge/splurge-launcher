@@ -30,8 +30,11 @@ if (!ok('gh auth status')) {
 }
 
 run('npm run electron:build -- --publish never')
+fs.rmSync(path.join(root, 'release-linux'), { recursive: true, force: true })
+run('npx electron-builder --linux --publish never --config.directories.output=release-linux')
+run('node scripts/pack-linux.js release-linux')
 
-// The in-app updater reads latest.yml and checks the installer against it, so all three must come from one build.
+// The in-app updater reads latest.yml and checks the installer against it, so they must come from one build.
 const exe = `release/Splurge-Launcher-Setup-${version}.exe`
 const yml = fs.readFileSync(path.join(root, 'release/latest.yml'), 'utf8')
 const sha = crypto.createHash('sha512').update(fs.readFileSync(path.join(root, exe))).digest('base64')
@@ -46,6 +49,6 @@ if (!ok(`gh release view ${tag}`)) {
   const head = execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8' }).trim()
   run(`gh release create ${tag} --draft --title ${tag} --generate-notes --target ${head}`)
 }
-run(`gh release upload ${tag} "${exe}" "${exe}.blockmap" release/latest.yml --clobber`)
+run(`gh release upload ${tag} "${exe}" "${exe}.blockmap" release-linux/SplurgeLauncher-SteamOS.tar.gz release/latest.yml release-linux/latest-steamos.json --clobber`)
 run(`gh release edit ${tag} --draft=false --latest`)
 console.log(`\n${tag} published to GitHub Releases!`)

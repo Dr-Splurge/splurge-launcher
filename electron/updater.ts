@@ -1,10 +1,22 @@
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import * as deck from './deck-updater'
+import { isLinux } from './launch'
 
 let win: BrowserWindow | null = null
 
+const send = (channel: string, data?: unknown) => { if (win && !win.isDestroyed()) win.webContents.send(channel, data) }
+const failed = (e: Error) => send('updater:error', e?.message || 'Update failed')
+
 export function initUpdater(mainWindow: BrowserWindow, handle: (channel: string, fn: () => unknown) => void) {
   win = mainWindow
+  if (isLinux) {
+    handle('updater:check', () => deck.check(send).catch(failed))
+    handle('updater:download', () => deck.download(send).catch(failed))
+    handle('updater:install', () => { deck.swapAfterExit(true); app.quit() })
+    app.on('will-quit', () => deck.swapAfterExit(false))
+    return
+  }
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = true
 
@@ -30,5 +42,6 @@ export function initUpdater(mainWindow: BrowserWindow, handle: (channel: string,
 }
 
 export function checkForUpdates() {
+  if (isLinux) return void deck.check(send).catch(failed)
   autoUpdater.checkForUpdates().catch(() => {})
 }
