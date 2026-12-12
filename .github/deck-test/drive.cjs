@@ -16,6 +16,6 @@ const press = t => `(()=>{const b=[...document.querySelectorAll('button')].find(
   if (what === 'click') good = await until(press(label), 10)
   if (what === 'close') await run('window.api.close()')
   if (what === 'update') good = await until(has('9.0.1 is available')) && await run(press('Update')) && await until(has('Update ready'), 90)
-  if (what === 'damaged') good = await until(has('9.0.1 is available')) && await run(press('Update')) && await until(has('Update failed'), 90)
+  if (what === 'damaged') good = await until(has('9.0.1 is available')) && await run(press('Update')) && await until(has('download was damaged'), 90)
   await sleep(300); process.exit(good ? 0 : 1)
 })()
