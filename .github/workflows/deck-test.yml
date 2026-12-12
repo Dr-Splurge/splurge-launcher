@@ -1,0 +1,25 @@
+# Installs the SteamOS package on Linux and updates it from inside the app.
+name: Deck test
+on:
+  push:
+    branches: [deck-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: bash .github/deck-test/build.sh
+      - name: Released v0.4.3 package (made on Windows)
+        run: curl -fsSL -o /tmp/released.tar.gz https://github.com/Dr-Splurge/splurge-launcher/releases/download/v0.4.3/SplurgeLauncher-SteamOS.tar.gz
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick x11-apps
+      # No network but this machine itself, so the app can't reach any website from here.
+      - run: sudo unshare -n bash -c 'ip link set lo up && exec sudo -u runner --preserve-env=PATH env HOME=/home/runner PATH="$PATH" xvfb-run -a -s "-screen 0 1280x800x24" bash .github/deck-test/run.sh'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: results, path: /tmp/results }
