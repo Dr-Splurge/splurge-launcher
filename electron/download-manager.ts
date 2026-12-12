@@ -247,7 +247,7 @@ export class DownloadManager {
       webPreferences: { partition: 'persist:hosts', contextIsolation: true, nodeIntegration: false, sandbox: true },
     })
     win.on('page-title-updated', e => e.preventDefault())
-    this.watchWindow(win, gameInfo)
+    this.watchWindow(win, gameInfo, visible)
 
     const done = new Set<string>()
     win.webContents.on('did-finish-load', async () => {
@@ -341,7 +341,7 @@ export class DownloadManager {
     this.hostWindow(gameInfo, true).loadURL(gameInfo.url, { httpReferrer: gameInfo.source_url })
   }
 
-  private watchWindow(win: BrowserWindow, gameInfo: GameInfo) {
+  private watchWindow(win: BrowserWindow, gameInfo: GameInfo, visible = false) {
     const wcId = win.webContents.id
     this.gameFor.set(wcId, gameInfo)
     win.on('closed', () => this.gameFor.delete(wcId))
@@ -353,18 +353,34 @@ export class DownloadManager {
       }
     })
     // Block ad pop-ups; only allow new windows that go to a file host or stay on the same site.
+    // Visible (user-interactive) windows are more permissive — the user clicked something, so allow
+    // the popup unless it's clearly an ad (the adblocker handles network-level ad blocking already).
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('magnet:')) {
         shell.openExternal(url)
         return { action: 'deny' }
       }
+      if (url === 'about:blank' || url === '') return { action: 'deny' }
       let host = ''
       try { host = new URL(url).hostname } catch {}
       const current = (() => { try { return new URL(win.webContents.getURL()).hostname } catch { return '' } })()
-      const ok = host === current || FILE_HOSTS.some(h => host.endsWith(h))
-      return ok ? { action: 'allow', overrideBrowserWindowOptions: { parent: this.mainWin ?? undefined, autoHideMenuBar: true } } : { action: 'deny' }
+      const isFileHost = FILE_HOSTS.some(h => host.endsWith(h))
+      const isSameHost = host === current
+      // Visible windows: allow same-site and file hosts, plus any other domain (the user is driving).
+      // Hidden windows: strict — only same-site and known file hosts.
+      const ok = isSameHost || isFileHost || visible
+      const opts: Electron.BrowserWindowConstructorOptions = {
+        parent: this.mainWin ?? undefined,
+        width: 1100,
+        height: 760,
+        show: true,
+        autoHideMenuBar: true,
+        backgroundColor: '#0f0f23',
+        webPreferences: { partition: 'persist:hosts', contextIsolation: true, nodeIntegration: false, sandbox: true },
+      }
+      return ok ? { action: 'allow', overrideBrowserWindowOptions: opts } : { action: 'deny' }
     })
-    win.webContents.on('did-create-window', child => this.watchWindow(child, gameInfo))
+    win.webContents.on('did-create-window', child => this.watchWindow(child, gameInfo, true))
   }
 
   private track(item: DownloadItem, gameInfo: GameInfo, hostWin: BrowserWindow | null) {
