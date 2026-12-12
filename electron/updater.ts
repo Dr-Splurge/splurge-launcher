@@ -3,8 +3,6 @@ import { BrowserWindow, ipcMain } from 'electron'
 
 let win: BrowserWindow | null = null
 
-process.env.GH_TOKEN = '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'
-
 export function initUpdater(mainWindow: BrowserWindow) {
   win = mainWindow
   autoUpdater.autoDownload = false

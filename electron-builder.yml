@@ -24,7 +24,7 @@ publish:
   provider: github
   owner: Dr-Splurge
   repo: splurge-launcher
-  private: true
+  private: false
   releaseType: release
 asar: true
 # Starting catalog + Steam feature lists for fresh installs (see scripts/make-seed.js).
