@@ -1,7 +1,7 @@
 import { spawn } from 'child_process'
 import fs from 'original-fs' // plain fs treats a game's .asar files as folders and can't delete them
 import path from 'path'
-import { path7za } from '7zip-bin'
+import { app } from 'electron'
 import { PROTON_MISSING, findProton, isLinux, runWithProton } from './launch'
 
 // After a download finishes: unpack it, run the game's installer if it ships one, and find the game's .exe.
@@ -12,31 +12,77 @@ const NOT_GAME = /unins|setup|install|redist|vc_?redist|dxsetup|dxwebsetup|direc
 const SKIP_DIRS = /^([~_] ?)?common ?redist$|^(redist|redistributables?|directx|dotnet|support|_redist|prerequisites|__macosx)$/i
 const INSTALLER = /^(setup|install(er)?)[^\\/]*\.exe$/i
 
-const run = (cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv; verbatim?: boolean } = {}) => new Promise<number>(resolve => {
-  const p = spawn(cmd, args, { windowsHide: true, env: opts.env ?? process.env, windowsVerbatimArguments: opts.verbatim })
+const run = (cmd: string, args: string[], opts: { verbatim?: boolean } = {}) => new Promise<number>(resolve => {
+  const p = spawn(cmd, args, { windowsHide: true, windowsVerbatimArguments: opts.verbatim })
   p.on('error', () => resolve(-1))
   p.on('exit', code => resolve(code ?? -1))
 })
 
-// node-unrar-js runs in a separate process so a big unpack doesn't freeze the app.
-const UNRAR = `
-const { createExtractorFromFile } = require(process.argv[1])
-createExtractorFromFile({ filepath: process.argv[2], targetPath: process.argv[3], password: process.argv[4] || undefined })
-  .then(x => {
-    // Refuse an archive that tries to write outside its own folder.
-    for (const h of x.getFileList().fileHeaders) if (/^([a-z]:|[\\\\/])|(^|[\\\\/])\\.\\.([\\\\/]|$)/i.test(h.name)) process.exit(3)
-    for (const _ of x.extract().files);
-  })
-  .catch(() => process.exit(2))`
-
-export function extract(file: string, dir: string, password: string) {
-  if (/\.rar$/i.test(file)) {
-    return run(process.execPath, ['-e', UNRAR, require.resolve('node-unrar-js'), file, dir, password], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
-  }
-  // 7-Zip ignores the password for archives that don't have one; -p keeps it from ever stopping to ask.
-  const bin = path7za.replace('app.asar', 'app.asar.unpacked')
+// Unpacks an archive with the 7-Zip in vendor/. Resolves to null when every file came out, otherwise to what went wrong.
+export function extract(file: string, dir: string, password: string): Promise<string | null> {
+  const bin = path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'vendor/7zip', isLinux ? 'linux/7zz' : 'win/7z.exe')
   if (isLinux) try { fs.chmodSync(bin, 0o755) } catch {}
-  return run(bin, ['x', '-y', `-p${password || 'none'}`, `-o${dir}`, file])
+  return new Promise(resolve => {
+    let errors = ''
+    // 7-Zip ignores the password for archives that don't have one; -p keeps it from ever stopping to ask.
+    const p = spawn(bin, ['x', '-y', '-bso0', '-bsp0', `-p${password || 'none'}`, `-o${dir}`, file], { windowsHide: true })
+    p.stderr.on('data', d => { errors = (errors + d).slice(-20_000) })
+    p.on('error', e => resolve(e.message))
+    p.on('close', code => resolve(code === 0 ? null : errors || `7-Zip stopped (${code})`))
+  })
+}
+
+// Moves everything in `from` into `to`, replacing files that are already there.
+function moveInto(from: string, to: string) {
+  fs.mkdirSync(to, { recursive: true })
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    const src = path.join(from, e.name)
+    const dest = path.join(to, e.name)
+    if (e.isDirectory() && fs.existsSync(dest)) moveInto(src, dest)
+    else fs.renameSync(src, dest)
+  }
+  fs.rmSync(from, { recursive: true, force: true })
+}
+
+// Unpacks a download into its own folder. Nothing lands there, and the download is kept, unless all of it came out.
+async function unpack(file: string, sourceUrl: string, note: (msg: string) => void, skipScan: boolean): Promise<boolean> {
+  const dir = path.dirname(file)
+  const tmp = path.join(dir, '.unpacking')
+  const clean = () => fs.promises.rm(tmp, { recursive: true, force: true })
+  note('Unpacking...')
+  let problem: string | null = null
+  let locked = false
+  for (const pw of passwords(sourceUrl)) {
+    await clean()
+    problem = await extract(file, tmp, pw)
+    locked = !!pw
+    if (!problem || !/password/i.test(problem)) break
+  }
+  if (problem) {
+    await clean()
+    console.error('unpack', file, problem)
+    note(/not enough space|no space left/i.test(problem) ? "Couldn't unpack: the drive is full. Free up some space, then try again."
+      : /password/i.test(problem) ? "Couldn't unpack the download: it needs a password."
+      : /unsupported (compression )?method/i.test(problem) ? "Couldn't unpack: this download is packed in a way the launcher can't read."
+      : /\.part0*1\.rar$/i.test(file) ? "Couldn't unpack: this game comes in several parts and some are missing or damaged."
+      : "Couldn't unpack the download. It's damaged or incomplete, so try downloading it again.")
+    return false
+  }
+  // The first scan can't see inside a password-protected archive, so look again now it's open.
+  const threat = locked && !skipScan ? (note('Scanning for viruses...'), await virusScan(tmp)) : null
+  if (threat) {
+    await clean()
+    note(`${FLAGGED} (${threat}), so it wasn't installed. Cracked games often trip false alarms.`)
+    return false
+  }
+  // Remove the archive (and the other parts of a multi-part RAR) so the game doesn't take double the disk space.
+  const part = /^(.*\.part)\d+\.rar$/i
+  const stem = path.basename(file).match(part)?.[1]
+  const used = fs.readdirSync(dir).filter(f => f === path.basename(file) || (stem && f.match(part)?.[1] === stem))
+  const inside = new Set(fs.readdirSync(tmp))
+  moveInto(tmp, dir)
+  for (const f of used) if (!inside.has(f)) fs.rmSync(path.join(dir, f), { force: true })
+  return true
 }
 
 // Sites print the archive password on the game page; it is nearly always the site's own address.
@@ -124,29 +170,11 @@ export async function installGame(file: string, title: string, sourceUrl: string
     }
   }
   if (ARCHIVE.test(file)) {
-    if (/\.part0*[2-9]\d*\.rar$|\.(r\d\d|\d{3})$/i.test(file)) return null
-    note('Unpacking...')
-    let ok = false
-    let locked = false
-    for (const pw of passwords(sourceUrl)) {
-      if (await extract(file, dir, pw) === 0) { ok = true; locked = !!pw; break }
-    }
-    if (!ok) {
-      note(/\.part0*1\.rar$/i.test(file)
-        ? "Couldn't unpack: this game comes in several parts and only one was downloaded."
-        : "Couldn't unpack the download. It may be damaged or need a password.")
-      return null
-    }
-    // The first scan can't see inside a password-protected archive, so look again now it's open.
-    const threat = locked && !skipScan ? (note('Scanning for viruses...'), await virusScan(dir)) : null
-    if (threat) {
-      note(`${FLAGGED} (${threat}), so it wasn't installed. Cracked games often trip false alarms.`)
-      return null
-    }
-    // Remove the archive (and any sibling parts for multi-part RARs) so extracted games don't take double the disk space.
-    for (const f of fs.readdirSync(dir)) {
-      if (ARCHIVE.test(f)) fs.rmSync(path.join(dir, f), { force: true })
-    }
+    if (/\.part0*[2-9]\d*\.rar$/i.test(file)) return null
+    if (!await unpack(file, sourceUrl, note, skipScan)) return null
+    // Some downloads are an archive inside an archive.
+    const inner = walk(dir).length ? undefined : fs.readdirSync(dir).find(f => ARCHIVE.test(f))
+    if (inner && !await unpack(path.join(dir, inner), sourceUrl, note, skipScan)) return null
   }
 
   // A repack ships a setup.exe at the top; a pre-installed game doesn't.

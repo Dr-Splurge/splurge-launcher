@@ -105,6 +105,7 @@ export class DownloadManager {
   private retries = new Map<string, number>()
   private timers = new Map<string, NodeJS.Timeout>()
   private restoring = new Map<string, string>() // save path -> download id, for createInterruptedDownload
+  private installing = new Map<string, Promise<void>>()
   private db: Database
   private mainWin: BrowserWindow | null = null
 
@@ -130,7 +131,14 @@ export class DownloadManager {
 
   // Unpacks the finished download and finds the game's .exe so Play works straight away.
   // `skipScan` is the user's "Install anyway" after a virus warning.
-  async install(id: string, skipScan = false) {
+  // Asking again while it's already running waits for that one: two unpacking into the same folder ruin the game.
+  install(id: string, skipScan = false) {
+    const running = this.installing.get(id) ?? this.doInstall(id, skipScan).finally(() => this.installing.delete(id))
+    this.installing.set(id, running)
+    return running
+  }
+
+  private async doInstall(id: string, skipScan: boolean) {
     const dl = this.db.getAllDownloads().find(d => d.id === id)
     const game = dl && this.db.getGame(dl.game_id)
     if (!dl || !game) return
