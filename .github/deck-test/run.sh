@@ -44,4 +44,7 @@ install /tmp/pkg/9.0.0/SplurgeLauncher-SteamOS.tar.gz; touch /tmp/pkg/damage
 "$dest/splurge-launcher" --remote-debugging-port=9333 & sleep 1
 say "refused with a message" "drive damaged"; shot damaged; drive close; sleep 5
 say "old version kept" "[ \"\$(ver)\" = 9.0.0 ]"
+
+echo "== Unpacking a game"
+say "Zstandard ZIP installs" "node .github/deck-test/unpack.cjs '$dest/splurge-launcher' .github/deck-test/zstd.zip"
 kill $server; echo "$fails failed"; exit $fails
