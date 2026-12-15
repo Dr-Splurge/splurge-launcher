@@ -356,7 +356,7 @@ export class ModManager {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'splurge-mod-'))
     try {
       const out = path.join(tmp, 'out')
-      if (await extract(archive, out, '') !== 0) throw new Error('Could not unpack the mod.')
+      if (await extract(archive, out, '')) throw new Error('Could not unpack the mod.')
       fs.rmSync(target, { recursive: true, force: true })
       const put = (from: string, rel: string) => fs.cpSync(from, path.join(target, rel), { recursive: true })
       const top = fs.readdirSync(out).filter(f => nexusDomain || !META.test(f))
