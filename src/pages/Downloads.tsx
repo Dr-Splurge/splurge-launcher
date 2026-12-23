@@ -30,7 +30,11 @@ export function Downloads() {
       window.api.getDownloads().then(setDownloads)
     })
 
-    return () => { unsub1?.(); unsub2?.(); unsub3?.() }
+    const unsub4 = window.api.onDownloadStarted(() => {
+      window.api.getDownloads().then(setDownloads)
+    })
+
+    return () => { unsub1?.(); unsub2?.(); unsub3?.(); unsub4?.() }
   }, [])
 
   const formatBytes = (bytes: number) => {
