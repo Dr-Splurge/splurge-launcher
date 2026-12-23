@@ -210,6 +210,7 @@ export class Catalog {
   }
 
   private save() {
-    fs.writeFileSync(this.file, JSON.stringify(this.data))
+    fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.data))
+    fs.renameSync(this.file + '.tmp', this.file)
   }
 }

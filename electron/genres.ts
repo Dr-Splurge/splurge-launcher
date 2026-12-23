@@ -46,7 +46,8 @@ export class Genres {
           if (names.length) {
             this.data.lists[g.key] = { names, at: Date.now() }
             this.sets = null
-            fs.writeFileSync(this.file, JSON.stringify(this.data))
+            fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.data))
+            fs.renameSync(this.file + '.tmp', this.file)
           }
         } catch {}
         await sleep(5000)
