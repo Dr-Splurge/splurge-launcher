@@ -27,7 +27,7 @@ export default function Favorites() {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
         {favorites.map(fav => (
           <GameTile key={fav.title} title={fav.title} cover={fav.cover_url}
-            onClick={() => navigate(fav.unified_id ? `/unified/${fav.unified_id}` : `/game/${fav.game_id}`)}
+            onClick={() => navigate(fav.unified_id ? `/unified/${fav.unified_id}?title=${encodeURIComponent(fav.title)}` :`/game/${fav.game_id}`)}
             favorited={isFav(fav.title)}
             onFavorite={() => toggle(fav)} />
         ))}

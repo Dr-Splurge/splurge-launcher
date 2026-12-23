@@ -128,7 +128,7 @@ function CollectionView({ collection }: { collection: Collection }) {
           {collection.games.map(g => (
             <div key={g.title} className="relative group/card">
               <GameTile title={g.title} cover={covers[g.title] || g.cover_url || null}
-                onClick={() => g.unified_id ? navigate(`/unified/${g.unified_id}`) : g.game_id ? navigate(`/game/${g.game_id}`) : undefined}
+                onClick={() => g.unified_id ? navigate(`/unified/${g.unified_id}?title=${encodeURIComponent(g.title)}`) : g.game_id ? navigate(`/game/${g.game_id}`) : undefined}
                 favorited={isFav(g.title)}
                 onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.unified_id, game_id: g.game_id })} />
               <button onClick={() => removeGame(collection.id, g.title)}

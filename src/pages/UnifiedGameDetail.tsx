@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '../types'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { deduplicateLocal, titleKey } from '../utils/dedup'
+import type { UnifiedGame, GameSource, Game, Download, DownloadProgress, SearchResult } from '../types'
 import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
@@ -18,7 +19,22 @@ const rank = (l: DownloadLink) => {
 export default function UnifiedGameDetail() {
   const location = useLocation()
   const navigate = useNavigate()
-  const game = location.state as UnifiedGame | undefined
+  // Saved favorites and collections only carry the title (local-N ids are positional), so rebuild the game from it.
+  const title = useSearchParams()[0].get('title')
+  const [found, setFound] = useState<{ title: string; game?: UnifiedGame }>()
+  const rebuilt = found?.title === title ? found : undefined
+  const game = (location.state as UnifiedGame | null) ?? rebuilt?.game
+  const finding = !game && !!title && !rebuilt
+
+  useEffect(() => {
+    if (location.state || !title || !window.api) return
+    const match = async (list: Promise<SearchResult[]>) => deduplicateLocal(await list).find(g => g.normalized_title === titleKey(title))
+    // The catalog first; games that only came from a live search need the search again.
+    match(window.api.getCatalog())
+      .then(g => g ?? match(window.api.search(title)))
+      .then(g => setFound({ title, game: g && { ...g, title } }))
+      .catch(() => setFound({ title }))
+  }, [title, location.state])
   const [meta, setMeta] = useState<any>(null)
   const [loadingMeta, setLoadingMeta] = useState(false)
   const [links, setLinks] = useState<Record<number, { loading: boolean; list: DownloadLink[] }>>({})
@@ -114,6 +130,8 @@ export default function UnifiedGameDetail() {
       setLoadingMeta(false)
     }).catch(() => setLoadingMeta(false))
   }, [game?.title])
+
+  if (finding) return <div className="p-6 text-center text-muted">Loading…</div>
 
   if (!game) {
     return (
