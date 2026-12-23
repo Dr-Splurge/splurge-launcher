@@ -74,6 +74,7 @@ function CollectionView({ collection }: { collection: Collection }) {
   const [editing, setEditing] = useState<boolean | null>(null) // false = just closed, so focus returns to its button
   const [showAdd, setShowAdd] = useState<boolean | null>(null)
   const [showColors, setShowColors] = useState(false)
+  const [armed, setArmed] = useState(false)
   const [covers, setCovers] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -104,9 +105,13 @@ function CollectionView({ collection }: { collection: Collection }) {
             className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-sm font-semibold transition-colors">
             + Add Games
           </button>
-          <button onClick={() => { if (confirm(`Delete "${collection.name}"?`)) remove(collection.id) }}
-            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/30 text-sm text-gray-300 hover:text-red-300 transition-colors">
-            Delete
+          <button onClick={() => {
+              if (armed) return remove(collection.id)
+              setArmed(true)
+              setTimeout(() => setArmed(false), 5000)
+            }}
+            className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${armed ? 'bg-red-600 text-white' : 'bg-white/5 hover:bg-red-500/30 text-gray-300 hover:text-red-300'}`}>
+            {armed ? 'Press again to delete' : 'Delete'}
           </button>
         </div>
       </div>

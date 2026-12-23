@@ -6,6 +6,7 @@ import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
+import { cleanError } from './GameDetail'
 
 type DownloadLink = { label: string; url: string; host: string | null }
 
@@ -404,12 +405,14 @@ function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
 }) {
   const dl = owned?.dl
   const big = 'px-12 py-3.5 rounded-md font-bold text-xl shadow-lg shadow-black/40 transition-colors'
+  const [error, setError] = useState('')
 
   if (owned?.game.exe_path) {
     return (
       <div className="flex items-center gap-4">
-        <button onClick={() => window.api.launchGame(owned.game.id).catch((e: any) => alert(e.message))}
+        <button onClick={() => { setError(''); window.api.launchGame(owned.game.id).catch(e => setError(cleanError(e))) }}
           className={`${big} bg-go hover:bg-go-hover text-white`}>PLAY</button>
+        {error && <span role="alert" className="text-sm text-red-300 max-w-md">{error}</span>}
         <span className="px-3 py-1 rounded-full text-sm font-semibold bg-go/20 text-go-hover">✓ Installed</span>
         <button onClick={() => onOpen(`/game/${owned.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">In your Library</button>
       </div>
@@ -457,7 +460,7 @@ function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
       <button onClick={onDownload} disabled={busy} className={`${big} bg-go hover:bg-go-hover disabled:opacity-50 text-white`}>
         {busy ? 'Finding fastest link…' : dl?.status === 'error' ? 'Try again' : 'Download'}
       </button>
-      {dl?.status === 'error' && dl.error && <span className="text-sm text-red-300 max-w-md">{dl.error}</span>}
+      {dl?.status === 'error' && dl.error && <span className="text-sm text-red-300 max-w-md">{cleanError(dl.error)}</span>}
     </div>
   )
 }

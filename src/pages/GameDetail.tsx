@@ -6,12 +6,16 @@ import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { FileBrowser } from '../components/FileBrowser'
 
+// Electron wraps errors from the app's main process in its own wording, which means nothing to players.
+export const cleanError = (e: any) => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '')
+
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [game, setGame] = useState<Game | null>(null)
   const [missing, setMissing] = useState(false)
   const [armed, setArmed] = useState(false)
+  const [error, setError] = useState('')
   const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
   const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
   const [picking, setPicking] = useState(false)
@@ -88,10 +92,11 @@ export function GameDetail() {
   }
 
   const handleLaunch = async () => {
+    setError('')
     try {
       await window.api.launchGame(game.id)
-    } catch (err: any) {
-      alert(err.message || 'Failed to launch game')
+    } catch (err) {
+      setError(cleanError(err) || 'Failed to launch game')
     }
   }
 
@@ -102,8 +107,13 @@ export function GameDetail() {
       setTimeout(() => setArmed(false), 5000)
       return
     }
-    await window.api.uninstallGame(game.id)
-    navigate('/library')
+    setArmed(false)
+    try {
+      await window.api.uninstallGame(game.id)
+      navigate('/library')
+    } catch (err) {
+      setError(cleanError(err))
+    }
   }
 
   const saveOptions = async (opts: { launch_options?: string; proton?: string }) => {
@@ -183,7 +193,9 @@ export function GameDetail() {
             </button>
           </div>
 
-          {installing && !picking && <p className="mt-3 text-sm text-muted">Finding the file that starts the game…</p>}
+          {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+
+          {installing && !picking &&<p className="mt-3 text-sm text-muted">Finding the file that starts the game…</p>}
 
           {picking && (
             <div className="mt-5 bg-surface/80 rounded-lg p-4 max-w-2xl">
