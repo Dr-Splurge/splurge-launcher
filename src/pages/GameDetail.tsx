@@ -10,6 +10,7 @@ export function GameDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [game, setGame] = useState<Game | null>(null)
+  const [missing, setMissing] = useState(false)
   const [armed, setArmed] = useState(false)
   const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
   const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
@@ -24,18 +25,31 @@ export function GameDetail() {
   useEffect(() => {
     if (!id || !window.api) return
     // No .exe set yet: let the app find it (unpacking first if needed); only ask if it can't tell.
+    setMissing(false)
     window.api.getGame(id).then(async g => {
+      if (!g) return setMissing(true)
       setGame(g)
-      if (g?.exe_path) return
+      if (g.exe_path) return
       setInstalling(true)
       const found = await window.api.autoExe(id).catch(() => g)
       setInstalling(false)
       setGame(found)
       if (!found?.exe_path) { setPicking(true); loadChoices() }
-    })
+    }).catch(() => setMissing(true))
     if (linux) window.api.listProtons().then(setProtons)
   }, [id])
 
+  if (missing) {
+    return (
+      <div className="p-6 text-center">
+        <p className="text-muted mb-4">Not in your library.</p>
+        <div className="flex justify-center gap-6">
+          <button onClick={() => navigate(-1)} className="text-accent hover:underline">Back</button>
+          <button onClick={() => navigate('/search')} className="text-accent hover:underline">Search for it</button>
+        </div>
+      </div>
+    )
+  }
   if (!game) return <div className="text-muted">Loading...</div>
 
   const pickExe = async (path: string) => {
