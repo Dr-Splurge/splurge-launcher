@@ -14,7 +14,7 @@ function words(title: string): string {
     .replace(/[\s-]multi\d+.*$/, '')
     .replace(SCENE, '')
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
-    .replace(/\bv\d+(\.\d+)*[a-z]?\b|\bbuild \d+\b/g, ' ')
+    .replace(/\bv\d+([. ]\d+)*[a-z]?\b|\bbuild \d+\b/g, ' ')
     .replace(/['’‘`´]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .replace(/\b[a-z]( [a-z]\b){2,}/g, r => r.replace(/ /g, '')) // S.T.A.L.K.E.R.
