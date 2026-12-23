@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, pageImages } from './http'
+import { SCENE } from '../../src/utils/dedup'
 import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
 
 const CATEGORIES: CategoryInfo[] = [
@@ -107,7 +108,7 @@ function parseGameList(html: string): SearchResult[] {
 function cleanTitle(title: string): string {
   return title
     .replace(/MULTi\d+-\w+/i, '')
-    .replace(/-?(ElAmigos|DODI|FitGirl|GOG|CODEX|PLAZA|SKIDROW)/gi, '')
+    .replace(SCENE, '')
     .replace(/\s+/g, ' ')
     .trim()
 }
