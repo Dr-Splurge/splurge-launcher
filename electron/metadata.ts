@@ -76,11 +76,12 @@ export function cleanSearchTitle(title: string): string {
     .replace(SCENE, '')
     .replace(/Free Download\s*\(.*?\)/gi, '')
     .replace(/\s+(\w+\s+)?Edition\b.*$/i, '')
-    .replace(/\s*(Deluxe|Anniversary|Ultimate|Premium|Gold|Complete|GOTY|Remastered)\b/gi, '')
-    .replace(/\s*v[\d.]+.*/i, '')
+    .replace(/\s*\bv\d[\d.]*.*/i, '')
     .replace(/[^a-zA-Z0-9 ':&-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+    // Only at the end and after another word: "Gold Rush" keeps its Gold.
+    .replace(/([ :-]+(Deluxe|Anniversary|Ultimate|Premium|Gold|Complete|GOTY|Remastered)( Edition)?)+[ :-]*$/i, '')
 }
 
 const coverCache = new Map<string, string | null>()
