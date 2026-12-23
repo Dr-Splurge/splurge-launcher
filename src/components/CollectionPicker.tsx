@@ -28,13 +28,13 @@ interface Props {
 
 export function CollectionPicker({ game }: Props) {
   const { collections, collectionsFor, addGame, removeGame, create } = useCollections()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<boolean | null>(null)
   const [naming, setNaming] = useState<boolean | null>(null) // false = just closed, so focus returns to its button
   const memberOf = collectionsFor(game.title)
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)}
+      <button onClick={() => setOpen(true)} autoFocus={open === false}
         className={`px-3 py-1 rounded-full text-xs transition-colors ${
           memberOf.length > 0
             ? 'bg-accent/20 text-accent hover:bg-accent/30'
@@ -56,8 +56,9 @@ export function CollectionPicker({ game }: Props) {
   }
 
   return (
-    <div className="relative inline-block">
-      <button onClick={() => setOpen(false)}
+    <div data-gamepad-trap className="relative inline-block"
+      onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); setNaming(null) } }}>
+      <button autoFocus onClick={() => setOpen(false)}
         className="px-3 py-1 rounded-full text-xs bg-accent text-white">
         Collections ✕
       </button>
