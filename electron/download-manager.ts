@@ -413,7 +413,15 @@ export class DownloadManager {
   }
 
   private track(item: DownloadItem, gameInfo: GameInfo, hostWin: BrowserWindow | null) {
-    const { gameId, downloadId, filePath } = this.prepare(gameInfo, item.getFilename(), item.getURL())
+    let prepared
+    try {
+      prepared = this.prepare(gameInfo, item.getFilename(), item.getURL())
+    } catch (e: any) {
+      item.cancel()
+      hostWin?.close()
+      return this.status(gameInfo.title, e.message)
+    }
+    const { gameId, downloadId, filePath } = prepared
     item.setSavePath(filePath)
     if (PROGRAM.test(filePath) || (hostWin && this.popups.has(hostWin.webContents.id))) this.db.updateDownload(downloadId, { ask: true })
     hostWin?.close()
@@ -487,7 +495,11 @@ export class DownloadManager {
 
     const sanitized = folderName(gameInfo.title)
     const gamePath = path.join(downloadPath, sanitized)
-    fs.mkdirSync(gamePath, { recursive: true })
+    try {
+      fs.mkdirSync(gamePath, { recursive: true })
+    } catch {
+      throw new Error(`Download folder not available: ${downloadPath}`)
+    }
 
     const filePath = path.join(gamePath, path.basename(fileName) || `${sanitized}.zip`)
 

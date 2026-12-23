@@ -334,15 +334,17 @@ function registerIpcHandlers() {
   })
 
   // Downloads
+  const downloadFailed = (title: string) => (e: Error) => mainWindow?.webContents.send('download:status', { title, message: e.message })
   handle('download:start', async (_, gameInfo: GameInfo) => {
     if (!/^https?:\/\//i.test(gameInfo?.url || '')) throw new Error('Invalid download link')
-    downloadManager.openHost(gameInfo, mainWindow!)
+    downloadManager.openHost(gameInfo, mainWindow!).catch(downloadFailed(gameInfo.title))
   })
   // The big Download button: the app finds the links, picks a mirror and gets the file by itself.
   handle('download:auto', (_, gameInfo: GameInfo, sources: { site: string; url: string }[]) => {
     const ok = (sources || []).filter(s => /^https?:\/\//i.test(s?.url || ''))
     if (!ok.length) throw new Error('No sources')
     downloadManager.autoDownload(gameInfo, ok, mainWindow!, url => scraperRegistry.getGamePage(url))
+      .catch(downloadFailed(gameInfo.title))
   })
   // The game's page on its site, in the user's own web browser.
   handle('site:open', (_, url: string) => {
