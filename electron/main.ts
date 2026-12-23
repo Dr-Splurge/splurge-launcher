@@ -26,6 +26,9 @@ let features: Features
 let genres: Genres
 let modManager: ModManager
 
+// Every setting the app uses; the page can't store anything else.
+const SETTING_KEYS = /^(download_path|max_concurrent_downloads|disabled_sites|custom_sites|fmhy_sites|fmhy_fetched|nexus_api_key|mods_auto_deps|mods_links|mods_ts_[a-z0-9]+)$/
+
 function getDisabledSites(): Set<string> {
   try { return new Set(JSON.parse(db.getSettings().disabled_sites || '[]')) } catch { return new Set() }
 }
@@ -384,7 +387,10 @@ function registerIpcHandlers() {
 
   // Settings
   handle('settings:get', () => db.getSettings())
-  handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
+  handle('settings:set', (_, key: string, value: string) => {
+    if (typeof key !== 'string' || !SETTING_KEYS.test(key) || typeof value !== 'string') throw new Error('Invalid setting')
+    db.setSetting(key, value)
+  })
 
   // File dialog
   handle('dialog:selectFile', async () => {
