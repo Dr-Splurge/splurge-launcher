@@ -13,23 +13,30 @@ interface SiteData {
 
 const CATEGORIES = ['Action', 'Adventure', 'Horror', 'RPG', 'Shooter', 'Simulation', 'Strategy', 'Racing', 'Sports', 'Indie', 'Open World', 'Survival']
 
+// The last good results, shown straight away on the next visit while fresh ones load.
+let cachedSites: SiteData[] = []
+let cachedTrending: SearchResult[] = []
+
 export default function Home() {
-  const [siteData, setSiteData] = useState<SiteData[]>([])
+  const [siteData, setSiteData] = useState(cachedSites)
   const [loading, setLoading] = useState(true)
   const { isFav, toggle } = useFavorites()
   const [enriched, setEnriched] = useState<Map<string, string>>(new Map())
   const [featured, setFeatured] = useState<UnifiedGame | null>(null)
-  const [trendingRaw, setTrendingRaw] = useState<SearchResult[]>([])
+  const [trendingRaw, setTrendingRaw] = useState(cachedTrending)
   const navigate = useNavigate()
 
-  useEffect(() => {
+  // Empty answers (every site failed) never replace what is already there.
+  const load = () => {
     if (!window.api) return
-    window.api.getTrending().then(setTrendingRaw).catch(() => {})
-    window.api.getHomepage().then(data => {
-      setSiteData(data)
-      setLoading(false)
-    }).catch(() => setLoading(false))
-  }, [])
+    setLoading(true)
+    const trend = window.api.getTrending().then(r => { if (r.length) setTrendingRaw(cachedTrending = r) }).catch(() => {})
+    const home = window.api.getHomepage().then(data => {
+      if (data.some(s => s.sections.some(sec => sec.games.length))) setSiteData(cachedSites = data)
+    }).catch(() => {})
+    Promise.all([trend, home]).then(() => setLoading(false))
+  }
+  useEffect(load, [])
 
   const allGames: SearchResult[] = []
   for (const site of siteData) {
@@ -76,7 +83,18 @@ export default function Home() {
       onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.id })} />
   ))
 
-  if (loading) {
+  const empty = !siteData.length && !trendingRaw.length
+
+  if (empty && !loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
+        <p className="text-gray-300">Couldn't load any games. Check your internet connection and try again.</p>
+        <button onClick={load} className="px-6 py-2 bg-accent hover:bg-accent-hover rounded-lg font-medium transition-colors">Retry</button>
+      </div>
+    )
+  }
+
+  if (empty) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
@@ -89,6 +107,8 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
+      {loading && !siteData.length && <p className="text-sm text-muted animate-pulse">Loading more games from all sites…</p>}
+
       {/* Featured game: whatever tile is selected below */}
       {hero && (
         <section className="flex items-end gap-8 min-h-[13rem] pt-2">
