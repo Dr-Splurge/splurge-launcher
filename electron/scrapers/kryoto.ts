@@ -4,13 +4,16 @@ import { slugToTitle } from './ankergames'
 import type { Scraper, SearchResult, GamePage } from './types'
 
 // The site draws its pages with JavaScript, so games come from its sitemap; covers are filled in from Steam.
-let all: SearchResult[] | null = null
+const CACHE_MS = 4 * 60 * 60 * 1000
+let all: SearchResult[] = []
+let fetched = 0
 
 async function games(): Promise<SearchResult[]> {
-  if (!all) {
+  if (!all.length || Date.now() - fetched > CACHE_MS) {
     const xml = await fetchPage('https://kryo.to/sitemap.xml')
     all = [...xml.matchAll(/<loc>\s*(https:\/\/kryo\.to\/game\/([^<\s]+))\s*<\/loc>/g)]
       .map(m => ({ title: slugToTitle(m[2]), url: m[1], image_url: null, source_site: 'Kryoto', size: null, genre: null }))
+    fetched = Date.now()
   }
   return all
 }
