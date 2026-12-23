@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { SearchResult } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
@@ -17,14 +17,24 @@ export function Search() {
   const [searched, setSearched] = useRemembered('searched', false)
   const [covers, setCovers] = useState<Record<string, string>>({})
 
+  const [failed, setFailed] = useState(false)
+  const latest = useRef(0)
+
   const doSearch = async (q = query) => {
     if (!q.trim()) return
+    const request = ++latest.current
     setLoading(true)
     setSearched(true)
+    setFailed(false)
     try {
-      setResults(await window.api.search(q))
+      const found = await window.api.search(q)
+      if (request !== latest.current) return // a newer search has taken over
+      setResults(found)
     } catch (err) {
+      if (request !== latest.current) return
       console.error('Search failed:', err)
+      setResults([])
+      setFailed(true)
     }
     setLoading(false)
   }
@@ -80,7 +90,9 @@ export function Search() {
       )}
 
       {!loading && searched && games.length === 0 && (
-        <div className="text-center text-muted py-12">No results found for "{query}"</div>
+        failed
+          ? <div role="alert" className="text-center text-red-300 py-12">Search failed, try again.</div>
+          : <div className="text-center text-muted py-12">No results found for "{query}"</div>
       )}
 
       {!loading && games.length > 0 && (
