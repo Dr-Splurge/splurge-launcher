@@ -10,10 +10,14 @@ let fetched = 0
 
 async function games(): Promise<SearchResult[]> {
   if (!all.length || Date.now() - fetched > CACHE_MS) {
-    const xml = await fetchPage('https://kryo.to/sitemap.xml')
-    all = [...xml.matchAll(/<loc>\s*(https:\/\/kryo\.to\/game\/([^<\s]+))\s*<\/loc>/g)]
+    // A failed or blocked fetch keeps the list we already have.
+    const xml = await fetchPage('https://kryo.to/sitemap.xml').catch(e => { if (all.length) return ''; throw e })
+    const found = [...xml.matchAll(/<loc>\s*(https:\/\/kryo\.to\/game\/([^<\s]+))\s*<\/loc>/g)]
       .map(m => ({ title: slugToTitle(m[2]), url: m[1], image_url: null, source_site: 'Kryoto', size: null, genre: null }))
-    fetched = Date.now()
+    if (found.length) {
+      all = found
+      fetched = Date.now()
+    }
   }
   return all
 }

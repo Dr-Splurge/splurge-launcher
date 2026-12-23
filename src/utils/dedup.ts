@@ -41,7 +41,7 @@ export function sameGame(a: string, b: string): boolean {
 // A title rebuilt from the page address ("Hades Ii"): the address words again, with no punctuation or capitals inside.
 function fromSlug(title: string, url: string): boolean {
   const slug = url.split('/').filter(Boolean).pop()?.replace(/-free-download.*$/, '') || ''
-  return title.toLowerCase() === slug.replace(/-/g, ' ').toLowerCase() && !/\p{Lu}{2}|[^\p{L}\p{N} ]/u.test(title)
+  return title.toLowerCase() === slug.replace(/-/g, ' ').toLowerCase() && !/\p{Lu}{2}|[^\p{L}\p{N} ]/u.test(title.replace(/\b[IVX]+\b/g, ''))
 }
 
 // SteamRIP refuses to show its pictures inside other apps.
