@@ -89,7 +89,7 @@ export function Downloads() {
                     </button>
                   )}
                   {/* Not while it still waits for "Yes, install it": clearing would take that choice away. */}
-                  {dl.status === 'completed' && !dl.ask && (
+                  {dl.status === 'completed' && !dl.ask && !/^(Scanning|Unpacking|Running|Windows Defender)/.test(dl.note || '') && (
                     <button onClick={() => window.api.clearDownload(dl.id).then(() => window.api.getDownloads()).then(setDownloads)}
                       className="text-sm px-4 py-2 bg-surface-light text-muted rounded hover:text-white transition-colors">
                       Clear

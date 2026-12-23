@@ -159,7 +159,7 @@ export class DownloadManager {
 
   // The user pressed Install themselves.
   confirm(id: string, skipScan = false) {
-    this.db.updateDownload(id, { ask: false })
+    this.db.updateDownload(id, { ask: false, cleared: false }) // back on the list, so its notes are seen
     return this.install(id, skipScan)
   }
 
@@ -700,6 +700,7 @@ export class DownloadManager {
   // Takes a finished download off the list. Files stay.
   clear(id: string) {
     const dl = this.db.getAllDownloads().find(d => d.id === id)
-    if (dl?.status === 'completed' && !dl.ask) this.db.updateDownload(id, { cleared: true })
+    const busy = /^(Scanning|Unpacking|Running|Windows Defender)/.test(dl?.note || '') // installing, or waiting on "Install anyway"
+    if (dl?.status === 'completed' && !dl.ask && !busy) this.db.updateDownload(id, { cleared: true })
   }
 }
