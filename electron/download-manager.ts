@@ -483,7 +483,6 @@ export class DownloadManager {
   private prepare(gameInfo: GameInfo, fileName: string, url: string) {
     const settings = this.db.getSettings()
     const downloadPath = settings.download_path || path.join(app.getPath('home'), 'Games')
-    const gameId = uuid()
     const downloadId = uuid()
 
     const sanitized = folderName(gameInfo.title)
@@ -492,7 +491,14 @@ export class DownloadManager {
 
     const filePath = path.join(gamePath, path.basename(fileName) || `${sanitized}.zip`)
 
-    this.db.addGame({
+    // A second try at a game reuses its library entry: two entries for one folder stop uninstall deleting it.
+    const key = (p: string) => process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p)
+    const existing = this.db.getAllGames().find(g => g.install_path && key(g.install_path) === key(gamePath))
+    const gameId = existing?.id ?? uuid()
+
+    // The newest source matters: unpacking takes the archive password from it.
+    if (existing) this.db.updateGame(gameId, { source_site: gameInfo.source_site, source_url: gameInfo.source_url })
+    else this.db.addGame({
       id: gameId,
       title: gameInfo.title,
       cover_url: gameInfo.cover_url || null,
