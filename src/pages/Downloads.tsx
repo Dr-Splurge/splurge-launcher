@@ -3,13 +3,18 @@ import type { Download, DownloadProgress } from '../types'
 
 export function Downloads() {
   const [downloads, setDownloads] = useState<Download[]>([])
+  const [titles, setTitles] = useState<Record<string, string>>({})
   const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
   const [speed, setSpeed] = useState<Record<string, number>>({})
   const samples = useRef<Record<string, { t: number; bytes: number }>>({})
 
   useEffect(() => {
     if (!window.api) return
-    window.api.getDownloads().then(setDownloads)
+    const refresh = () => {
+      window.api.getDownloads().then(setDownloads)
+      window.api.getGames().then(games => setTitles(Object.fromEntries(games.map(g => [g.id, g.title]))))
+    }
+    refresh()
 
     const unsub1 = window.api.onDownloadProgress(data => {
       setProgress(p => ({ ...p, [data.downloadId]: data }))
