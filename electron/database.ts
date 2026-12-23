@@ -47,6 +47,7 @@ interface Store {
 export class Database {
   private store: Store
   private filePath: string
+  private saveTimer?: NodeJS.Timeout
 
   constructor() {
     this.filePath = path.join(app.getPath('userData'), 'launcher-data.json')
@@ -74,7 +75,16 @@ export class Database {
     }
   }
 
+  // For download progress, which changes with every chunk: at most one write a second.
+  private saveSoon() {
+    this.saveTimer ??= setTimeout(() => {
+      try { this.save() } catch {} // drive full etc.: the next change tries again
+    }, 1000)
+  }
+
   private save() {
+    clearTimeout(this.saveTimer)
+    this.saveTimer = undefined
     // Written beside the real file and swapped in, so a crash mid-save can't leave half a library.
     fs.writeFileSync(this.filePath + '.tmp', JSON.stringify(this.store, null, 2))
     fs.renameSync(this.filePath + '.tmp', this.filePath)
@@ -128,7 +138,8 @@ export class Database {
     const idx = this.store.downloads.findIndex(d => d.id === id)
     if (idx === -1) return
     this.store.downloads[idx] = { ...this.store.downloads[idx], ...updates }
-    this.save()
+    if (Object.keys(updates).every(k => k === 'downloaded_bytes' || k === 'total_bytes')) this.saveSoon()
+    else this.save()
   }
 
   removeDownload(id: string) {
