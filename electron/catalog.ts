@@ -135,7 +135,9 @@ export class Catalog {
         let games: SearchResult[]
         try {
           games = await scraper.listPage(page)
-        } catch (e) {
+        } catch (e: any) {
+          // WordPress answers 404 for the page after the last one.
+          if (page > 1 && e?.response?.status === 404) break
           if (++fails >= 3) throw e
           await sleep(3000)
           continue
