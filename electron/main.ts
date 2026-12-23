@@ -367,6 +367,7 @@ function registerIpcHandlers() {
   handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
   handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
   handle('download:getAll', () => downloadManager.getAll())
+  handle('downloads:clear', (_, id: string) => downloadManager.clear(id))
 
   handle('folder:open', (_, folderPath: string) => {
     // A folder only: opening a file would run it.

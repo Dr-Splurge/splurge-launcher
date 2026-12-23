@@ -694,6 +694,12 @@ export class DownloadManager {
   }
 
   getAll() {
-    return this.db.getAllDownloads()
+    return this.db.getAllDownloads().filter(d => !d.cleared)
+  }
+
+  // Takes a finished download off the list. Files stay.
+  clear(id: string) {
+    const dl = this.db.getAllDownloads().find(d => d.id === id)
+    if (dl?.status === 'completed' && !dl.ask) this.db.updateDownload(id, { cleared: true })
   }
 }

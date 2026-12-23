@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('api', {
   resumeDownload: (id: string) => ipcRenderer.invoke('download:resume', id),
   cancelDownload: (id: string) => ipcRenderer.invoke('download:cancel', id),
   getDownloads: () => ipcRenderer.invoke('download:getAll'),
+  clearDownload: (id: string) => ipcRenderer.invoke('downloads:clear', id),
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),

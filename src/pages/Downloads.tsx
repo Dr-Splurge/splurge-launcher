@@ -28,16 +28,9 @@ export function Downloads() {
         samples.current[data.downloadId] = { t: now, bytes: data.downloaded }
       }
     })
-    const unsub2 = window.api.onDownloadComplete(() => {
-      window.api.getDownloads().then(setDownloads)
-    })
-    const unsub3 = window.api.onDownloadError(() => {
-      window.api.getDownloads().then(setDownloads)
-    })
-
-    const unsub4 = window.api.onDownloadStarted(() => {
-      window.api.getDownloads().then(setDownloads)
-    })
+    const unsub2 = window.api.onDownloadComplete(refresh)
+    const unsub3 = window.api.onDownloadError(refresh)
+    const unsub4 = window.api.onDownloadStarted(refresh)
 
     return () => { unsub1?.(); unsub2?.(); unsub3?.(); unsub4?.() }
   }, [])
@@ -74,7 +67,7 @@ export function Downloads() {
           return (
             <div key={dl.id} className="bg-surface/80 backdrop-blur rounded-lg p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium truncate mr-4">{dl.file_path.split(/[/\\]/).pop()}</span>
+                <span className="font-medium truncate mr-4">{titles[dl.game_id] || dl.file_path.split(/[/\\]/).pop()}</span>
                 <div className="flex items-center gap-2">
                   <StatusBadge status={dl.status} />
                   {dl.status === 'downloading' && (
@@ -93,6 +86,13 @@ export function Downloads() {
                     <button onClick={() => window.api.cancelDownload(dl.id)}
                       className="text-sm px-4 py-2 bg-red-500/10 text-red-400 rounded hover:bg-red-500/20 transition-colors">
                       Cancel
+                    </button>
+                  )}
+                  {/* Not while it still waits for "Yes, install it": clearing would take that choice away. */}
+                  {dl.status === 'completed' && !dl.ask && (
+                    <button onClick={() => window.api.clearDownload(dl.id).then(() => window.api.getDownloads()).then(setDownloads)}
+                      className="text-sm px-4 py-2 bg-surface-light text-muted rounded hover:text-white transition-colors">
+                      Clear
                     </button>
                   )}
                 </div>

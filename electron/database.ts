@@ -36,6 +36,7 @@ export interface Download {
   mime?: string
   ask?: boolean // came from a pop-up or is a bare program: only opened once the user says so
   note?: string // unpack/install progress shown under the download
+  cleared?: boolean // taken off the Downloads list; kept because uninstall needs to know which folder the app made
 }
 
 interface Store {
