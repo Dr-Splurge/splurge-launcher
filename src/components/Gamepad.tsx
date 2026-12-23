@@ -87,6 +87,7 @@ export function GamepadLayer() {
       <footer className="relative z-20 h-12 flex items-center justify-end gap-3 px-6 bg-gradient-to-t from-black/60 to-transparent select-none">
         {hint(['A'], 'Select')}
         {hint(['B'], 'Back', () => navigate(-1))}
+        {hint(['X'], 'Favorite')}
         {hint(['Y'], 'Search', () => navigate('/search'))}
         {hint(['LB', 'RB'], 'Switch tab')}
       </footer>
