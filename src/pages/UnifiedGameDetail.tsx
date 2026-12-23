@@ -166,7 +166,6 @@ export default function UnifiedGameDetail() {
   const showShot = (i: number) => setShot((i + screenshots.length) % screenshots.length)
   const heroArt = meta?.background || screenshots[0] || coverUrl
   const genres = meta?.genre ? meta.genre.split(', ') : game.genres
-  const rating = meta?.rating
   const metacritic = meta?.metacritic
   const released = meta?.released
 
@@ -214,9 +213,6 @@ export default function UnifiedGameDetail() {
           <div className="flex flex-wrap items-center gap-3 mb-4">
             {released && (
               <span className="px-3 py-1 bg-surface rounded-full text-xs text-gray-300">{released}</span>
-            )}
-            {rating && (
-              <span className="px-3 py-1 bg-surface rounded-full text-xs text-yellow-400">&#9733; {rating}/5</span>
             )}
             {metacritic && (
               <span className={`px-3 py-1 rounded-full text-xs font-bold ${metacritic >= 75 ? 'bg-green-900/50 text-green-400' : metacritic >= 50 ? 'bg-yellow-900/50 text-yellow-400' : 'bg-red-900/50 text-red-400'}`}>
