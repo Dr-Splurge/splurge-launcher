@@ -38,9 +38,19 @@ export function sameGame(a: string, b: string): boolean {
   return Math.min(x.length, y.length) > 4 && digits(x) === digits(y) && (x.startsWith(y) || y.startsWith(x))
 }
 
+// A title rebuilt from the page address ("Hades Ii"): the address words again, with no punctuation or capitals inside.
+function fromSlug(title: string, url: string): boolean {
+  const slug = url.split('/').filter(Boolean).pop()?.replace(/-free-download.*$/, '') || ''
+  return title.toLowerCase() === slug.replace(/-/g, ' ').toLowerCase() && !/\p{Lu}{2}|[^\p{L}\p{N} ]/u.test(title)
+}
+
+// SteamRIP refuses to show its pictures inside other apps.
+const blocked = (url: string) => /steamrip\.com/i.test(url)
+
 export function deduplicateLocal(results: SearchResult[]): UnifiedGame[] {
   const map = new Map<string, UnifiedGame>()
 
+  const slugTitled = new Set<string>()
   let i = 0
   for (const r of results) {
     const norm = titleKey(r.title)
@@ -57,9 +67,14 @@ export function deduplicateLocal(results: SearchResult[]): UnifiedGame[] {
       if (!existing.sources.some(s => s.site === source.site)) {
         existing.sources.push(source)
       }
-      if (!existing.cover_url && r.image_url) existing.cover_url = r.image_url
+      if (r.image_url && (!existing.cover_url || (blocked(existing.cover_url) && !blocked(r.image_url)))) existing.cover_url = r.image_url
+      if (slugTitled.has(norm) && !fromSlug(r.title, r.url)) {
+        existing.title = r.title
+        slugTitled.delete(norm)
+      }
       if (!existing.size && r.size) existing.size = r.size
     } else {
+      if (fromSlug(r.title, r.url)) slugTitled.add(norm)
       map.set(norm, {
         id: `local-${i++}`,
         title: r.title,

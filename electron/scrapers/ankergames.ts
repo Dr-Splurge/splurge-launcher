@@ -86,6 +86,7 @@ export function slugToTitle(slug: string): string {
     .replace(/\b\w/g, c => c.toUpperCase())
     .replace(/\b(Of|The|And|In|On|At|To|For|A|An)\b/g, m => m.toLowerCase())
     .replace(/^./, c => c.toUpperCase())
+    .replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi)\b/g, m => m.toUpperCase())
 }
 
 function parseGames(html: string, query?: string): SearchResult[] {
