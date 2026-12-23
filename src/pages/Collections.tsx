@@ -73,6 +73,9 @@ function CollectionView({ collection }: { collection: Collection }) {
   const { removeGame, rename, setColor, remove, COLORS } = useCollections()
   const [editing, setEditing] = useState<boolean | null>(null) // false = just closed, so focus returns to its button
   const [showAdd, setShowAdd] = useState<boolean | null>(null)
+  // This button stays mounted behind the popup, so autoFocus can't bring focus back to it.
+  const addButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (showAdd === false) addButton.current?.focus() }, [showAdd])
   const [showColors, setShowColors] = useState(false)
   const [armed, setArmed] = useState(false)
   const [covers, setCovers] = useState<Record<string, string>>({})
@@ -101,7 +104,7 @@ function CollectionView({ collection }: { collection: Collection }) {
         )}
         <span className="text-sm text-muted">{collection.games.length} game{collection.games.length !== 1 ? 's' : ''}</span>
         <div className="ml-auto flex gap-2">
-          <button onClick={() => setShowAdd(true)} autoFocus={showAdd === false}
+          <button onClick={() => setShowAdd(true)} ref={addButton}
             className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-sm font-semibold transition-colors">
             + Add Games
           </button>

@@ -200,7 +200,7 @@ export function useGamepad() {
         else navigate(-1)
       } else if (b === X && inPopup) {
         key(el!, 'Backspace')
-      } else if (b === X) {
+      } else if (b === X && el !== document.body) { // body would match the first heart on the page
         // The heart sits inside the game tile, so it can't be selected on its own.
         el?.querySelector<HTMLElement>('[data-fav]')?.click()
       } else if (b === START && inPopup) {
