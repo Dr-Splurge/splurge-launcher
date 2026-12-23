@@ -1,28 +1,7 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, sitemapPages } from './http'
 import { slugToTitle } from './ankergames'
-import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
-
-const CATEGORIES: CategoryInfo[] = [
-  { name: 'Action', slug: 'action' },
-  { name: 'Adventure', slug: 'adventure' },
-  { name: 'Anime', slug: 'anime' },
-  { name: 'Building', slug: 'building' },
-  { name: 'FPS', slug: 'fps' },
-  { name: 'Horror', slug: 'horror' },
-  { name: 'Indie', slug: 'indie' },
-  { name: 'Multiplayer', slug: 'multiplayer' },
-  { name: 'Open World', slug: 'open-world' },
-  { name: 'Racing', slug: 'racing' },
-  { name: 'RPG', slug: 'rpg' },
-  { name: 'Sci-fi', slug: 'sci-fi' },
-  { name: 'Shooters', slug: 'shooting' },
-  { name: 'Simulation', slug: 'simulation' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Strategy', slug: 'strategy' },
-  { name: 'Survival', slug: 'survival' },
-  { name: 'VR', slug: 'vr' },
-]
+import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 export const steamrip: Scraper = {
   name: 'SteamRIP',
@@ -56,15 +35,6 @@ export const steamrip: Scraper = {
       { label: 'Top Games', games: parseGameList(topHtml) },
       { label: 'Recently Updated', games: parseGameList(updatedHtml) },
     ]
-  },
-
-  async getCategories(): Promise<CategoryInfo[]> {
-    return CATEGORIES
-  },
-
-  async getCategory(slug: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://steamrip.com/category/${slug}/`)
-    return parseGameList(html)
   },
 
   async getGamePage(url: string): Promise<GamePage | null> {

@@ -13,7 +13,7 @@ export interface GameMetadata {
   description: string | null
   genre: string | null
   released: string | null
-  rating: number | null
+  rating?: number | null
   metacritic: number | null
   screenshots: string[]
   background: string | null
@@ -122,7 +122,7 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
       // Epic has no public search to check against, so this opens its own search for the game.
       if (!gog) links.push({ store: 'Search Epic Games', url: `https://store.epicgames.com/en-US/browse?q=${encodeURIComponent(cleanSearchTitle(title))}` })
       return {
-        name: title, cover_url: gog?.coverVertical || null, description: null, genre: null, released: null, rating: null, metacritic: null,
+        name: title, cover_url: gog?.coverVertical || null, description: null, genre: null, released: null, metacritic: null,
         screenshots: [], background: null, developers: [], publishers: [], features: [], about_html: null, requirements_min: null,
         requirements_rec: null, protondb: null, deck: null, steam_appid: null, store_links: links,
       }
@@ -147,7 +147,6 @@ export async function getMetadata(title: string): Promise<GameMetadata | null> {
         ?.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') || null,
       genre: data.genres?.map((g: any) => g.description).join(', ') || null,
       released: data.release_date?.date || null,
-      rating: null,
       metacritic: data.metacritic?.score || null,
       screenshots: (data.screenshots || []).map((s: any) => s.path_full).filter(Boolean),
       background: data.background_raw || data.background || null,

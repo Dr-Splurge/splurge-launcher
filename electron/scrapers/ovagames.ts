@@ -1,26 +1,7 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, pageImages } from './http'
 import { SCENE } from '../../src/utils/dedup'
-import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
-
-const CATEGORIES: CategoryInfo[] = [
-  { name: 'Action', slug: 'action' },
-  { name: 'Adventure', slug: 'adventure' },
-  { name: 'Anime', slug: 'anime' },
-  { name: 'Arcade', slug: 'arcade' },
-  { name: 'Casual', slug: 'casual' },
-  { name: 'Fighting', slug: 'fighting' },
-  { name: 'Horror', slug: 'horror' },
-  { name: 'Platformer', slug: 'platformer' },
-  { name: 'Puzzle', slug: 'puzzle' },
-  { name: 'Racing', slug: 'racing' },
-  { name: 'RPG', slug: 'rpg' },
-  { name: 'Shooter', slug: 'shooter' },
-  { name: 'Simulation', slug: 'simulation' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Strategy', slug: 'strategy' },
-  { name: 'Visual Novel', slug: 'visual-novel' },
-]
+import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 export const ovagames: Scraper = {
   name: 'OVAGames',
@@ -39,15 +20,6 @@ export const ovagames: Scraper = {
     const html = await fetchPage('https://www.ovagames.com')
     const newest = parseGameList(html)
     return [{ label: 'New Releases', games: newest }]
-  },
-
-  async getCategories(): Promise<CategoryInfo[]> {
-    return CATEGORIES
-  },
-
-  async getCategory(slug: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://www.ovagames.com/category/${slug}`)
-    return parseGameList(html)
   },
 
   async getGamePage(url: string): Promise<GamePage | null> {

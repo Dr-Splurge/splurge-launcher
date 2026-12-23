@@ -1,20 +1,6 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, pageImages } from './http'
-import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
-
-const CATEGORIES: CategoryInfo[] = [
-  { name: 'Action', slug: 'action' },
-  { name: 'Adventure', slug: 'adventure' },
-  { name: 'Horror', slug: 'horror' },
-  { name: 'Indie', slug: 'indie' },
-  { name: 'Open World', slug: 'open-world' },
-  { name: 'RPG', slug: 'rpg' },
-  { name: 'Racing', slug: 'racing' },
-  { name: 'Shooter', slug: 'shooter' },
-  { name: 'Simulation', slug: 'simulation' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Strategy', slug: 'strategy' },
-]
+import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 export const gamebounty: Scraper = {
   name: 'GameBounty',
@@ -36,15 +22,6 @@ export const gamebounty: Scraper = {
     const html = await fetchPage('https://gamebounty.world')
     const games = parseGames(html)
     return [{ label: 'Latest Games', games }]
-  },
-
-  async getCategories(): Promise<CategoryInfo[]> {
-    return CATEGORIES
-  },
-
-  async getCategory(slug: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://gamebounty.world/category/${slug}`)
-    return parseGames(html)
   },
 
   async getGamePage(url: string): Promise<GamePage | null> {
