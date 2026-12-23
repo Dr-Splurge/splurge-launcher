@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import type { Scraper, SearchResult } from './scrapers/types'
 import { readOrSeed } from './seed'
+import { titleKey } from '../src/utils/dedup'
 
 interface SiteCatalog {
   games: SearchResult[]
@@ -32,6 +33,7 @@ export class Catalog {
   private data: Record<string, SiteCatalog> = {}
   private crawling = new Set<string>()
   private errors = new Map<string, string>()
+  private keys = new Map<string, string>() // titleKey is too slow to redo for every game on every search
 
   constructor(private sites: () => [string, Scraper][], private notify: (s: CatalogStatus[]) => void) {
     try { this.data = JSON.parse(fs.readFileSync(readOrSeed(this.file), 'utf8')) } catch {}
@@ -182,8 +184,14 @@ export class Catalog {
   }
 
   search(query: string): SearchResult[] {
-    const q = query.toLowerCase()
-    return this.getAll().filter(g => g.title.toLowerCase().includes(q)).slice(0, 300)
+    const q = titleKey(query)
+    const hits: { g: SearchResult; rank: number }[] = []
+    for (const g of this.getAll()) {
+      let key = this.keys.get(g.title)
+      if (key === undefined) this.keys.set(g.title, key = titleKey(g.title))
+      if (key.includes(q)) hits.push({ g, rank: key === q ? 0 : key.startsWith(q) ? 1 : 2 })
+    }
+    return hits.sort((a, b) => a.rank - b.rank).slice(0, 300).map(h => h.g)
   }
 
   status(): CatalogStatus[] {
