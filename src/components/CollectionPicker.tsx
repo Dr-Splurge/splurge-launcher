@@ -1,6 +1,27 @@
 import { useState } from 'react'
 import { useCollections, type CollectionGame } from '../hooks/useCollections'
 
+// Inline name box (Electron has no prompt()). Enter confirms, Escape or B cancels; the controller stays inside it.
+export function NameInput({ initial = '', action, onDone }: { initial?: string; action: string; onDone: (name?: string) => void }) {
+  const [value, setValue] = useState(initial)
+  const confirm = () => { if (value.trim()) onDone(value.trim()) }
+  return (
+    <div data-gamepad-trap className="flex flex-wrap gap-2"
+      onKeyDown={e => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        e.stopPropagation()
+        if (e.key === 'Escape') onDone()
+        // Enter on the Cancel button must still cancel.
+        else if (e.target instanceof HTMLInputElement) { e.preventDefault(); confirm() }
+      }}>
+      <input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder="Collection name"
+        className="w-full min-w-0 bg-surface border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder-muted focus:border-accent" />
+      <button onClick={confirm} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-sm font-semibold text-white">{action}</button>
+      <button onClick={() => onDone()} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-sm text-gray-300">Cancel</button>
+    </div>
+  )
+}
+
 interface Props {
   game: CollectionGame
 }
@@ -8,6 +29,7 @@ interface Props {
 export function CollectionPicker({ game }: Props) {
   const { collections, collectionsFor, addGame, removeGame, create } = useCollections()
   const [open, setOpen] = useState(false)
+  const [naming, setNaming] = useState<boolean | null>(null) // false = just closed, so focus returns to its button
   const memberOf = collectionsFor(game.title)
 
   if (!open) {
@@ -28,11 +50,9 @@ export function CollectionPicker({ game }: Props) {
     else addGame(id, game)
   }
 
-  const handleNew = () => {
-    const name = prompt('New collection name:')
-    if (!name?.trim()) return
-    const id = create(name.trim())
-    addGame(id, game)
+  const handleNew = (name?: string) => {
+    setNaming(false)
+    if (name) addGame(create(name), game)
   }
 
   return (
@@ -51,10 +71,14 @@ export function CollectionPicker({ game }: Props) {
           </button>
         ))}
         {collections.length === 0 && <p className="px-3 py-2 text-xs text-muted">No collections yet.</p>}
-        <button onClick={handleNew}
-          className="w-full px-3 py-2 text-left text-sm text-accent hover:bg-white/5 border-t border-white/10 transition-colors">
-          + New collection
-        </button>
+        {naming ? (
+          <div className="px-3 py-2 border-t border-white/10"><NameInput action="Create" onDone={handleNew} /></div>
+        ) : (
+          <button onClick={() => setNaming(true)} autoFocus={naming === false}
+            className="w-full px-3 py-2 text-left text-sm text-accent hover:bg-white/5 border-t border-white/10 transition-colors">
+            + New collection
+          </button>
+        )}
       </div>
     </div>
   )

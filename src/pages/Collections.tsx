@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { GameTile } from '../components/GameTile'
+import { NameInput } from '../components/CollectionPicker'
 import { useCollections, type Collection, type CollectionGame } from '../hooks/useCollections'
 import { useFavorites } from '../hooks/useFavorites'
 import type { UnifiedGame } from '../types'
@@ -150,12 +151,11 @@ export default function Collections() {
   const [params, setParams] = useSearchParams()
   const activeId = params.get('id')
   const active = collections.find(c => c.id === activeId)
+  const [naming, setNaming] = useState<boolean | null>(null)
 
-  const newCollection = () => {
-    const name = prompt('Collection name:')
-    if (!name?.trim()) return
-    const id = create(name.trim())
-    setParams({ id })
+  const newCollection = (name?: string) => {
+    setNaming(false)
+    if (name) setParams({ id: create(name) })
   }
 
   if (active) return <CollectionView collection={active} />
@@ -164,10 +164,14 @@ export default function Collections() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         <h1 className="text-3xl font-bold text-white">Collections</h1>
-        <button onClick={newCollection}
-          className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover font-semibold text-sm transition-colors">
-          + New Collection
-        </button>
+        {naming ? (
+          <div className="w-72"><NameInput action="Create" onDone={newCollection} /></div>
+        ) : (
+          <button onClick={() => setNaming(true)} autoFocus={naming === false}
+            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover font-semibold text-sm transition-colors">
+            + New Collection
+          </button>
+        )}
       </div>
 
       {collections.length === 0 ? (
