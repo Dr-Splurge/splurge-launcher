@@ -14,7 +14,7 @@ export function Button({ kind = 'plain', className = '', ...props }: ButtonHTMLA
 
 // Tries each picture in turn, then shows the name on a plain tile. The parent sets the size, so nothing jumps.
 export function Art({ sources, name, className = '' }: { sources: (string | undefined)[]; name: string; className?: string }) {
-  const list = sources.filter((s): s is string => !!s && s.startsWith('https:'))
+  const list = sources.filter((s): s is string => !!s && /^(https:|data:image\/)/.test(s))
   const [failed, setFailed] = useState<string[]>([])
   const src = list.find(s => !failed.includes(s))
   if (!src) return <div className={`flex items-center justify-center overflow-hidden bg-gradient-to-br from-surface-light to-surface p-3 text-center text-sm font-bold text-white/80 ${className}`}>{name}</div>

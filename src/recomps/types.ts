@@ -229,7 +229,10 @@ export interface SetupSlot {
   id: string; label: string; prompt?: string; required: boolean; kind: 'file' | 'folder'; extensions: string[]
   state: 'missing' | 'ready' | 'skipped'; using?: string // the user's copy
 }
-export interface SetupStatus { slots: SetupSlot[]; off: boolean } // off: the user turned easy setup off for this app
+export interface SetupStatus {
+  slots: SetupSlot[]; off: boolean // off: the user turned easy setup off for this app
+  step?: { label: string; command: string } // the port's own setup program; only runSetupStep runs it
+}
 export interface Entry {
   source?: Source // kind 'repo'
   program?: string // kind 'local': full path of a program that stays where it is
@@ -238,6 +241,8 @@ export interface Entry {
   setupOff?: boolean
   markers?: string[] // marker files such as portable.txt the user wants beside the program
   games?: { name: string; exe: string }[] // several games in one download
+  sourceTrusted?: boolean // the user said yes to this source once
+  missing?: boolean // its folder or program isn't there (a drive not connected?). Filled in when read, never saved
 }
 export interface RecompsSettings {
   romFolders: RomFolder[]
@@ -268,7 +273,9 @@ export interface RecompsApi {
   adoptOrphan(dir: string, name: string): Promise<Entry>
   moveApp(key: string, dir: string): Promise<void> // to another apps folder
   relocate(key: string): Promise<boolean> // the user points at a folder that was moved
+  runSetupStep(key: string): Promise<void> // on the user's click only
 }
+export interface RecompsEvents { notice: { key: string; message: string; detail?: string } } // detail: the app's last output
 
 // ================= Phase 4 =================
 export interface SaveBackup {

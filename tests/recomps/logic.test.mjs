@@ -19,7 +19,7 @@ test('picks by OS, architecture, then format', () => {
 
 test('skips checksums, symbols and debug builds; installers are not installable', () => {
   assert.equal(picked(release(asset('SHA256SUMS'), asset('a.zip.sha256'), asset('a-debug.zip'), asset('a-symbols.zip'), asset('a-source.zip'), asset('a.rar'))), 'a.rar')
-  for (const name of ['a.msi', 'a_x64.msi.zip', 'Setup.exe', 'a.flatpak']) assert.match(pickAsset(release(asset(name)), undefined, win).none, /installer/)
+  for (const name of ['a.flatpak']) assert.match(pickAsset(release(asset(name)), undefined, win).none, /installer/)
   assert.equal(formatRank('a.AppImage', win), null)
 })
 

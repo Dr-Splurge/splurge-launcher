@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { errorText, recomps } from '../api'
 import { run } from '../actions'
-import { ago, aiName, artFor, bytes, heroFor, osName, playtime, portName, thisOs, typeName, words } from '../format'
-import { entryFor, useStore } from '../store'
+import { ago, aiName, bytes, gameName, osName, playtime, portName, thisOs, typeName, words } from '../format'
+import { entryFor, getState, setUi, useStore } from '../store'
+import { releaseTime } from '../match'
+import { appMenu, appPlaylists } from '../components/menus'
+import { Logo, Picture, useHero } from '../components/Picture'
 import { setBackdrop } from '../../components/Backdrop'
 import { AppState } from '../components/AppState'
 import { Markdown } from '../components/Markdown'
@@ -29,16 +32,18 @@ function About({ slug }: { slug: string }) {
   return (
     <>
       {readme.stale && <Offline />}
-      <Markdown text={readme.data.markdown} rawBase={readme.data.rawBase} htmlBase={readme.data.htmlBase} />
+      <Markdown find text={readme.data.markdown} rawBase={readme.data.rawBase} htmlBase={readme.data.htmlBase} />
     </>
   )
 }
 
-export function AppPage() {
-  const slug = useParams().slug!
+export const AppPage = () => { const slug = useParams().slug!; return <AppView key={slug} slug={slug} /> }
+
+// `embedded`: beside the library's list, without Back and with the facts under the header.
+export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }) {
   const navigate = useNavigate()
   const fromHistory = useLocation().key !== 'default'
-  const { library } = useStore()
+  const library = useStore(s => s.library)
   const [detail, setDetail] = useState<Fetched<AppDetail>>()
   const [error, setError] = useState('')
   const [releases, setReleases] = useState<Fetched<Page<Release>>>()
@@ -49,7 +54,12 @@ export function AppPage() {
 
   const load = useCallback(() => {
     setError('')
-    recomps.app(slug).then(setDetail, e => setError(errorText(e)))
+    recomps.app(slug).then(d => {
+      setDetail(d)
+      // Remembered for sorting the library by game release date.
+      const ui = getState().ui
+      if (ui && d.data.games?.[0] && getState().library.some(e => e.app?.slug === slug)) setUi({ released: { ...ui.released, [slug]: releaseTime(d.data.games[0]) } })
+    }, e => setError(errorText(e)))
     recomps.releases(slug).then(setReleases, () => {})
   }, [slug])
   useEffect(load, [load])
@@ -57,8 +67,7 @@ export function AppPage() {
 
   const app = detail?.data.entry ?? library.find(e => e.app?.slug === slug)?.app
   const entry = entryFor(library, app ?? { catalogId: '', slug })
-  const hero = heroFor(app)
-  const backdrop = hero.find(Boolean)
+  const backdrop = useHero(entry, app)
   useEffect(() => { setBackdrop(backdrop) }, [backdrop])
   const installedKey = entry?.installed ? entry.key : ''
   useEffect(() => {
@@ -66,7 +75,7 @@ export function AppPage() {
     if (installedKey) recomps.uninstallInfo(installedKey).then(i => setSize(i.bytes), () => {})
   }, [installedKey, entry?.installed?.version])
 
-  const back = <Button kind="quiet" className="mb-2 !px-2 !py-1" onClick={() => (fromHistory ? navigate(-1) : navigate('/recomps/discover'))}><BackIcon />Back</Button>
+  const back = !embedded && <Button kind="quiet" className="mb-2 !px-2 !py-1" onClick={() => (fromHistory ? navigate(-1) : navigate('/recomps/discover'))}><BackIcon />Back</Button>
   if (!app) return <>{back}{error ? <Failed message={error} retry={load} /> : <Spinner />}</>
 
   const project = detail?.data.project
@@ -100,13 +109,15 @@ export function AppPage() {
       {!detail && error && <Offline />}
       <header className="relative overflow-hidden rounded-2xl border border-white/10">
         {backdrop && <>
-          <Art sources={hero} name="" className="absolute inset-0 h-full w-full" />
+          <img src={backdrop} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-surface-dark via-surface-dark/75 to-surface-dark/20" />
         </>}
-        <div className="relative flex min-h-[17rem] items-end gap-5 p-6">
-          <Art sources={artFor(app)} name={app.projectName} className="h-48 w-32 shrink-0 rounded-xl border border-white/15 shadow-2xl" />
+        <Logo entry={entry} app={app} className="absolute right-6 top-4 max-h-20 max-w-[14rem]" />
+        <div className={`relative flex items-end gap-5 ${embedded ? 'min-h-[13rem] p-4 pt-16' : 'min-h-[17rem] p-6'}`}>
+          <Picture entry={entry} app={app} name={app.projectName} className={`shrink-0 rounded-xl border border-white/15 shadow-2xl ${embedded ? 'h-36 w-24' : 'h-48 w-32'}`} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-3xl font-black">{entry ? portName(entry) : app.projectName}</h1>
+            <p className="truncate text-sm font-semibold text-gray-200">{entry ? gameName(entry) : app.games?.[0]?.title ?? (app.name !== app.projectName ? app.name : '')}</p>
             {app.developer && (
               <p className="text-sm text-gray-300">by <button className="rounded text-accent hover:underline" onClick={() => navigate('/recomps/discover', { state: { developer: app.developer } })}>{app.developer.name}</button></p>
             )}
@@ -118,6 +129,8 @@ export function AppPage() {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <AppState app={app} entry={entry} slug={slug} full />
               {!entry && <Button className="py-3" onClick={() => run(recomps.add(slug))}>Add to library</Button>}
+              {entry && <Button className="py-3" onClick={() => appPlaylists([entry])}>Playlists…</Button>}
+              {entry && <Button className="py-3" onClick={() => appMenu(entry, [], embedded ? () => navigate(`/recomps/app/${slug}`) : undefined)}>More…</Button>}
               {entry?.installed && <span className="text-sm text-muted">Installed {entry.installed.version}</span>}
             </div>
           </div>
@@ -137,14 +150,14 @@ export function AppPage() {
         ))}
       </div>
 
-      <div className="mt-4 flex items-start gap-4">
-        <div className="min-h-[20rem] min-w-0 flex-1 rounded-2xl border border-white/10 bg-surface/70 p-5">
+      <div className={`mt-4 flex items-start gap-4 ${embedded ? 'flex-col' : ''}`}>
+        <div className="min-h-[20rem] w-full min-w-0 flex-1 rounded-2xl border border-white/10 bg-surface/70 p-5">
           {open === 'About' && <About slug={slug} />}
           {open === 'Releases' && <Releases slug={slug} entry={entry} />}
           {open === 'Player reports' && <Reports slug={slug} />}
           {open === 'Manage' && <Manage entry={entry!} />}
         </div>
-        <aside className="w-60 shrink-0 space-y-3 rounded-2xl border border-white/10 bg-surface/70 p-4 text-sm">
+        <aside className={`${embedded ? 'grid w-full grid-cols-3 gap-3' : 'w-60 shrink-0 space-y-3'} rounded-2xl border border-white/10 bg-surface/70 p-4 text-sm`}>
           {facts.map(([k, v]) => v && <div key={k}><p className="text-xs text-muted">{k}</p><p className="break-words">{v}</p></div>)}
           <div className="flex flex-col items-start gap-1 border-t border-white/10 pt-3">
             {projectUrl && <Link url={projectUrl}>Project page</Link>}

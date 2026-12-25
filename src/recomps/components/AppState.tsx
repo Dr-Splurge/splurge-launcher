@@ -9,11 +9,10 @@ import type { CatalogApp, Entry } from '../types'
 
 // The one button that fits where this app is now: Get, progress, Play, Update or Running.
 export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?: Entry; slug: string; full?: boolean }) {
-  const { jobs } = useStore()
   const navigate = useNavigate()
   const busy = useRef(false) // not `disabled`: that would drop the focus before a question can give it back
-  const job = jobFor(jobs, entry?.key ?? app?.catalogId)
-  const size = full ? 'min-w-[11rem] py-3 text-base' : 'w-full !py-1.5 !text-xs'
+  const job = useStore(s => jobFor(s.jobs, entry?.key ?? app?.catalogId))
+  const size = full ? 'min-w-[11rem] py-3 text-base' : 'w-full whitespace-nowrap !px-1 !py-1.5 !text-xs'
   const once = (work: () => Promise<unknown>) => async () => {
     if (busy.current) return
     busy.current = true

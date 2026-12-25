@@ -73,13 +73,17 @@ test('places copies safely and builds the start options', async () => {
   ] }
   const chosen = { rom: { path: original }, disk: { path: disk }, pos: { path: disk }, out: { path: disk }, env: { path: disk } }
   const roots = { app, data, config: temp(), localData: temp() }
-  const r = await applySetup(launcher, chosen, { roots })
+  const r = await applySetup(launcher, chosen, { roots, replace: '*' })
   assert.deepEqual(fs.readFileSync(path.join(app, 'baserom.z64')), z64)
   assert.equal(fs.readFileSync(path.join(app, 'baserom.z64.bak'), 'utf8'), 'older')
   assert.deepEqual(fs.readFileSync(original), v64)
   assert.deepEqual(r.args, [disk, `--disc=${path.join(data, 'sub', 'disk.bin')}`])
   assert.deepEqual([r.env, r.problems.map(p => p.id)], [{ GAME_FILE: disk }, ['out', 'env']])
+  write(path.join(app, 'baserom.z64'), 'changed by the app')
   await applySetup(launcher, chosen, { roots })
+  assert.equal(fs.readFileSync(path.join(app, 'baserom.z64'), 'utf8'), 'changed by the app')
+  await applySetup(launcher, { disk: chosen.disk }, { roots, replace: 'disk' })
+  assert.ok(fs.statSync(path.join(data, 'sub', 'disk.bin')).ino !== fs.statSync(disk).ino)
   assert.ok(!fs.existsSync(path.join(app, 'baserom.z64.bak1')))
   assert.ok(!fs.existsSync(path.join(data, 'sub', 'disk.bin.bak')))
   assert.deepEqual(setupStatus(launcher, { rom: { skipped: true } }).slots.slice(0, 2).map(s => s.state), ['skipped', 'missing'])

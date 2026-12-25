@@ -1,9 +1,22 @@
 import { useSyncExternalStore } from 'react'
 import { onRecomps, recomps } from './api'
-import type { CatalogApp, Entry, Job } from './types'
+import type { GroupId, SortId } from './match'
+import type { CatalogApp, Entry, Job, LibraryFilter, Playlist } from './types'
 
-interface State { library: Entry[]; jobs: Job[]; loaded: boolean; total?: number }
-let state: State = { library: [], jobs: [], loaded: false }
+// The library page's saved choices (settings.ui.library).
+export interface LibraryUi {
+  layout: 'grid' | 'list' | 'row'; picture: 'box' | 'wide' | 'icon'; size: number; gap: number
+  sort: SortId; reverse: boolean; group: GroupId; pinned: string; collapsed: string[]
+  filter: LibraryFilter; onePerGame: boolean; playlistsAt: 'side' | 'top'
+  released: Record<string, number> // game release dates seen so far, by app slug
+}
+const defaults: LibraryUi = {
+  layout: 'grid', picture: 'box', size: 100, gap: 1, sort: 'recent', reverse: false, group: 'none', pinned: '', collapsed: [],
+  filter: {}, onePerGame: false, playlistsAt: 'side', released: {},
+}
+
+interface State { library: Entry[]; jobs: Job[]; playlists: Playlist[]; loaded: boolean; total?: number; ui?: LibraryUi }
+let state: State = { library: [], jobs: [], playlists: [], loaded: false }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach(l => l()) }
 
@@ -13,13 +26,28 @@ function start() {
   started = true
   onRecomps('library', library => set({ library, loaded: true }))
   onRecomps('jobs', jobs => set({ jobs }))
+  onRecomps('playlists', playlists => set({ playlists }))
   recomps.library().then(library => set({ library, loaded: true }), () => set({ loaded: true }))
   recomps.jobs().then(jobs => set({ jobs }), () => {})
+  recomps.playlists().then(playlists => set({ playlists }), () => {})
+  recomps.settings().then(s => set({ ui: { ...defaults, ...(s.ui?.library as Partial<LibraryUi>) } }), () => set({ ui: defaults }))
   recomps.facets().then(f => set({ total: f.data.total }), () => {})
 }
 
-export function useStore() {
-  return useSyncExternalStore(l => { start(); listeners.add(l); return () => { listeners.delete(l) } }, () => state)
+let saving: ReturnType<typeof setTimeout>
+export function setUi(patch: Partial<LibraryUi>) {
+  if (!state.ui) return
+  set({ ui: { ...state.ui, ...patch } })
+  clearTimeout(saving)
+  // Read first: other pages keep their own keys in ui.
+  saving = setTimeout(() => recomps.settings().then(s => recomps.setSettings({ ui: { ...s.ui, library: state.ui } })).catch(e => console.error(e)), 400)
+}
+
+export const getState = () => state
+const subscribe = (l: () => void) => { start(); listeners.add(l); return () => { listeners.delete(l) } }
+// With a selector, the component only redraws when that value changes.
+export function useStore<T = State>(select: (s: State) => T = s => s as T): T {
+  return useSyncExternalStore(subscribe, () => select(state))
 }
 
 export const isActive = (j: Job) => j.state === 'queued' || j.state === 'downloading' || j.state === 'checking' || j.state === 'unpacking'

@@ -3,12 +3,13 @@ import { install, run } from '../actions'
 import { bytes, jobFraction, jobLabel, portName } from '../format'
 import { hasUpdate, isActive, useStore } from '../store'
 import { Art, Button, Empty, Progress } from '../components/ui'
-import type { Job } from '../types'
+import { Picture } from '../components/Picture'
+import type { Entry, Job } from '../types'
 
-function Row({ art, name, note, bar, children }: { art?: string; name: string; note: string; bar?: number; children?: React.ReactNode }) {
+function Row({ entry, art, name, note, bar, children }: { entry?: Entry; art?: string; name: string; note: string; bar?: number; children?: React.ReactNode }) {
   return (
     <li className="flex items-center gap-4 rounded-xl bg-surface/80 p-3">
-      <Art sources={[art]} name="" className="h-14 w-10 shrink-0 rounded-md" />
+      {entry ? <Picture entry={entry} name="" className="h-14 w-10 shrink-0 rounded-md" /> : <Art sources={[art]} name="" className="h-14 w-10 shrink-0 rounded-md" />}
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{name}</p>
         <p className="text-xs text-muted break-words">{note}</p>
@@ -29,7 +30,7 @@ export function Downloads() {
   const updates = library.filter(e => hasUpdate(e) && e.app && !active.some(j => j.key === e.key))
   const nameOf = (j: Job) => { const e = library.find(x => x.key === j.key); return e ? portName(e) : j.name }
   const row = (j: Job, note: string, button?: React.ReactNode, bar?: number) =>
-    <Row key={j.id} art={j.art} name={nameOf(j)} note={`${j.version} · ${note}`} bar={bar}>{button}</Row>
+    <Row key={j.id} entry={library.find(x => x.key === j.key)} art={j.art} name={nameOf(j)} note={`${j.version} · ${note}`} bar={bar}>{button}</Row>
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -43,7 +44,7 @@ export function Downloads() {
       </Section>}
       {updates.length > 0 && <Section title="Updates waiting">
         {updates.map(e => (
-          <Row key={e.key} art={e.app!.libraryArt?.capsule ?? e.app!.artwork} name={portName(e)} note={`${e.installed!.version} to ${e.update!.version}`}>
+          <Row key={e.key} entry={e} name={portName(e)} note={`${e.installed!.version} to ${e.update!.version}`}>
             <Button kind="go" onClick={() => install(e.app!.slug, { releaseId: e.update!.releaseId })}>Update</Button>
           </Row>
         ))}

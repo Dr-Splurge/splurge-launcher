@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { recomps } from '../api'
@@ -50,7 +50,62 @@ function Viewer({ images, start, close }: { images: string[]; start: number; clo
   )
 }
 
-export function Markdown({ text, rawBase, htmlBase }: { text: string; rawBase?: string; htmlBase?: string }) {
+// Search inside the page: matches are painted with the CSS highlight API, so the text itself is never changed.
+function Find({ body, html }: { body: RefObject<HTMLDivElement | null>; html: string }) {
+  const [query, setQuery] = useState('')
+  const [at, setAt] = useState(0)
+  const [matches, setMatches] = useState<Range[]>([])
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const found: Range[] = []
+    const needle = query.trim().toLowerCase()
+    const walk = document.createTreeWalker(body.current!, NodeFilter.SHOW_TEXT)
+    for (let node = walk.nextNode(); needle && node && found.length < 500; node = walk.nextNode()) {
+      const text = node.textContent!.toLowerCase()
+      for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + needle.length)) {
+        const range = new Range()
+        range.setStart(node, i)
+        range.setEnd(node, Math.min(i + needle.length, node.textContent!.length))
+        found.push(range)
+      }
+    }
+    setMatches(found)
+    setAt(0)
+  }, [query, html, body])
+  useEffect(() => {
+    const range = matches[at]
+    CSS.highlights.set('find', new Highlight(...matches))
+    CSS.highlights.set('find-current', new Highlight(...(range ? [range] : [])))
+    const el = range?.startContainer.parentElement
+    for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true
+    el?.scrollIntoView({ block: 'center' })
+    return () => { CSS.highlights.delete('find'); CSS.highlights.delete('find-current') }
+  }, [matches, at])
+  useEffect(() => {
+    const open = (e: globalThis.KeyboardEvent) => { if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); input.current?.focus(); input.current?.select() } }
+    window.addEventListener('keydown', open)
+    return () => window.removeEventListener('keydown', open)
+  }, [])
+  const step = (by: number) => matches.length && setAt((at + by + matches.length) % matches.length)
+  const button = 'rounded-md bg-white/10 px-2.5 py-1 text-sm hover:bg-white/20 disabled:opacity-40'
+  return (
+    <div className="sticky top-0 z-10 mb-3 flex items-center justify-end gap-1.5">
+      <style>{'::highlight(find){background:#7b2fff99;color:#fff}::highlight(find-current){background:#ff6b35;color:#fff}'}</style>
+      <input ref={input} value={query} onChange={e => setQuery(e.target.value)} placeholder="Find on this page (Ctrl+F)" aria-label="Find on this page"
+        onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1) }
+          if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') }
+        }}
+        className="w-56 rounded-lg border border-white/10 bg-surface-dark px-3 py-1 text-sm text-white focus:border-accent" />
+      <span className="w-14 text-center text-xs tabular-nums text-muted" role="status">{query.trim() ? `${matches.length ? at + 1 : 0}/${matches.length}` : ''}</span>
+      <button className={button} disabled={!matches.length} aria-label="Previous match" onClick={() => step(-1)}>↑</button>
+      <button className={button} disabled={!matches.length} aria-label="Next match" onClick={() => step(1)}>↓</button>
+    </div>
+  )
+}
+
+export function Markdown({ text, rawBase, htmlBase, find }: { text: string; rawBase?: string; htmlBase?: string; find?: boolean }) {
+  const body = useRef<HTMLDivElement>(null)
   const html = useMemo(() => clean(text, rawBase, htmlBase), [text, rawBase, htmlBase])
   const [viewer, setViewer] = useState<{ images: string[]; start: number; from: HTMLElement } | null>(null)
 
@@ -72,7 +127,8 @@ export function Markdown({ text, rawBase, htmlBase }: { text: string; rawBase?: 
   }
   return (
     <>
-      <div className="readme" onClick={act} onAuxClick={e => e.preventDefault()}
+      {find && <Find body={body} html={html} />}
+      <div ref={body} className="readme" onClick={act} onAuxClick={e => e.preventDefault()}
         onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLImageElement) act(e) }}
         dangerouslySetInnerHTML={{ __html: html }} />
       {viewer && <Viewer images={viewer.images} start={viewer.start} close={() => { viewer.from.focus(); setViewer(null) }} />}

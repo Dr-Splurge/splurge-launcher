@@ -11,6 +11,15 @@ let current: { render: Render; done: (value?: any) => void } | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach(l => l())
 
+let toast: { text: string; undo: () => void } | null = null
+let toastTimer: ReturnType<typeof setTimeout>
+export function showToast(next: typeof toast) {
+  clearTimeout(toastTimer)
+  toast = next
+  emit()
+  if (next) toastTimer = setTimeout(() => showToast(null), 8000)
+}
+
 export function ask<T>(render: Render): Promise<T | undefined> {
   current?.done()
   const from = document.activeElement as HTMLElement | null
@@ -29,10 +38,23 @@ export function Dialogs() {
     const el = box.current
     ;(el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('input, button'))?.focus()
   }, [dialog])
-  if (!dialog) return null
+  const note = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => toast)
+  const undo = note && (
+    <div className="fixed bottom-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/15 bg-surface px-4 py-2 text-sm shadow-2xl" role="status">
+      {note.text}<Button onClick={() => { showToast(null); note.undo() }}>Undo</Button>
+    </div>
+  )
+  if (!dialog) return undo || null
   return (
     <div data-gamepad-trap className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
-      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); dialog.done() } }}
+      onKeyDown={e => {
+        if (e.key === 'Escape') { e.stopPropagation(); dialog.done() }
+        if (e.key === 'Tab') { // keep Tab inside the popup
+          const items = [...box.current!.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, [tabindex="0"]')]
+          const edge = e.shiftKey ? items[0] : items[items.length - 1]
+          if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? items[items.length - 1] : items[0])?.focus() }
+        }
+      }}
       onMouseDown={e => { if (e.target === e.currentTarget) dialog.done() }}>
       <div ref={box} role="dialog" aria-modal="true" className="w-full max-w-xl max-h-full overflow-y-auto rounded-2xl border border-white/10 bg-surface p-6 shadow-2xl">
         {dialog.render(dialog.done)}
@@ -62,10 +84,10 @@ export const confirm = (title: string, message: ReactNode, yes: string, danger =
     </>}>{message}</Sheet>
   ))
 
-const pick = (title: string, items: { id: string; label: string; note?: string }[]) =>
+export const pick = (title: string, items: { id: string; label: string; note?: string }[], empty = 'No programs were found in this folder.') =>
   ask<string>(done => (
     <Sheet title={title} actions={<Button onClick={() => done()}>Cancel</Button>}>
-      {items.length === 0 && <p>No programs were found in this folder.</p>}
+      {items.length === 0 && <p>{empty}</p>}
       {items.map(i => (
         <button key={i.id} onClick={() => done(i.id)} className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-3 py-2.5 text-left hover:bg-accent/25">
           <span className="min-w-0 flex-1 break-all text-white">{i.label}</span>
@@ -142,6 +164,12 @@ function RenameForm({ initial, done }: { initial: string; done: (v?: string) => 
     </form>
   )
 }
+// Hidden apps stay in the library; the toast takes it back.
+export async function hide(entries: Entry[]) {
+  const set = async (hidden: boolean) => { for (const e of entries) await recomps.setMeta(e.key, { hidden }) }
+  if (await run(set(true))) showToast({ text: entries.length === 1 ? `${portName(entries[0])} is hidden` : `${entries.length} apps are hidden`, undo: () => run(set(false)) })
+}
+
 export async function rename(entry: Entry) {
   const name = await ask<string>(done => <RenameForm initial={portName(entry)} done={done} />)
   if (name) await run(recomps.rename(entry.key, name))

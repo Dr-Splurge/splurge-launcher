@@ -1,4 +1,4 @@
-import type { CatalogApp, Entry, Job, Os } from './types'
+import type { CatalogApp, Job, Os } from './types'
 
 export const thisOs = (): 'windows' | 'linux' => (window.api?.deck || /Linux/.test(navigator.userAgent) ? 'linux' : 'windows')
 // Linux can run Windows builds through Wine. Unknown is left for the main process to decide.
@@ -44,11 +44,9 @@ export function verdict(app: CatalogApp): { text: string; color: string } {
   return { text: `Runs well · ${players}`, color: 'text-emerald-400' }
 }
 
-// The catalog's `name` is usually the game; `projectName` is the port. A name the user chose wins.
-export const portName = (e: Entry) => (e.app && e.name === e.app.name ? e.app.projectName : e.name)
+export { gameName, portName } from './match'
 export const artFor = (app?: CatalogApp) => [app?.libraryArt?.capsule, app?.games?.[0]?.art, app?.artwork]
 export const heroFor = (app?: CatalogApp) => [app?.libraryArt?.hero, app?.libraryArt?.header, app?.artwork]
-export const installedWhen = (e: Entry) => e.lastPlayed ?? e.installed?.installedAt ?? e.addedAt
 
 export const jobLabel = (j: Job) =>
   j.state === 'queued' ? 'Waiting' : j.state === 'checking' ? 'Checking' : j.state === 'unpacking' ? 'Unpacking'

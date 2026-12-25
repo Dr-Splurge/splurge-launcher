@@ -11,8 +11,8 @@ export function RecompsBar() {
   const { library, jobs, total } = useStore()
   const at = recompsLinks.findIndex(l => pathname.startsWith(l.to))
   const step = (by: number) => navigate(recompsLinks[(Math.max(0, at) + by + recompsLinks.length) % recompsLinks.length].to)
-  const badge = jobs.filter(isActive).length + library.filter(hasUpdate).length
-  const counts = [library.length, total]
+  const badge = jobs.filter(isActive).length + library.filter(e => !e.hidden && hasUpdate(e)).length
+  const counts = [library.filter(e => !e.hidden).length, total]
 
   return (
     <nav className={barClass} style={barStyle}>

@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ago, aiName, artFor, osName, typeName, verdict } from '../format'
-import { Art } from './ui'
+import { ago, aiName, osName, typeName, verdict } from '../format'
+import { Picture } from './Picture'
 import { AppState } from './AppState'
 import type { CatalogApp, Entry, Facets } from '../types'
 
@@ -20,7 +20,7 @@ export const AppCard = memo(function AppCard({ app, entry, consoles }: { app: Ca
     <div className={cardClass}>
       <button data-focus-id={app.slug} onClick={() => navigate(`/recomps/app/${app.slug}`)} className="block w-full rounded-xl text-left">
         <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10">
-          <Art sources={artFor(app)} name={app.projectName} className="h-full w-full" />
+          <Picture entry={entry} app={app} name={app.projectName} className="h-full w-full" />
           <div className="absolute right-1.5 top-1.5 flex flex-wrap justify-end gap-1">
             {app.supportedOS?.filter(o => o !== 'unknown').map(o => <span key={o} className="rounded bg-black/70 px-1 text-[0.6rem] font-semibold text-white">{o === 'windows' ? 'Win' : osName[o]}</span>)}
           </div>
