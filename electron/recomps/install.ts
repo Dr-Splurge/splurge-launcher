@@ -1,0 +1,304 @@
+// The download queue: resolve a catalog release, download, check, unpack, put in place.
+import path from 'path'
+import { randomUUID } from 'crypto'
+import fs from 'original-fs' // plain fs treats .asar files as folders
+import { extract } from '../installer'
+import { isLinux } from '../launch'
+import type { Asset, Entry, InstallOptions, InstallResult, Job, LauncherInfo, Release } from '../../src/recomps/types'
+import type { Api } from './api'
+import type { Files } from './files'
+import { chooseRelease, confirmReasons, formatRank, osRank, pickAsset, platformChange, rankPrograms, safeName, sha256Of, updateAvailable, type Computer } from './logic'
+import { download } from './net'
+import type { Store } from './store'
+
+const ARCHIVE = /\.(zip|7z|rar|tar(\.(gz|xz|bz2|zst))?|tgz|txz|tbz2?|tar)$/i
+export const computer: Computer = { os: isLinux ? 'linux' : 'windows', arch: process.arch }
+
+interface Deps {
+  api: Api; store: Store; files: Files
+  headers: Record<string, string>
+  isRunning: (key: string) => boolean
+  programs: (dir: string) => string[]
+  changed: () => void // library changed: save and tell the window
+  jobsChanged: () => void
+}
+interface Work { job: Job; slug: string; release: Release; asset: Asset; launcher?: LauncherInfo; early: boolean; abort: AbortController; opts: InstallOptions }
+
+const ACTIVE = ['queued', 'downloading', 'checking', 'unpacking']
+const fail = (message: string): InstallResult => ({ ok: false, reason: 'error', message })
+
+export function createInstaller(d: Deps) {
+  const work = new Map<string, Work>()
+  const starting = new Set<string>()
+  const locked = new Set<string>() // being uninstalled
+  const reserved = new Set<string>() // folders that running jobs are filling
+  const busy = (key: string) => starting.has(key) || locked.has(key) || [...work.values()].some(w => w.job.key === key && ACTIVE.includes(w.job.state))
+  // Its files are being swapped or removed right now.
+  const changing = (key: string) => locked.has(key) || [...work.values()].some(w => w.job.key === key && w.job.state === 'unpacking')
+  function lock(key: string) {
+    locked.add(key)
+    return () => { locked.delete(key) }
+  }
+  const choices = (entry?: Entry) => ({ timing: entry?.timing ?? d.store.settings.timing, pre: entry?.prereleases ?? d.store.settings.prereleases })
+
+  function newEntry(app: Entry['app'] & {}): Entry {
+    const key = safeName(app.catalogId)
+    if (d.store.clash(key)) throw new Error('Another app in your library has nearly the same identifier, so this one was not added.')
+    let entry = d.store.get(key)
+    if (!entry) d.store.entries.push(entry = { key, kind: 'catalog', name: app.name, addedAt: Date.now() })
+    entry.app = app
+    return entry
+  }
+
+  // The release asked for, or the best one for this computer and these choices (see chooseRelease).
+  async function findRelease(slug: string, launcher: LauncherInfo | undefined, o: { releaseId?: string; timing: 'wait' | 'early'; pre: boolean }) {
+    let why = '', stale = false, early: Release | undefined
+    if (o.timing === 'early') {
+      const r = await d.api.app(slug)
+      const c = r.data.checking
+      stale = r.stale
+      if (c?.earlyAccess && c.release && (!o.releaseId || c.release.releaseId === o.releaseId)) {
+        const found: Release = { ...c.release, releasedAt: c.releasedAt, prerelease: !!c.prerelease, state: 'verified' }
+        if (o.releaseId) return { release: found, why, stale, early: true }
+        if (!('none' in pickAsset(found, launcher, computer))) early = found
+      }
+    }
+    const fitting: Release[] = []
+    let cursor: string | undefined
+    for (let i = 0; i < 6; i++) {
+      const page = await d.api.releases(slug, cursor)
+      stale ||= page.stale
+      for (const r of page.data.items) {
+        if (o.releaseId) { if (r.releaseId === o.releaseId) return { release: r, why, stale, early: false }; continue }
+        if (r.state !== 'verified') continue
+        const pick = pickAsset(r, launcher, computer)
+        if ('none' in pick) why ||= pick.none
+        else fitting.push(r)
+      }
+      if (fitting.some(r => o.pre || !r.prerelease) || page.data.isDone || !page.data.nextCursor) break
+      cursor = page.data.nextCursor
+    }
+    const release = chooseRelease(fitting, early, o.pre)
+    return { release, why, stale, early: !!early && release === early }
+  }
+
+  async function install(slug: string, opts: InstallOptions = {}): Promise<InstallResult> {
+    let key = ''
+    try {
+      const detail = await d.api.app(slug)
+      const app = detail.data.entry
+      key = safeName(app.catalogId)
+      if (busy(key)) { key = ''; return fail('This app is busy: it is already being installed or removed.') }
+      starting.add(key)
+      if (d.isRunning(key)) return fail('Close the app before installing or updating it.')
+
+      const { release, why, stale, early } = await findRelease(slug, app.launcher, { releaseId: opts.releaseId, ...choices(d.store.get(key)) })
+      if (!release) return fail(opts.releaseId ? "The catalog doesn't list that release any more." : why || 'No verified release of this app is available yet.')
+      if (release.state === 'blocked') return fail(`This release is blocked and can't be installed. ${release.reasons?.join(' ') ?? ''}`.trim())
+
+      let asset: Asset
+      if (opts.assetId) {
+        const picked = [...release.assets, ...release.otherAssets ?? []].find(a => a.id === opts.assetId)
+        if (!picked) return fail("The catalog doesn't list that file.")
+        if (formatRank(picked.filename, computer) === null || osRank(picked.os, computer) === null) return fail("That kind of file can't be installed here yet (installers, MSI and Flatpak come later).")
+        asset = picked
+      } else {
+        const pick = pickAsset(release, app.launcher, computer, d.store.get(key)?.installed?.assetName)
+        if ('none' in pick) return fail(pick.none)
+        if ('choose' in pick) return { ok: false, reason: 'choose', assets: pick.choose }
+        asset = pick.asset
+        // A native build is only swapped for a Windows one (or back) when the user picks the file.
+        if (platformChange(d.store.get(key)?.installed?.assetOs, asset.os)) return { ok: false, reason: 'choose', assets: [asset] }
+      }
+      if (!asset.url.startsWith('https://')) return fail('The catalog lists this file without a secure (https) link.')
+
+      if (!opts.confirmed) {
+        const reasons = confirmReasons(release, asset, stale || detail.stale)
+        if (reasons.length) return { ok: false, reason: 'confirm', message: reasons.join(' '), releaseId: release.releaseId, assetId: asset.id }
+      }
+
+      newEntry(app)
+      d.changed()
+      const entry = d.store.get(key)!
+      // One job per app in the list: an older finished one makes way.
+      for (const [id, w] of work) if (w.job.key === key) work.delete(id)
+      const job: Job = {
+        id: randomUUID(), key, name: entry.name, art: app.libraryArt?.capsule ?? app.artwork, version: release.version,
+        kind: entry.installed ? 'update' : 'install', state: 'queued', received: 0, total: asset.size, startedAt: Date.now(),
+      }
+      const base = release.installationOverride ?? app.launcher
+      const launcher = base && { ...base, saves: base.saves ?? app.launcher?.saves }
+      work.set(job.id, { job, slug, release, asset, launcher, early, abort: new AbortController(), opts })
+      pump()
+      return { ok: true, jobId: job.id }
+    } catch (e: any) {
+      return fail(e.message)
+    } finally {
+      starting.delete(key)
+    }
+  }
+
+  function set(job: Job, state: Job['state']) {
+    job.state = state
+    if (!ACTIVE.includes(state)) job.finishedAt = Date.now()
+    d.jobsChanged()
+  }
+
+  function pump() {
+    d.jobsChanged()
+    const running = () => [...work.values()].filter(w => ACTIVE.includes(w.job.state) && w.job.state !== 'queued').length
+    for (const w of work.values()) {
+      if (running() >= d.store.settings.maxDownloads) return
+      if (w.job.state !== 'queued') continue
+      set(w.job, 'downloading')
+      run(w).then(() => set(w.job, 'done'), e => {
+        if (w.abort.signal.aborted) return set(w.job, 'cancelled')
+        console.error('recomps install', w.slug, e)
+        w.job.error = e.code === 'ENOSPC' ? 'The drive is full. Free up some space, then try again.' : e.message
+        set(w.job, 'error')
+      }).finally(pump)
+    }
+  }
+
+  // The folder for an app: the one it already had, or a new one no other app uses.
+  function folderFor(entry: Entry, launcher?: LauncherInfo) {
+    const manifests = d.files.manifests()
+    const mine = entry.installed?.dir ?? manifests.find(([k]) => k === entry.key)?.[1].dir
+    if (mine && fs.existsSync(path.dirname(mine))) return mine
+    const base = safeName(launcher?.folderName || entry.app?.name || entry.name)
+    const taken = [...manifests.filter(([k]) => k !== entry.key).map(([, m]) => m.dir), ...d.store.entries.flatMap(e => e.key !== entry.key && e.installed ? [e.installed.dir] : [])]
+    return d.files.freeFolder(d.store.settings.appsDir, base, [...taken, ...reserved])
+  }
+
+  async function unpack(file: string, out: string) {
+    const problem = await extract(file, out, '')
+    if (!problem) return
+    console.error('recomps unpack', problem)
+    throw new Error(/not enough space|no space left/i.test(problem) ? "Couldn't unpack: the drive is full." : "Couldn't unpack the download. It's damaged, password protected or packed in a way the launcher can't read.")
+  }
+
+  async function run({ job, release, asset, launcher, early, abort }: Work) {
+    const entry = d.store.get(job.key)!
+    const dir = folderFor(entry, launcher)
+    reserved.add(dir) // before anything is awaited, so no other job can pick it
+    const downloads = path.join(path.dirname(dir), '.downloads') // same drive as the staging folder
+    const stage = path.join(path.dirname(dir), '.staging', job.id) // same drive as the app, so moves are instant
+    const part = path.join(downloads, `${job.id}.part`)
+    const stop = () => abort.signal.throwIfAborted()
+    try {
+      fs.mkdirSync(downloads, { recursive: true })
+      // A rolling release's listed size and digest may be of an older build.
+      const expected = release.rolling ? undefined : sha256Of(asset.checksum) ?? sha256Of(asset.unverifiedChecksum)
+      await download(asset.url, part, {
+        headers: { 'User-Agent': d.headers['User-Agent'] }, size: release.rolling ? 0 : asset.size, sha256: expected, signal: abort.signal,
+        onProgress: (received, total) => {
+          job.received = received
+          job.total = total
+          if (total && received >= total) job.state = 'checking'
+          d.jobsChanged()
+        },
+      })
+      set(job, 'unpacking')
+      stop()
+      let out = path.join(stage, 'files')
+      fs.mkdirSync(out, { recursive: true })
+      const name = safeName(asset.filename, 'download')
+      if (ARCHIVE.test(name)) {
+        const archive = path.join(stage, name)
+        fs.renameSync(part, archive)
+        await unpack(archive, out)
+        // tar.gz and friends, and releases that zip up one archive.
+        for (let i = 0; i < 2; i++) {
+          const inside = d.files.tree(out)
+          if (inside.files.length !== 1 || !ARCHIVE.test(inside.files[0])) break
+          const next = path.join(stage, `files${i}`)
+          await unpack(path.join(out, ...inside.files[0].split('/')), next)
+          out = next
+        }
+        d.files.tree(out) // refuses links that lead outside
+        const top = fs.readdirSync(out)
+        if (top.length === 1 && fs.lstatSync(path.join(out, top[0])).isDirectory()) out = path.join(out, top[0])
+      } else {
+        fs.renameSync(part, path.join(out, name))
+      }
+      if (!d.files.tree(out).files.length) throw new Error('The download is empty.')
+      if (isLinux) for (const f of d.files.tree(out).files) if (/\.(appimage|x86_64|sh)$/i.test(f)) fs.chmodSync(path.join(out, f), 0o755)
+      stop()
+      if (d.isRunning(job.key) || d.files.inUse(dir, Object.keys(d.files.manifest(job.key)?.files ?? {}))) throw new Error('Close the app before updating it.')
+      await d.files.place(job.key, out, dir, path.join(stage, 'old'), launcher)
+
+      const programs = d.programs(dir)
+      const best = rankPrograms(programs, launcher?.preferredExecutables?.[computer.os], entry.app?.name)
+      const before = entry.installed?.exe
+      entry.installed = {
+        version: release.version, releaseId: release.releaseId, releasedAt: release.releasedAt, assetName: asset.filename, assetOs: asset.os, early: early || undefined, os: computer.os, dir,
+        exe: before && programs.includes(before) ? before : best.preferred || best.programs.length === 1 ? best.programs[0] : null,
+        installedAt: Date.now(), checked: !!expected,
+      }
+      if (entry.update?.releaseId === release.releaseId || (entry.update && !updateAvailable(entry.installed, { version: entry.update.version, releasedAt: release.releasedAt }))) delete entry.update
+      delete entry.withdrawn
+      d.changed()
+    } finally {
+      reserved.delete(dir)
+      // A pending journal means the backup is still needed.
+      fs.rmSync(part, { force: true })
+      if (!d.files.backups().some(b => b.startsWith(stage))) fs.rmSync(stage, { recursive: true, force: true })
+      try { fs.rmdirSync(path.dirname(stage)) } catch {}
+      try { fs.rmdirSync(downloads) } catch {}
+    }
+  }
+
+  return {
+    install,
+    busy,
+    changing,
+    lock,
+    choices,
+    newEntry,
+    findRelease,
+    jobs: () => [...work.values()].map(w => w.job),
+    cancel(id: string) {
+      const w = work.get(id)
+      if (!w || !ACTIVE.includes(w.job.state)) return
+      w.abort.abort()
+      if (w.job.state === 'queued') { set(w.job, 'cancelled'); pump() }
+    },
+    async retry(id: string) {
+      const w = work.get(id)
+      if (!w || (w.job.state !== 'error' && w.job.state !== 'cancelled')) return
+      // Never carry the old yes over: the release may have changed since.
+      const r = await install(w.slug, { releaseId: w.release.releaseId, assetId: w.asset.id })
+      if (!r.ok) { w.job.error = `${'message' in r ? r.message : ''} Start the install again from the app page.`.trim(); set(w.job, 'error') }
+    },
+    clear() {
+      for (const [id, w] of work) if (!ACTIVE.includes(w.job.state)) work.delete(id)
+      d.jobsChanged()
+    },
+    // Jobs start in the order of the map; only waiting ones move.
+    move(id: string, by: number) {
+      const queued = [...work].filter(([, w]) => w.job.state === 'queued')
+      const i = queued.findIndex(([k]) => k === id)
+      if (i < 0 || !Number.isInteger(by)) return
+      const [moved] = queued.splice(i, 1)
+      queued.splice(Math.max(0, i + by), 0, moved)
+      for (const [k, w] of queued) { work.delete(k); work.set(k, w) }
+      d.jobsChanged()
+    },
+    // Removes what a closed or crashed run left behind (after files.recover()).
+    cleanUp() {
+      const roots = new Set([d.store.settings.appsDir, ...d.store.entries.flatMap(e => e.installed ? [path.dirname(e.installed.dir)] : []), ...d.files.manifests().map(([, m]) => path.dirname(m.dir))])
+      for (const root of roots) {
+        const downloads = path.join(root, '.downloads')
+        try {
+          for (const f of fs.readdirSync(downloads)) if (/^[0-9a-f-]{36}\.part$/.test(f)) fs.rmSync(path.join(downloads, f), { force: true })
+          fs.rmdirSync(downloads)
+        } catch {}
+        const staging = path.join(root, '.staging')
+        try {
+          for (const f of fs.readdirSync(staging)) if (/^[0-9a-f-]{36}$/.test(f) && !d.files.backups().some(b => b.startsWith(path.join(staging, f)))) fs.rmSync(path.join(staging, f), { recursive: true, force: true })
+          fs.rmdirSync(staging)
+        } catch {}
+      }
+    },
+  }
+}

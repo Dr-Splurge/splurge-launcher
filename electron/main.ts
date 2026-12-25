@@ -16,6 +16,7 @@ import { enableAdblock } from './adblock'
 import { launch, isLinux, onDeck, listProtons } from './launch'
 import { ModManager, type ModQuery } from './mod-manager'
 import { initUpdater } from './updater'
+import { registerRecomps } from './recomps'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -132,6 +133,7 @@ app.whenReady().then(async () => {
   if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
   initUpdater(mainWindow!, handle)
+  registerRecomps({ handle, window: () => mainWindow })
   refreshFmhy()
   catalog.refreshAll()
   features.refresh()
