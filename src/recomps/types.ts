@@ -130,7 +130,7 @@ export type InstallResult =
   | { ok: false; reason: 'choose'; assets: Asset[] } // several files fit: ask, then call again with assetId
   | { ok: false; reason: 'confirm'; message: string; releaseId: string; assetId: string } // ask, then call again with these two and confirmed: true
   | { ok: false; reason: 'error'; message: string }
-export type PlayResult = { ok: true } | { ok: false; reason: 'needs-file' } /* see setup(key) */ | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
+export type PlayResult = { ok: true } | { ok: false; reason: 'saves-differ' } /* see saves(key), then resolveSync */ | { ok: false; reason: 'needs-file' } /* see setup(key) */ | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
 
 export interface RecompsApi {
   // Catalog
@@ -268,4 +268,61 @@ export interface RecompsApi {
   adoptOrphan(dir: string, name: string): Promise<Entry>
   moveApp(key: string, dir: string): Promise<void> // to another apps folder
   relocate(key: string): Promise<boolean> // the user points at a folder that was moved
+}
+
+// ================= Phase 4 =================
+export interface SaveBackup {
+  id: string; key: string; at: number; bytes: number; files: number
+  why: 'played' | 'update' | 'uninstall' | 'restore' | 'manual' | 'sync'
+  version?: string; os: string; from: 'here' | 'sync' // sync: found in the sync folder, made on another computer
+  computer?: string // a random label made once per computer, never its real name
+}
+export interface SaveState {
+  known: boolean // whether we know where this app keeps its saves
+  places: { path: string; from: 'catalog' | 'found' | 'user'; exists: boolean }[]
+  suggestions: string[] // folders the app wrote to while playing that look like saves; the user must approve them
+  backups: SaveBackup[] // newest first
+  sync: 'off' | 'same' | 'ours-newer' | 'theirs-newer' | 'conflict' | 'folder-missing'
+  theirs?: SaveBackup; warning?: string
+}
+export interface RecompsSettings {
+  backups: boolean; keepBackups: number // default on, 10
+  syncDir: string | null // a folder Dropbox, OneDrive or Syncthing copies
+}
+export interface ModItem {
+  id: string; provider: 'thunderstore' | 'gamebanana'; name: string; author?: string; summary?: string; icon?: string
+  version?: string; updatedAt?: number; downloads?: number; likes?: number; nsfw?: boolean; web: string; categories?: string[]
+}
+export interface InstalledMod { id: string; provider: ModItem['provider']; name: string; version: string; icon?: string; web: string; fileId?: string; update?: string; needs?: string[]; enabled: boolean }
+export interface ModQuery { provider?: ModItem['provider']; text?: string; sort?: 'popular' | 'new' | 'updated' | 'rated'; page?: number; nsfw?: boolean }
+export type ModInstallResult = { ok: true } | { ok: false; reason: 'choose'; files: { id: string; name: string; size?: number; note?: string }[] } | { ok: false; reason: 'error'; message: string }
+export interface Entry {
+  savePlaces?: string[] // folders or files the user approved, outside the catalog's own list
+  savesOff?: boolean
+  mods?: InstalledMod[]
+  proton?: string // Linux: which Proton or Wine to use; unset: the best one
+  prefix?: string // Linux: the user's own prefix folder
+  inSteam?: 'launcher' | 'direct'
+}
+export interface RecompsApi {
+  saves(key: string): Promise<SaveState>
+  backupNow(key: string): Promise<SaveBackup | null> // null: nothing changed
+  restoreBackup(key: string, id: string): Promise<{ replaced: number }> // backs up the current saves first
+  deleteBackup(key: string, id: string): Promise<void>
+  pickSavePlace(key: string): Promise<string | null> // asks for a folder and approves it
+  approveSavePlace(key: string, path: string): Promise<void> // one of suggestions
+  removeSavePlace(key: string, path: string): Promise<void>
+  setSavesOff(key: string, off: boolean): Promise<void>
+  resolveSync(key: string, take: 'ours' | 'theirs'): Promise<void>
+  mods(key: string, q: ModQuery): Promise<{ items: ModItem[]; more: boolean }>
+  modInfo(key: string, provider: string, id: string): Promise<{ item: ModItem; body: string; images: string[]; needs: string[] }>
+  installMod(key: string, provider: string, id: string, fileId?: string): Promise<ModInstallResult>
+  removeMod(key: string, provider: string, id: string): Promise<void>
+  toggleMod(key: string, provider: string, id: string, on: boolean): Promise<void>
+  checkMods(key: string): Promise<InstalledMod[]>
+  steamAdd(keys: string[], how: 'launcher' | 'direct'): Promise<{ added: number; waiting: boolean; message?: string }> // waiting: written once Steam closes
+  steamRemove(keys: string[]): Promise<void>
+  desktopShortcut(key: string): Promise<string> // where it was put
+  runners(): Promise<{ path: string; name: string }[]> // Linux: Proton and Wine
+  setRunner(key: string, patch: { proton?: string | null; prefix?: string | null }): Promise<void>
 }
