@@ -1,5 +1,5 @@
 // The port's own setup file (format 1). Data only: nothing in it is ever run from here.
-import { safeJoin } from './logic'
+import { BLOCKED_ENV, safeJoin } from './logic'
 
 export interface PortInput {
   id: string; label: string; help?: string; optional: boolean; kind: 'file' | 'folder' | 'any'
@@ -41,8 +41,8 @@ function env(v: unknown, what: string) {
   const out: Record<string, string> = {}
   for (const [k, value] of Object.entries(object(v, what))) {
     if (!/^[A-Za-z_]\w{0,63}$/.test(k)) throw bad(what)
-    // System and loader names are dropped, as they change which code runs.
-    if (/^(path|pathext|comspec|ld_.*|dyld_.*|node_.*|electron_.*|home|userprofile|appdata|localappdata|temp|tmp|systemroot|windir)$/i.test(k)) continue
+    // System and loader names are dropped.
+    if (BLOCKED_ENV.test(k)) continue
     out[k] = text(value, what)
   }
   return out
@@ -85,9 +85,11 @@ export function parsePortFile(source: string): PortFile {
     const program = list(p.program, 'prepare program').map(x => relative(x, 'prepare program'))
     if (!program.length) throw bad('prepare program')
     const args = texts(p.args, 'prepare args')
+    const vars = env(p.env, 'prepare env')
+    const set = Object.entries(vars).map(([k, v]) => `${k}=${v}`).join(' ')
     setupStep = {
-      program, args, env: env(p.env, 'prepare env'), label: optional(p.label, 'prepare label'),
-      description: `Runs the port's own setup program "${program.join('" or "')}" from its download${args.length ? ` with: ${args.join(' ')}` : ''}.`,
+      program, args, env: vars, label: optional(p.label, 'prepare label'),
+      description: `Runs the port's own setup program "${program.join('" or "')}" from its download${args.length ? ` with: ${args.join(' ')}` : ''}.${set ? ` It sets: ${set}` : ''}`,
     }
   }
   return {
@@ -101,6 +103,25 @@ export function parsePortFile(source: string): PortFile {
 export function exitMessage(port: Pick<PortFile, 'exits'>, code: number): string | null | undefined {
   const m = port.exits[String(code)]
   return m === 'ok' ? null : m
+}
+
+// The last lines an app or setup step printed.
+export function outputTail(fs: typeof import('node:fs'), file: string, lines = 10) {
+  try {
+    const size = fs.statSync(file).size
+    const buffer = Buffer.alloc(Math.min(size, 4000))
+    const fd = fs.openSync(file, 'r')
+    try { fs.readSync(fd, buffer, 0, buffer.length, size - buffer.length) } finally { fs.closeSync(fd) }
+    return buffer.toString('utf8').trim().split(/\r?\n/).slice(-lines).join('\n')
+  } catch { return '' }
+}
+
+// What to tell the user when an app closes; null for a normal close.
+export function exitNotice(name: string, code: number | null, ms: number, exits: Record<string, string>) {
+  if (code === 0 || code === null) return null
+  const said = exitMessage({ exits }, code)
+  if (said !== undefined) return said
+  return ms < 10_000 ? `${name} stopped right after starting (code ${code}).` : null
 }
 
 // Fills {install}, {data}, {config}, {local} and {input:id}. A value with a part that's unknown is left out.

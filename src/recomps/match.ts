@@ -4,24 +4,8 @@ import type { Entry, Game, LibraryFilter, Playlist } from './types'
 export type SortId = 'recent' | 'played' | 'added' | 'installed' | 'updated' | 'playtime' | 'name' | 'game' | 'release' | 'rating' | 'installedFirst'
 export type GroupId = 'none' | 'console' | 'maker' | 'genre'
 
-export function verdictOf(app: Entry['app']) {
-  const n = app?.reviewCount ?? 0
-  if (!n) return ['unrated']
-  const broken = app!.reportBroken ?? 0
-  return broken * 2 > n ? ['broken'] : (broken + (app!.reportIssues ?? 0)) * 3 > n ? ['minor', 'major'] : ['runs']
-}
-
-// The same rule as matchesFilter in electron/recomps/checks.ts (that file needs node); tests compare the two.
-export function matches(e: Entry, f: LibraryFilter) {
-  const any = (want: string[] | undefined, have: (string | undefined)[] | undefined) =>
-    !want?.length || want.some(w => have?.some(h => h?.toLowerCase() === w.toLowerCase()))
-  const text = f.text?.trim().toLowerCase()
-  return (!text || [e.name, e.app?.name, e.app?.projectName].some(n => n?.toLowerCase().includes(text)))
-    && any(f.consoles, e.app?.consoles) && any(f.types, [e.app?.projectType]) && any(f.genres, e.app?.genres)
-    && any(f.formats, e.app?.releaseFormats) && any(f.verdicts, verdictOf(e.app)) && any(f.platforms, e.app?.supportedOS) && any(f.tags, e.tags)
-    && (f.installed === undefined || f.installed === !!e.installed)
-    && (!f.managed || (f.managed === 'catalog') === (e.kind === 'catalog'))
-}
+import { matchesFilter as matches, verdictOf } from './rules'
+export { matches, verdictOf }
 
 // A playlist's library entries, in its own order.
 export function members(p: Playlist, library: Entry[]): Entry[] {

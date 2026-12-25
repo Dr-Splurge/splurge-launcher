@@ -42,7 +42,9 @@ export const guardedFetch = ((url: string, init: { headers?: Record<string, stri
     for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v)
     const empty = [204, 205, 304].includes(res.statusCode!)
     if (empty) res.resume()
-    ok(new Response(empty ? null : Readable.toWeb(res) as unknown as ReadableStream, { status: res.statusCode, headers }))
+    // A status outside 200-599 makes Response throw, and nothing else would catch it here.
+    try { ok(new Response(empty ? null : Readable.toWeb(res) as unknown as ReadableStream, { status: res.statusCode, headers })) }
+    catch (e) { res.destroy(); no(e) }
   }).on('error', no)
 })) as typeof fetch
 
@@ -112,7 +114,8 @@ export function checkSource(s: unknown): Source {
   }
   const { url, host } = parseAddress(`https://${v.host}/${v.repository}`)
   if (host !== v.host) throw new Error('Not a valid source.')
-  return { ...makeSource(v.provider, host, url), ...filter }
+  const identity = typeof v.identity === 'string' && v.identity && v.identity.length <= 200 ? { identity: v.identity } : {}
+  return { ...makeSource(v.provider, host, url), ...filter, ...identity }
 }
 
 // ---- File names ----
@@ -187,6 +190,13 @@ export interface SourceDeps {
 }
 
 class NotFound extends Error {}
+
+// The host's own number for a project and its owner: unlike the name, it isn't passed on.
+function identityOf(info: any) {
+  const id = info?.id ?? info?.uuid
+  const owner = info?.owner?.id ?? info?.owner?.uuid ?? info?.namespace?.id
+  return id === undefined ? undefined : `${id}:${owner ?? ''}`.slice(0, 200)
+}
 
 export function createSources(d: SourceDeps) {
   const hold = new Map<string, number>()
@@ -353,6 +363,8 @@ export function createSources(d: SourceDeps) {
       const info = (await json(source, apiBase(source))).body
       name = str(info?.name, 100) || name
       description = str(info?.description, 1000) || undefined
+      const identity = identityOf(info)
+      if (identity) source.identity = identity
       // Follows renames and moves.
       const full = str(info?.full_name ?? info?.path_with_namespace, 300)
       if (full && full !== source.repository && full.split('/').every(p => SEGMENT.test(p))) {
@@ -381,6 +393,8 @@ export function createSources(d: SourceDeps) {
     }
   }
 
-  return { probe, releases, readme, fetcher: (s: Source) => sourceFetch(s, tokenFor(s), d.fetcher) }
+  const identity = async (s: Source) => s.provider === 'feed' ? undefined : identityOf((await json(s, apiBase(s))).body)
+
+  return { probe, releases, readme, identity, fetcher: (s: Source) => sourceFetch(s, tokenFor(s), d.fetcher) }
 }
 export type Sources = ReturnType<typeof createSources>

@@ -138,6 +138,13 @@ export function createFiles(fs: typeof nodeFs, manifestDir: string, userData: (r
     },
 
     manifest: (key: string) => readJson<Manifest>(manifestFile(key)),
+    // An earlier change to this app's files is still waiting to be undone.
+    pending: (key: string) => !!lstat(journalFile(key)),
+    // The app's folder is now somewhere else.
+    relocate(key: string, dir: string) {
+      const m = readJson<Manifest>(manifestFile(key))
+      if (m) writeJson(manifestFile(key), { ...m, dir })
+    },
     manifests(): [string, Manifest][] {
       let names: string[] = []
       try { names = fs.readdirSync(manifestDir).filter(f => f.endsWith('.json')) } catch {}

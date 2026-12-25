@@ -169,10 +169,11 @@ test('two computers sync, and ask when both changed', async () => {
   assert.equal(a.got('s'), 'from a')
   await a.saves.resolve(a.ctx, 'theirs')
   assert.equal(a.got('s'), 'from b')
-  assert.ok(a.saves.backups(a.ctx).some(x => x.why === 'restore'))
+  assert.ok(a.saves.backups(a.ctx).some(x => x.why === 'sync')) // the copy made when they differed
   a.save('s', 'a again')
   b.save('s', 'b again')
   await b.saves.push(b.ctx)
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'conflict')
   await a.saves.resolve(a.ctx, 'ours')
   assert.equal((await a.saves.sync(a.ctx)).sync, 'same')
   assert.equal((await b.saves.sync(b.ctx)).sync, 'theirs-newer')
@@ -217,4 +218,127 @@ test('suggests folders written to while playing', () => {
   write(path.join(c.app, 'SaveData', 'x'), '1')
   const names = suggest(c.ctx, since, 'Fake Quest', [c.documents]).map(p => path.basename(p)).sort()
   assert.deepEqual(names, ['Fake Quest', 'SaveData', 'Studio'])
+})
+
+const manifests = dir => fs.readdirSync(dir).filter(n => /^\d.*\.json$/.test(n)).sort().map(n => [path.join(dir, n), JSON.parse(read(path.join(dir, n)))])
+
+test('same-named picked folders stay apart, and a backup that reads back wrong is refused', async () => {
+  const c = computer(null, { locations: [] })
+  const one = path.join(c.root, 'one', 'save'), two = path.join(c.root, 'two', 'save')
+  write(path.join(one, 'a'), '1'); write(path.join(two, 'a'), '2')
+  c.ctx.user = [one, two]
+  assert.deepEqual(places(c.ctx).map(p => p.label), ['picked/save', 'picked/save (2)'])
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  write(path.join(one, 'a'), 'x'); write(path.join(two, 'a'), 'y')
+  await c.saves.restore(c.ctx, id)
+  assert.deepEqual([read(path.join(one, 'a')), read(path.join(two, 'a'))], ['1', '2'])
+
+  const small = computer(null, {}, { file: 100, place: 1000, count: 1 }) // reads back at most 4 files
+  small.ctx.locations = [1, 2, 3, 4, 5].map(n => ({ root: 'app', path: `s${n}` }))
+  for (const l of small.ctx.locations) write(path.join(small.app, l.path), l.path)
+  await assert.rejects(small.saves.backup(small.ctx, 'update'), /couldn't be read back/)
+  assert.deepEqual(fs.readdirSync(path.join(small.root, 'backups', 'k')).filter(n => n !== 'computer.json'), [])
+})
+
+test('a damaged newest backup is not taken for a good copy', async () => {
+  const c = computer()
+  c.save('a', 'good')
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  const zip = path.join(c.root, 'backups', 'k', `${id}.zip`)
+  const bytes = fs.readFileSync(zip); bytes[35] ^= 0xff; fs.writeFileSync(zip, bytes)
+  assert.ok((await c.saves.backup(c.ctx, 'update')).made)
+})
+
+test('an older or unrelated push is a conflict, and the copy made before taking it is pruned last', async () => {
+  const sync = temp()
+  const a = computer(sync), b = computer(sync, { keep: 2 })
+  a.save('s', 'v1'); await a.saves.push(a.ctx)
+  await b.saves.beforePlay(b.ctx)
+  a.save('s', 'v2'); await a.saves.push(a.ctx)
+  a.save('s', 'v3'); await a.saves.push(a.ctx)
+  // Two pushes on, still a straight line.
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'theirs-newer')
+  await b.saves.beforePlay(b.ctx)
+  // The folder rolls back to v2: b has v3 and must be asked.
+  const dir = syncFolder(a)
+  const [newest] = manifests(dir).at(-1)
+  fs.rmSync(newest)
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'conflict')
+  // A push without history (an older version of the launcher) is asked about too.
+  for (const [file, m] of manifests(dir)) fs.writeFileSync(file, JSON.stringify({ ...m, parents: undefined }))
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'conflict')
+
+  await b.saves.resolve(b.ctx, 'theirs')
+  for (const v of ['w1', 'w2', 'w3']) { b.save('s', v); await b.saves.backup(b.ctx, 'played') }
+  const kept = b.saves.backups(b.ctx).filter(x => x.from === 'here')
+  assert.deepEqual(kept.map(x => x.why).sort(), ['played', 'restore'])
+})
+
+test('a restore cut off half way is undone on the next start', async t => {
+  const c = computer()
+  c.save('a', 'old a'); c.save('b', 'old b')
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  c.save('a', 'new a'); c.save('b', 'new b')
+  const rename = fs.renameSync
+  // Neither the second file nor the way back works, as if the process died there.
+  const broken = t.mock.method(fs, 'renameSync', (from, to) => {
+    if ((from.endsWith('.splurge-tmp') && path.basename(to) === 'b') || (from.endsWith('.splurge-old') && path.basename(to) === 'a')) throw new Error('gone')
+    return rename(from, to)
+  })
+  await assert.rejects(c.saves.restore(c.ctx, id), /couldn't be put back.*backup made/)
+  broken.mock.restore()
+  assert.equal(c.got('a'), null)
+  createSaves(path.join(c.root, 'backups')).recover()
+  assert.deepEqual([c.got('a'), c.got('b')], ['new a', 'new b'])
+  assert.deepEqual(fs.readdirSync(path.join(c.app, 'saves')).sort(), ['a', 'b'])
+})
+
+test('private files and startup folders are never a save place', () => {
+  const c = computer()
+  for (const p of ['.netrc', '.git-credentials', '.config/gh', '.kube', '.bashrc', 'discord/x', '.config/autostart', 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup'])
+    assert.equal(allowed(c.ctx, path.join(c.root, 'home', p)), false, p)
+})
+
+test('a port keeps saves in its own folder inside the launcher data', async () => {
+  const c = computer(null, { locations: [] })
+  const own = path.join(c.root, 'userdata', 'portdata', 'k')
+  c.ctx.own = own
+  assert.deepEqual(places(c.ctx), [])
+  write(path.join(own, 'slot.sav'), '1')
+  assert.deepEqual(places(c.ctx).map(p => p.label), ['port'])
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  write(path.join(own, 'slot.sav'), '2')
+  await c.saves.restore(c.ctx, id)
+  assert.equal(read(path.join(own, 'slot.sav')), '1')
+  assert.equal(allowed(c.ctx, path.join(c.root, 'userdata', 'portdata', 'other')), false)
+})
+
+test('sources sync under their address; programs of your own say sync is off', async () => {
+  const sync = temp()
+  const a = computer(sync, { key: 'repo-1', syncKey: 'src-x' }), b = computer(sync, { key: 'repo-2', syncKey: 'src-x' })
+  a.save('s', 'A'); await a.saves.push(a.ctx)
+  await b.saves.beforePlay(b.ctx)
+  assert.equal(b.got('s'), 'A')
+  const mine = computer(sync, { syncKey: null })
+  mine.save('s', 'B')
+  const r = await mine.saves.sync(mine.ctx)
+  assert.equal(r.sync, 'off')
+  assert.match(r.warning, /Sync is off/)
+})
+
+test('a shared manifest dated far ahead is ignored, and pushes stay visible', async () => {
+  const sync = temp()
+  const a = computer(sync), b = computer(sync)
+  a.save('s', 'A'); await a.saves.push(a.ctx)
+  const dir = syncFolder(a)
+  const [[file, m]] = manifests(dir)
+  for (const at of [9999999999999, 1e13]) {
+    const id = `${at}-${m.computer}`.slice(0, 22)
+    fs.copyFileSync(file.replace(/json$/, 'zip'), path.join(dir, `${id}.zip`))
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ ...m, id, at }))
+  }
+  b.save('s', 'B'); await b.saves.push(b.ctx)
+  const [newest] = b.saves.backups(a.ctx).filter(x => x.from === 'here')
+  assert.ok(newest.at < Date.now() + 1000)
+  assert.equal((await a.saves.sync(a.ctx)).theirs.computer, b.saves.computer())
 })

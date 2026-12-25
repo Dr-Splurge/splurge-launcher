@@ -222,7 +222,7 @@ export interface RecompsEvents { playlists: Playlist[] }
 
 // ================= Phase 3 =================
 export type Provider = 'github' | 'gitlab' | 'gitea' | 'bitbucket' | 'feed'
-export interface Source { provider: Provider; host: string; repository: string; assetFilter?: string; feedUrl?: string; web: string } // repository: owner/name; web: page to open
+export interface Source { provider: Provider; host: string; repository: string; assetFilter?: string; feedUrl?: string; web: string; identity?: string } // repository: owner/name; web: page to open; identity: the host's id and owner
 export interface RomFolder { path: string; console?: string } // console id from facets; unset: any
 export interface Candidate { path: string; label?: string; match: 'exact' | 'likely' } // exact: a known fingerprint matched
 export interface SetupSlot {
@@ -332,4 +332,31 @@ export interface RecompsApi {
   desktopShortcut(key: string): Promise<string> // where it was put
   runners(): Promise<{ path: string; name: string }[]> // Linux: Proton and Wine
   setRunner(key: string, patch: { proton?: string | null; prefix?: string | null }): Promise<void>
+  stopApp(key: string): Promise<void> // ends the running app and what it started: asks, then forces after 5 s
+}
+
+// ================= Phase 5 =================
+export interface PortSetting { // one switch, choice or slider a port offers in its own setup file
+  id: string; label: string; help?: string; group?: string; advanced?: boolean
+  kind: 'switch' | 'choice' | 'slider' | 'text'
+  options?: { value: string; label: string }[]; min?: number; max?: number; step?: number
+  value: string | number | boolean | null; initial?: string | number | boolean | null
+}
+export interface RecompsSettings {
+  keepDownloads: boolean; keepDownloadsGb: number // off, 50: keep checked downloads so reinstalling works offline
+  musicDir: string | null // the user's own music, played in recomps mode
+}
+export interface RecompsApi {
+  portSettings(key: string): Promise<PortSetting[]> // [] when the port has none
+  setPortSetting(key: string, id: string, value: string | number | boolean): Promise<void>
+  nativeBuild(key: string): Promise<{ version: string } | null> // Linux: a Linux build now exists for an app installed as its Windows build
+  keptDownloads(): Promise<{ bytes: number; files: number }>
+  clearKeptDownloads(): Promise<void>
+  music(): Promise<{ name: string; url: string }[]> // recomps-media: addresses the window can play
+  setBackground(from: { file: string } | { url: string } | null): Promise<void> // picture behind the library
+  background(): Promise<string | null> // data: URL
+  resetSettings(): Promise<RecompsSettings> // choices only; library, saves and apps stay
+  recovered(): Promise<string | null> // a plain message when damaged data was replaced by its backup copy at start
+  shell(): Promise<{ gameMode: boolean; tv: boolean; fullscreen: boolean }> // tv: started with --tv-mode
+  setFullscreen(on: boolean): Promise<void>
 }

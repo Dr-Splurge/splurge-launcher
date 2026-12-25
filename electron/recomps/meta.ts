@@ -47,9 +47,9 @@ export function createMeta(d: Deps) {
     async updateAll() {
       let started = 0
       for (const e of d.store.entries) {
-        if (!e.installed || !e.app || !e.update || e.updateMode === 'pinned' || e.skipVersion === e.update.version || d.isRunning(e.key) || d.installer.busy(e.key)) continue
+        if (!e.installed || !(e.app || e.source) || !e.update || e.updateMode === 'pinned' || e.skipVersion === e.update.version || d.isRunning(e.key) || d.installer.busy(e.key)) continue
         // Not confirmed: anything that would need a yes is left for the user.
-        if ((await d.installer.install(e.app.slug, { releaseId: e.update.releaseId })).ok) started++
+        if ((await d.installer.install(e.app?.slug ?? e.key, { releaseId: e.update.releaseId })).ok) started++
       }
       return started
     },

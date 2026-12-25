@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeShare, encodeShare, fetchImage, imageSize, isPublicAddress, listSlug, matchesFilter } from '../../electron/recomps/checks.ts'
+import { decodeShare, encodeShare, fetchImage, imageSize, isPublicAddress, listSlug } from '../../electron/recomps/checks.ts'
+import { matchesFilter } from '../../src/recomps/rules.ts'
 
 test('list links and short names only', () => {
   assert.equal(listSlug('https://quiverlauncher.com/lists/my-list/'), 'my-list')

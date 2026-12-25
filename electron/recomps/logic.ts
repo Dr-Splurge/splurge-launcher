@@ -9,7 +9,9 @@ const INSTALLER = /\.(msi|flatpak|flatpakref)$|\.msi\.(zip|7z)$|(setup|install)[
 
 // Lower is better; null when this version of the app can't install it.
 export function formatRank(filename: string, computer: Computer): number | null {
-  if (NOT_A_BUILD.test(filename) || INSTALLER.test(filename)) return null
+  if (NOT_A_BUILD.test(filename)) return null
+  // Installers come last: their files are taken out without running them (Windows only).
+  if (INSTALLER.test(filename)) return computer.os === 'windows' && /\.(msi(\.(zip|7z))?|exe)$/i.test(filename) ? 6 : null
   const i = FORMATS.findIndex(r => r.test(filename))
   return i < 0 || (i === 4 && computer.os !== 'linux') ? null : i
 }
@@ -99,6 +101,13 @@ export function safeName(name: string, fallback = 'app') {
   return !clean ? fallback : RESERVED.test(clean) ? `_${clean}` : clean
 }
 
+// Why a file from the user's own source needs a yes. A checksum from the host is enough once the source was confirmed.
+export function sourceReasons(trusted: boolean | undefined, asset: Asset) {
+  const checked = !!sha256Of(asset.checksum)
+  if (trusted && checked) return []
+  return ["You added this source yourself; the catalog hasn't checked it.", ...(checked ? [] : ["There is no checksum for this file, so the download can't be checked."])]
+}
+
 // Is `latest` (the catalog's verified release) worth offering over what's installed?
 export function updateAvailable(installed: { version: string; releasedAt?: number }, latest: { version: string; releasedAt: number; rolling?: boolean }) {
   const newer = installed.releasedAt === undefined || latest.releasedAt > installed.releasedAt
@@ -114,6 +123,9 @@ export function isHttpUrl(url: unknown): url is string {
 export const looksLikeUserData = (rel: string) =>
   /(^|\/)(saves?|savedata|config|configs|settings|user|userdata|profiles?|mods|memcards?|screenshots)\//i.test(rel)
   || /\.(ini|cfg|conf|toml|json|ya?ml|xml|sav|save|srm|eep|eeprom|fla|sra|mpk|state|mcr|mcd|db|dat|txt|bak)$/i.test(rel)
+
+// Names the catalog and port files may not set: they change which code runs.
+export const BLOCKED_ENV = /^(path|pathext|comspec|ld_.*|dyld_.*|node_.*|electron_.*|proton.*|wine.*|steam_.*|home|userprofile|appdata|localappdata|temp|tmp|systemroot|windir|bash_env|env|shell)$/i
 
 export const sha256Of = (checksum?: string) => /^sha256:([0-9a-f]{64})$/i.exec(checksum ?? '')?.[1].toLowerCase()
 

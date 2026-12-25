@@ -57,6 +57,7 @@ export function createArt(d: Deps) {
   }
 
   return {
+    convert,
     drop: (key: string) => fs.rmSync(path.join(root, key), { recursive: true, force: true }),
     methods: {
       async setArt(key: string, slot: ArtSlot, from: any) {

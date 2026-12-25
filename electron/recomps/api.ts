@@ -148,6 +148,8 @@ export function createApi(cacheDir: string, headers: Record<string, string>) {
     },
     releases: (slug: string, cursor?: string) => fetched(slugPath(slug) + '/release-history' + query(cursorPair(cursor)), v => page(v, toRelease)),
     reviews: (slug: string, cursor?: string) => fetched(slugPath(slug) + '/reviews' + query(cursorPair(cursor)), v => page(v, toReview)),
+    // The port's own setup file, as text.
+    setupFile: (slug: string) => fetched(slugPath(slug) + '/setup-file', v => typeof v?.text === 'string' ? v.text as string : ''),
     releaseStatus: (cursor?: string) => fetched('/release-status' + query([['limit', '100'], ...cursorPair(cursor)]), v => page(v, (x: any) => {
       const s = clean(x, { id: 's', catalogId: 's', slug: 's', verified, verifiedPrerelease: verified, checking: { version: 's', releasedAt: 'n', earlyAccess: 'b', prerelease: 'b' }, withdrawn: [{ version: 's', reason: 's' }] })
       return s?.id ? s as Offers & { id: string; catalogId?: string; slug?: string; withdrawn?: { version?: string; reason?: string }[] } : null

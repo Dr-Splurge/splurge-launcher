@@ -119,14 +119,14 @@ export async function download(url: string, file: string, o: DownloadOptions = {
       alive()
       signal.throwIfAborted()
       received += chunk.length
-      if (o.size && received > o.size) throw new Error('The downloaded file is bigger than the catalog says, so it was deleted.')
+      if (o.size && received > o.size) throw new Error('The downloaded file is bigger than listed, so it was deleted.')
       hash.update(chunk)
       await handle.writeFile(chunk)
       o.onProgress?.(received, total)
     }
     if (o.size && received !== o.size) throw new Error('The download is incomplete (wrong size), so it was deleted.')
     const sha256 = hash.digest('hex')
-    if (o.sha256 && sha256 !== o.sha256) throw new Error("The downloaded file doesn't match the catalog's checksum, so it was deleted and not installed.")
+    if (o.sha256 && sha256 !== o.sha256) throw new Error("The downloaded file doesn't match its recorded checksum, so it was deleted and not installed.")
     await handle.close()
     return { sha256, bytes: received }
   } catch (e) {

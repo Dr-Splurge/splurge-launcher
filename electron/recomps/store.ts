@@ -15,7 +15,7 @@ export function createStore(dir: string, defaultAppsDir: string) {
   const data = main ?? read(file + '.bak') ?? { entries: [] }
   let good = !!main // only a readable file may replace the backup
   const entries: Entry[] = data.entries.filter(e => e && typeof e.key === 'string')
-  const settings: RecompsSettings = { appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, ...data.settings }
+  const settings: RecompsSettings = { appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, backups: true, keepBackups: 10, syncDir: null, romFolders: [], easySetup: true, extraAppsDirs: [], portableMarkers: false, setupDone: false, ...data.settings }
 
   return {
     entries,
@@ -29,7 +29,7 @@ export function createStore(dir: string, defaultAppsDir: string) {
     },
     save() {
       fs.mkdirSync(dir, { recursive: true })
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, entries: entries.map(({ running, ...e }) => e), settings }, null, 1))
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, entries: entries.map(({ running, missing, ...e }) => e), settings }, null, 1))
       if (good) fs.copyFileSync(file, file + '.bak')
       fs.renameSync(file + '.tmp', file)
       good = true

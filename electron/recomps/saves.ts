@@ -30,16 +30,25 @@ export interface Ctx {
   release: Record<string, { size: number; hash: string }> // the install manifest, relative to the app folder
   keep: number
   syncDir: string | null
+  syncKey?: string | null // the app's folder in the sync folder; unset: `key`; null: it can't be matched across computers
+  own?: string // the app's own folder inside the launcher's data (a port's {data}): a save place despite `banned`
 }
 export interface Place { label: string; path: string; from: 'catalog' | 'user'; exists: boolean }
 interface FileEntry { place: string; name: string; size: number; sha256: string } // name '' : the place is a file
 interface Manifest {
   format: 1; id: string; key: string; at: number; why: SaveBackup['why']; version?: string; os: string; computer: string
   files: FileEntry[]; zipSize: number; zipSha256: string
+  keep?: boolean // pruned last, like manual ones
+  parents?: string[] // synced only: the contents this push was made on top of, newest first
 }
 
 const PROGRAM = /\.(exe|dll|com|scr|msi|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|pif|reg|sh|so(\.\d+)*|appimage|x86_64|x86|dylib|jar|sys|desktop)$/i
-const SECRET = /(^|\/)(\.ssh|\.gnupg|\.aws|\.password-store|keyrings?|\.mozilla|mozilla\/firefox|google\/chrome|chromium|microsoft\/edge|bravesoftware|opera software|user data|wallets?|electrum|exodus|metamask)(\/|$)|(^|\/)(wallet\.dat|id_(rsa|ed25519|ecdsa)|login data|cookies|logins\.json|key[34]\.db)$/i
+// Folders whose contents the system runs by itself.
+export const STARTUP = /(^|\/)(start menu\/programs\/startup|autostart|\.config\/(systemd|fish|environment\.d|plasma-workspace))(\/|$)/i
+const SECRET = /(^|\/)(\.netrc|_netrc|\.git-credentials|\.gitconfig|\.npmrc|\.pypirc|\.kube|\.docker|\.config\/(gh|git)|github cli|discord(canary|ptb)?|\.(bashrc|bash_profile|bash_login|bash_logout|bash_aliases|profile|zshrc|zprofile|zshenv|zlogin)|\.ssh|\.gnupg|\.aws|\.password-store|keyrings?|\.mozilla|mozilla\/firefox|google\/chrome|chromium|microsoft\/edge|bravesoftware|opera software|user data|wallets?|electrum|exodus|metamask)(\/|$)|(^|\/)(wallet\.dat|id_(rsa|ed25519|ecdsa)|login data|cookies|logins\.json|key[34]\.db)$/i
+const isPrivate = (p: string) => { const s = p.replaceAll('\\', '/'); return SECRET.test(s) || STARTUP.test(s) }
+const HASH = /^[0-9a-f]{64}$/
+const FUTURE = 7 * 864e5 // how far ahead another computer's clock may be
 const ID = /^\d{13}-[0-9a-f]{8}$/
 const isProgramData = (b: Buffer) => b.length > 2 && ((b[0] === 0x4d && b[1] === 0x5a && b.length > 64 && b.readUInt32LE(60) < b.length - 4 && b.toString('latin1', b.readUInt32LE(60), b.readUInt32LE(60) + 2) === 'PE') || b.toString('latin1', 0, 4) === '\x7fELF' || b.toString('latin1', 0, 3) === '#!/')
 
@@ -54,19 +63,22 @@ export function within(outer: string, inner: string) {
 }
 export const contentHash = (files: FileEntry[]) => sha(Buffer.from(JSON.stringify(files.map(f => [f.place, f.name, f.size, f.sha256]).sort())))
 
+const isOwn = (ctx: Ctx, p: string) => !!ctx.own && (within(ctx.own, p) || within(real(ctx.own), p))
+
 // May this folder or file be backed up (and written to)?
 export function allowed(ctx: Ctx, place: string) {
   if (!path.isAbsolute(place)) return false
   for (const p of [path.resolve(place), real(place)]) {
-    if (p === path.parse(p).root || SECRET.test(p.replaceAll('\\', '/'))) return false
+    if (p === path.parse(p).root || isPrivate(p)) return false
     if (ctx.shared.some(s => within(p, s) || within(p, real(s)))) return false
-    if (ctx.banned.some(b => within(b, p) || within(real(b), p) || within(p, b))) return false
+    if (!isOwn(ctx, p) && ctx.banned.some(b => within(b, p) || within(real(b), p) || within(p, b))) return false
   }
   return true
 }
 
 // The same folder is called the same thing on every computer: "<root>/<path>".
 function labelOf(ctx: Ctx, place: string) {
+  if (ctx.own && within(ctx.own, place)) return ['port', path.relative(ctx.own, place).replaceAll('\\', '/')].filter(Boolean).join('/')
   for (const root of ['app', 'documents', 'localData', 'data', 'config', 'home'] as const) {
     const base = ctx.roots[root]
     if (base && within(base, place)) return `${root}/${path.relative(base, place).replaceAll('\\', '/')}`
@@ -82,8 +94,13 @@ export function places(ctx: Ctx): Place[] {
   const out: Place[] = []
   const add = (p: string | null, from: Place['from']) => {
     if (!p || out.length >= MAX_PLACES || !allowed(ctx, p) || out.some(o => within(o.path, p))) return
-    out.push({ label: labelOf(ctx, p), path: p, from, exists: !!lstat(p) })
+    // Two places must never share a label, or a restore would mix them up.
+    const base = labelOf(ctx, p)
+    let label = base
+    for (let n = 2; out.some(o => o.label.toLowerCase() === label.toLowerCase()); n++) label = `${base} (${n})`
+    out.push({ label, path: p, from, exists: !!lstat(p) })
   }
+  if (ctx.own && lstat(ctx.own)) add(ctx.own, 'catalog')
   for (const l of locations(ctx)) {
     const base = ctx.roots[l.root]!
     const parts = partsOf(l.path)
@@ -102,6 +119,7 @@ export function places(ctx: Ctx): Place[] {
 function placeFor(ctx: Ctx, label: string): string | null {
   const known = places(ctx).find(p => p.label === label)
   if (known) return known.path
+  if (label === 'port') return ctx.own && allowed(ctx, ctx.own) ? ctx.own : null
   // A catalog place that doesn't exist here yet, including one matched by a "*".
   for (const l of locations(ctx)) {
     const parts = partsOf(l.path)
@@ -118,7 +136,7 @@ function placeFor(ctx: Ctx, label: string): string | null {
 const fileAt = (place: string, name: string) => name ? safeJoin(place, name) : place
 function refused(ctx: Ctx, full: string) {
   const rel = full.replaceAll('\\', '/')
-  return PROGRAM.test(rel) || SECRET.test(rel) || ctx.banned.some(b => within(b, full))
+  return PROGRAM.test(rel) || isPrivate(rel) || (!isOwn(ctx, full) && ctx.banned.some(b => within(b, full)))
 }
 
 // Reads the current save files. `each` gets every file that belongs in a backup.
@@ -135,7 +153,7 @@ async function collect(ctx: Ctx, limits: Limits, each?: (f: FileEntry, data: Buf
       if (!s) return
       if (s.isSymbolicLink()) return void skipped.push(`${place.label}/${name} (a link)`)
       if (s.isDirectory()) {
-        if (depth > 20 || SECRET.test(full.replaceAll('\\', '/'))) return
+        if (depth > 20 || isPrivate(full)) return
         for (const n of fs.readdirSync(full).sort()) await walk(name ? `${name}/${n}` : n, depth + 1)
         return
       }
@@ -223,7 +241,8 @@ function readManifest(dir: string, id: string, key: string, limits: Limits): Man
     const text = (v: unknown, max: number) => typeof v === 'string' && v.length <= max
     if (m.format !== 1 || m.id !== id || m.key !== key || !Number.isSafeInteger(m.at) || !text(m.os, 20) || !/^[0-9a-f]{8}$/.test(m.computer)
       || !['played', 'update', 'uninstall', 'restore', 'manual', 'sync'].includes(m.why) || (m.version !== undefined && !text(m.version, 200))
-      || !Array.isArray(m.files) || !m.files.length || m.files.length > limits.count * 4) return null
+      || (m.parents !== undefined && !(Array.isArray(m.parents) && m.parents.length <= 50 && m.parents.every(p => HASH.test(p))))
+      || m.at >= 1e13 || !Array.isArray(m.files) || !m.files.length || m.files.length > limits.count * 4) return null
     const sizes = new Map<string, number>()
     const names = new Set<string>()
     for (const f of m.files) {
@@ -231,7 +250,7 @@ function readManifest(dir: string, id: string, key: string, limits: Limits): Man
       // Names are relative, '/' separated and safe on every system.
       if (f.name && (f.name.includes('\\') || safeJoin('/r', f.name) !== `/r/${f.name}`)) return null
       sizes.set(f.place, (sizes.get(f.place) ?? 0) + f.size)
-      names.add(`${f.place}\0${f.name.toLowerCase()}`)
+      names.add(`${f.place}\0${fold(f.name)}`)
     }
     if (names.size !== m.files.length || sizes.size > MAX_PLACES || [...sizes.values()].some(n => n > limits.place)) return null
     const zip = fs.lstatSync(path.join(dir, `${id}.zip`))
@@ -257,14 +276,44 @@ function drop(dir: string, id: string) {
   fs.rmSync(path.join(dir, `${id}.zip`), { force: true })
 }
 
+// ---- The restore journal: what to undo when a restore is cut off ----
+interface Step { target: string; tmp: string; old: string | null; sha256: string }
+const JOURNAL = 'restore.journal'
+
+function undoStep({ target, tmp, old, sha256 }: Step) {
+  if (!lstat(path.dirname(target))) throw new Error("The save folder isn't there.")
+  fs.rmSync(tmp, { force: true })
+  if (old) {
+    if (!lstat(old)) return // never moved aside
+    fs.rmSync(target, { force: true })
+    fs.renameSync(old, target)
+  } else if (lstat(target)?.isFile() && sha(fs.readFileSync(target)) === sha256) fs.rmSync(target)
+}
+
+// False: something couldn't be put back, so the journal stays for another try.
+function undo(steps: Step[], journal: string) {
+  let done = true
+  for (const step of [...steps].reverse()) try { undoStep(step) } catch (e) { done = false; console.error('recomps restore rollback', e) }
+  if (done) fs.rmSync(journal, { force: true })
+  return done
+}
+
+function settle(journal: string) {
+  let lines: string[]
+  try { lines = fs.readFileSync(journal, 'utf8').split('\n') } catch { return true }
+  return undo(lines.flatMap(l => { try { return [JSON.parse(l) as Step] } catch { return [] } }), journal)
+}
+
 export function createSaves(dir: string, limits: Limits = LIMITS) {
   const local = (ctx: Ctx) => path.join(dir, ctx.key)
-  const shared = (ctx: Ctx) => path.join(ctx.syncDir!, 'Splurge Recomps', ctx.key)
+  const shared = (ctx: Ctx) => path.join(ctx.syncDir!, 'Splurge Recomps', syncKey(ctx) ?? ctx.key)
   const readJson = (file: string) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
   function writeJson(file: string, data: unknown) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file + '.tmp', JSON.stringify(data))
-    fs.renameSync(file + '.tmp', file)
+    // A name nobody can plant a link at beforehand.
+    const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify(data), { flag: 'wx' })
+    fs.renameSync(tmp, file)
   }
   // A random label for this computer, never its name.
   function computer(): string {
@@ -273,9 +322,12 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
     if (!/^[0-9a-f]{8}$/.test(id)) writeJson(file, { id: id = randomBytes(4).toString('hex') })
     return id
   }
-  // The last contents this computer and the sync folder agreed on.
-  const base = (ctx: Ctx): string | undefined => readJson(path.join(local(ctx), 'sync-state.json'))?.base
-  const agree = (ctx: Ctx, hash: string) => writeJson(path.join(local(ctx), 'sync-state.json'), { base: hash })
+  // The last contents this computer and the sync folder agreed on, and what those were made on top of.
+  const state = (ctx: Ctx): { base?: string; parents?: string[] } => readJson(path.join(local(ctx), 'sync-state.json')) ?? {}
+  const base = (ctx: Ctx) => state(ctx).base
+  const agree = (ctx: Ctx, hash: string, parents: string[] = []) => writeJson(path.join(local(ctx), 'sync-state.json'), { base: hash, parents })
+  const syncKey = (ctx: Ctx) => ctx.syncKey === undefined ? ctx.key : ctx.syncKey
+  const theirList = (ctx: Ctx) => syncKey(ctx) === null ? [] : list(shared(ctx), syncKey(ctx)!, limits).filter(m => m.at <= Date.now() + FUTURE)
 
   const view = (m: Manifest, from: 'here' | 'sync'): SaveBackup => ({
     id: m.id, key: m.key, at: m.at, why: m.why, version: m.version, os: m.os, computer: m.computer, from,
@@ -285,22 +337,29 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
   function prune(ctx: Ctx, protect: string[]) {
     const all = list(local(ctx), ctx.key, limits)
     const oldest = [...all].reverse().filter(m => !protect.includes(m.id))
-    const order = [...oldest.filter(m => m.why !== 'manual'), ...oldest.filter(m => m.why === 'manual')]
+    const last = (m: Manifest) => m.why === 'manual' || m.keep === true
+    const order = [...oldest.filter(m => !last(m)), ...oldest.filter(last)]
     for (const m of order.slice(0, Math.max(0, all.length - Math.max(1, ctx.keep)))) drop(local(ctx), m.id)
   }
 
   // Zips the current saves. null: there are none, or they are the same as the newest backup.
-  async function backup(ctx: Ctx, why: SaveBackup['why'], protect: string[] = []): Promise<{ made: SaveBackup | null; warning?: string; paths: Set<string> }> {
+  // `copy`: the backup that holds them either way. `keep`: prune it last.
+  async function backup(ctx: Ctx, why: SaveBackup['why'], protect: string[] = [], keep?: boolean): Promise<{ made: SaveBackup | null; copy?: Manifest; warning?: string; paths: Set<string> }> {
     const folder = local(ctx)
     const now = await collect(ctx, limits)
     const newest = list(folder, ctx.key, limits)[0]
-    if (!now.files.length || (newest && contentHash(newest.files) === contentHash(now.files))) return { made: null, warning: now.warning, paths: now.paths }
+    if (!now.files.length) return { made: null, warning: now.warning, paths: now.paths }
+    if (newest && contentHash(newest.files) === contentHash(now.files) && await zipMatches(folder, newest)) {
+      if (keep && !newest.keep) writeJson(path.join(folder, `${newest.id}.json`), { ...newest, keep })
+      return { made: null, copy: newest, warning: now.warning, paths: now.paths }
+    }
 
     fs.mkdirSync(folder, { recursive: true })
     const at = Math.max(Date.now(), (newest?.at ?? 0) + 1)
     const id = `${at}-${computer()}`
     const part = path.join(folder, `${id}.zip.tmp`)
-    const out = await fs.promises.open(part, 'w')
+    fs.rmSync(part, { force: true })
+    const out = await fs.promises.open(part, 'wx')
     const hash = createHash('sha256')
     const central: Buffer[] = []
     const labels: string[] = []
@@ -322,10 +381,15 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
       await write(endRecord(central.length, directory.length, start))
       await out.close()
       fs.renameSync(part, path.join(folder, `${id}.zip`))
-      const m: Manifest = { format: 1, id, key: ctx.key, at, why, version: ctx.version, os: ctx.os, computer: computer(), files: packed.files, zipSize: offset, zipSha256: hash.digest('hex') }
+      const m: Manifest = { format: 1, id, key: ctx.key, at, why, version: ctx.version, os: ctx.os, computer: computer(), files: packed.files, zipSize: offset, zipSha256: hash.digest('hex'), ...(keep ? { keep } : {}) }
       writeJson(path.join(folder, `${id}.json`), m)
+      // One that can't be read back would be invisible, while the caller thinks the saves are safe.
+      if (!readManifest(folder, id, ctx.key, limits)) {
+        drop(folder, id)
+        throw new Error("The backup couldn't be read back (too many files, or names that clash), so it wasn't kept.")
+      }
       prune(ctx, [...protect, id])
-      return { made: view(m, 'here'), warning: packed.warning, paths: packed.paths }
+      return { made: view(m, 'here'), copy: m, warning: packed.warning, paths: packed.paths }
     } catch (e) {
       await out.close().catch(() => {})
       fs.rmSync(part, { force: true })
@@ -340,13 +404,15 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
     return false
   }
 
-  async function apply(ctx: Ctx, folder: string, m: Manifest) {
+  async function apply(ctx: Ctx, folder: string, m: Manifest, keep?: boolean) {
+    const journal = path.join(local(ctx), JOURNAL)
+    if (!settle(journal)) throw new Error("An earlier restore couldn't be undone yet. Close anything using the save folder, then try again.")
     if (!await zipMatches(folder, m)) throw new Error('That backup is damaged.')
     // Check every file before anything is touched.
     await unzip(path.join(folder, `${m.id}.zip`), m, async () => {})
-    const safety = await backup(ctx, 'restore', [m.id])
+    const safety = await backup(ctx, 'restore', [m.id], keep)
     const tag = randomBytes(4).toString('hex')
-    const done: { target: string; old?: string }[] = []
+    const done: Step[] = []
     const unknown = new Set<string>()
     let replaced = 0, unsafe = 0, unsaved = 0
     try {
@@ -363,11 +429,14 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
         }
         fs.mkdirSync(path.dirname(target), { recursive: true })
         const tmp = `${target}.${tag}.splurge-tmp`
-        const old = `${target}.${tag}.splurge-old`
+        const step: Step = { target, tmp, old: here ? `${target}.${tag}.splurge-old` : null, sha256: f.sha256 }
         try {
+          // Written down first, so a restore that is cut off is undone on the next start.
+          fs.mkdirSync(path.dirname(journal), { recursive: true })
+          fs.appendFileSync(journal, JSON.stringify(step) + '\n')
+          done.push(step)
           await fs.promises.writeFile(tmp, data, { flag: 'wx' })
-          if (here) fs.renameSync(target, old)
-          done.push({ target, old: here ? old : undefined })
+          if (step.old) fs.renameSync(target, step.old)
           fs.renameSync(tmp, target)
         } finally {
           fs.rmSync(tmp, { force: true })
@@ -375,14 +444,13 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
         replaced++
       })
     } catch (e: any) {
-      for (const { target, old } of done.reverse()) {
-        try {
-          fs.rmSync(target, { force: true })
-          if (old) fs.renameSync(old, target)
-        } catch (err) { console.error('recomps restore rollback', err) }
+      if (!undo(done, journal)) {
+        const copy = safety.copy ? ` A copy of them from before is the backup made ${new Date(safety.copy.at).toLocaleString()}.` : ''
+        throw new Error(`The restore failed and some saves couldn't be put back.${copy} Close anything using the save folder and restart Splurge to try again.`)
       }
       throw new Error(`The restore failed, so your saves were put back. ${['EBUSY', 'EPERM', 'EACCES'].includes(e.code) ? 'Close anything using the save folder, then try again.' : e.message}`)
     }
+    fs.rmSync(journal, { force: true })
     for (const { old } of done) if (old) try { fs.rmSync(old, { force: true }) } catch {}
 
     const restored = new Set(m.files.flatMap(f => { const p = placeFor(ctx, f.place); const t = p && fileAt(p, f.name); return t ? [fold(t)] : [] }))
@@ -400,12 +468,13 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
   const missing = (ctx: Ctx) => { try { return !fs.statSync(ctx.syncDir!).isDirectory() } catch { return true } }
 
   async function theirsNewest(ctx: Ctx) {
-    for (const m of list(shared(ctx), ctx.key, limits)) if (await zipMatches(shared(ctx), m)) return m
+    for (const m of theirList(ctx)) if (await zipMatches(shared(ctx), m)) return m
     return null
   }
 
   async function sync(ctx: Ctx): Promise<{ sync: SaveState['sync']; theirs?: Manifest; ours?: string; warning?: string }> {
     if (!ctx.syncDir || !places(ctx).length) return { sync: 'off' }
+    if (syncKey(ctx) === null) return { sync: 'off', warning: "Sync is off for this app: a program or folder you added can't be matched to another computer." }
     if (missing(ctx)) return { sync: 'folder-missing' }
     const { files } = await collect(ctx, limits)
     const ours = files.length ? contentHash(files) : undefined
@@ -420,31 +489,39 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
       theirs.os !== ctx.os && !ctx.crossPlatform && `The synced saves come from ${theirs.os === 'linux' ? 'Linux' : 'Windows'} and may not work here.`,
       theirs.files.some(f => !placeFor(ctx, f.place)) && "Some synced saves belong in a folder that isn't approved on this computer.",
     ].filter(Boolean).join(' ') || undefined
-    return { sync: !ours || ours === base(ctx) ? 'theirs-newer' : 'conflict', ours, theirs, warning }
+    // Taken without asking only when they were made on top of what is here. Otherwise the two went their own ways.
+    const follows = ours === base(ctx) && theirs.parents?.includes(ours!)
+    return { sync: !ours || follows ? 'theirs-newer' : 'conflict', ours, theirs, warning }
   }
 
   // Copies the newest backup of the current saves into the sync folder: write under a temporary name, then rename.
-  async function push(ctx: Ctx) {
+  // `over`: synced saves the user chose to replace with these.
+  async function push(ctx: Ctx, over?: string) {
+    if (syncKey(ctx) === null) return
     const { paths } = await backup(ctx, 'sync')
     if (!paths.size) return
     const newest = list(local(ctx), ctx.key, limits)[0]
     if (!newest || missing(ctx)) return
     const to = shared(ctx)
     fs.mkdirSync(to, { recursive: true })
-    const before = list(to, ctx.key, limits)
+    const before = theirList(ctx)
     // It must count as the newest even if another computer's clock runs ahead.
     const at = Math.max(Date.now(), (before[0]?.at ?? 0) + 1)
     const id = `${at}-${computer()}`
-    fs.copyFileSync(path.join(local(ctx), `${newest.id}.zip`), path.join(to, `${id}.zip.tmp`))
-    fs.renameSync(path.join(to, `${id}.zip.tmp`), path.join(to, `${id}.zip`))
-    writeJson(path.join(to, `${id}.json`), { ...newest, id, at, computer: computer() })
+    const part = path.join(to, `${id}.${randomBytes(4).toString('hex')}.tmp`)
+    fs.copyFileSync(path.join(local(ctx), `${newest.id}.zip`), part, fs.constants.COPYFILE_EXCL)
+    fs.renameSync(part, path.join(to, `${id}.zip`))
+    const was = state(ctx)
+    const parents = [...new Set([over, was.base, ...was.parents ?? []].filter((h): h is string => !!h))].slice(0, 50)
+    const { keep, ...rest } = newest
+    writeJson(path.join(to, `${id}.json`), { ...rest, key: syncKey(ctx), id, at, computer: computer(), parents })
     for (const m of before.slice(SYNC_KEEP - 1)) drop(to, m.id)
-    agree(ctx, contentHash(newest.files))
+    agree(ctx, contentHash(newest.files), parents)
   }
 
   async function take(ctx: Ctx, theirs: Manifest) {
-    const r = await apply(ctx, shared(ctx), theirs)
-    agree(ctx, contentHash(theirs.files))
+    const r = await apply(ctx, shared(ctx), theirs, true)
+    agree(ctx, contentHash(theirs.files), theirs.parents)
     return r
   }
 
@@ -456,13 +533,15 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
     // Local backups, and ones other computers left in the sync folder.
     backups(ctx: Ctx): SaveBackup[] {
       const me = computer()
-      const theirs = ctx.syncDir ? list(shared(ctx), ctx.key, limits).filter(m => m.computer !== me) : []
+      const theirs = ctx.syncDir ? theirList(ctx).filter(m => m.computer !== me) : []
       return [...list(local(ctx), ctx.key, limits).map(m => view(m, 'here')), ...theirs.map(m => view(m, 'sync'))].sort((a, b) => b.at - a.at)
     },
     view,
     async restore(ctx: Ctx, id: string) {
-      for (const folder of [local(ctx), ...ctx.syncDir ? [shared(ctx)] : []]) {
-        const m = ID.test(id) && readManifest(folder, id, ctx.key, limits)
+      const folders: [string, string][] = [[local(ctx), ctx.key]]
+      if (ctx.syncDir && syncKey(ctx) !== null) folders.push([shared(ctx), syncKey(ctx)!])
+      for (const [folder, key] of folders) {
+        const m = ID.test(id) && readManifest(folder, id, key, limits)
         if (m) return apply(ctx, folder, m)
       }
       throw new Error("That backup isn't there any more.")
@@ -471,20 +550,33 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
       if (!ID.test(id) || !readManifest(local(ctx), id, ctx.key, limits)) throw new Error("Only backups made on this computer can be deleted.")
       drop(local(ctx), id)
     },
+    // On start: undoes restores that were cut off.
+    recover() {
+      let keys: string[] = []
+      try { keys = fs.readdirSync(dir) } catch {}
+      for (const k of keys) settle(path.join(dir, k, JOURNAL))
+    },
     // Before the app starts. 'differ': the user has to pick. Otherwise newer synced saves are fetched.
     async beforePlay(ctx: Ctx): Promise<{ differ: boolean; warning?: string }> {
       const s = await sync(ctx)
-      if (s.sync === 'same' && s.ours) agree(ctx, s.ours)
+      if (s.sync === 'same' && s.ours && s.ours !== base(ctx)) agree(ctx, s.ours, s.theirs?.parents)
       if (s.sync === 'ours-newer') await push(ctx)
       // Anything doubtful about newer saves is asked, not just taken.
-      if (s.sync === 'conflict' || (s.sync === 'theirs-newer' && s.warning)) return { differ: true, warning: s.warning }
+      if (s.sync === 'conflict' || (s.sync === 'theirs-newer' && s.warning)) {
+        await backup(ctx, 'sync', [], true)
+        return { differ: true, warning: s.warning }
+      }
       if (s.sync === 'theirs-newer') return { differ: false, warning: (await take(ctx, s.theirs!)).warning }
       return { differ: false }
     },
     async resolve(ctx: Ctx, which: 'ours' | 'theirs') {
       if (!ctx.syncDir || missing(ctx)) throw new Error("The sync folder can't be found.")
-      if (which === 'ours') return push(ctx)
+      if (syncKey(ctx) === null) throw new Error("This app's saves can't be synced.")
       const theirs = await theirsNewest(ctx)
+      if (which === 'ours') {
+        await backup(ctx, 'sync', [], true)
+        return push(ctx, theirs ? contentHash(theirs.files) : undefined)
+      }
       if (!theirs) throw new Error('There are no synced saves to take.')
       return (await take(ctx, theirs)).warning
     },

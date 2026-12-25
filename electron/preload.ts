@@ -157,7 +157,7 @@ contextBridge.exposeInMainWorld('recomps', {
     ? ipcRenderer.invoke(`recomps:${method}`, ...args)
     : Promise.reject(new Error('Unknown call')),
   on: (event: string, cb: (data: any) => void) => {
-    if (event !== 'library' && event !== 'jobs' && event !== 'playlists') throw new Error('Unknown event')
+    if (event !== 'library' && event !== 'jobs' && event !== 'playlists' && event !== 'notice') throw new Error('Unknown event')
     const listener = (_: any, name: string, data: any) => { if (name === event) cb(data) }
     ipcRenderer.on('recomps:event', listener)
     return () => ipcRenderer.removeListener('recomps:event', listener)

@@ -3,12 +3,15 @@
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import type { Entry, LauncherInfo, SetupFile, SetupStatus } from '../../src/recomps/types'
-import { safeJoin } from './logic'
+import { BLOCKED_ENV, safeJoin } from './logic'
+import type { PortInput } from './portfile'
+import { STARTUP } from './saves'
 import { extensionsOf, hashFile, n64Chunks, n64Order, withUnpacked, type N64Order, type RomOptions } from './roms'
 
 export type Root = 'app' | 'data' | 'config' | 'localData'
 export interface ApplyOptions extends Omit<RomOptions, 'title' | 'cache'> {
   roots: Record<Root, string>
+  replace?: string // the slot whose new choice replaces the placed file ('*': all); otherwise what is there stays
 }
 export interface Applied {
   args: string[] // positional ones first
@@ -31,8 +34,15 @@ export function setupStatus(launcher: LauncherInfo | undefined, chosen: Entry['s
   }
 }
 
-// Names the catalog may not set: they change which code runs.
-const BLOCKED_ENV = /^(path|pathext|comspec|ld_.*|dyld_.*|node_.*|electron_.*|proton.*|wine.*|steam_.*|home|userprofile|appdata|localappdata|temp|tmp|systemroot|windir|bash_env|env|shell)$/i
+// Adds the port's own inputs that the catalog has no slot for.
+export function withPortInputs(launcher: LauncherInfo | undefined, inputs: PortInput[] = []): LauncherInfo | undefined {
+  const have = new Set(slots(launcher).flatMap(f => [f.id, f.portInput]))
+  const more = inputs.filter(i => !have.has(i.id)).map((i): SetupFile => ({
+    id: i.id, label: i.label, prompt: i.help, required: !i.optional, kind: i.kind === 'folder' ? 'folder' : 'file', destination: i.destination,
+    extensions: i.extensions, contains: i.contains, accepted: i.sha256 ? [{ algo: 'sha256', value: i.sha256 }] : [], portInput: i.id,
+  }))
+  return more.length ? { ...launcher, setupFiles: [...slots(launcher), ...more] } : launcher
+}
 
 // The closest folder that exists must really be inside the root (a link inside the app could point anywhere).
 async function insideRoot(fs: typeof nodeFs, root: string, dest: string) {
@@ -60,8 +70,8 @@ async function backup(fs: typeof nodeFs, file: string) {
   return to
 }
 
-// Puts one file at `dest`; returns where a different file that was there went.
-async function placeFile(source: string, dest: string, canLink: boolean, o: ApplyOptions) {
+// Copies one file to `dest` (never a link, so the app can't change the original); returns where a different file that was there went.
+async function placeFile(source: string, dest: string, o: ApplyOptions) {
   const fs = o.fs ?? nodeFs
   const ext = path.extname(dest).slice(1).toLowerCase()
   let order: N64Order | null = null // set when the copy needs another byte order
@@ -80,28 +90,15 @@ async function placeFile(source: string, dest: string, canLink: boolean, o: Appl
   let kept: string | undefined
   const there = await lstat(fs, dest)
   if (there) {
-    if (there.isFile()) {
-      const [a, b] = [await fs.promises.stat(source), there]
-      const made = order ? part : source
-      // Raw bytes matter here, so hash under a name that isn't turned into big-endian.
-      const same = (!order && a.ino === b.ino && a.dev === b.dev) || ((await fs.promises.stat(made)).size === b.size && await sameBytes(fs, made, dest))
-      if (same) {
-        await fs.promises.rm(part, { force: true })
-        return
-      }
+    const made = order ? part : source
+    if (there.isFile() && (await fs.promises.stat(made)).size === there.size && await sameBytes(fs, made, dest)) {
+      await fs.promises.rm(part, { force: true })
+      return
     }
     kept = await backup(fs, dest)
   }
-  if (order) await fs.promises.rename(part, dest)
-  else {
-    try {
-      if (!canLink) throw new Error('copy')
-      await fs.promises.link(source, dest)
-    } catch {
-      await fs.promises.copyFile(source, part)
-      await fs.promises.rename(part, dest)
-    }
-  }
+  if (!order) await fs.promises.copyFile(source, part)
+  await fs.promises.rename(part, dest)
   return kept
 }
 
@@ -120,7 +117,7 @@ async function sameBytes(fs: typeof nodeFs, a: string, b: string) {
   }
 }
 
-async function placeFolder(source: string, dest: string, o: ApplyOptions, depth = 0) {
+async function placeFolder(source: string, dest: string, o: ApplyOptions, keep: boolean, depth = 0) {
   const fs = o.fs ?? nodeFs
   if (depth > 20) throw new Error('That folder is nested too deeply.')
   o.signal?.throwIfAborted()
@@ -129,8 +126,8 @@ async function placeFolder(source: string, dest: string, o: ApplyOptions, depth 
   await fs.promises.mkdir(dest, { recursive: true })
   for (const e of await fs.promises.readdir(source, { withFileTypes: true })) {
     const from = path.join(source, e.name), to = path.join(dest, e.name)
-    if (e.isDirectory()) await placeFolder(from, to, o, depth + 1)
-    else if (e.isFile()) await placeFile(from, to, true, o) // links are skipped
+    if (e.isDirectory()) await placeFolder(from, to, o, keep, depth + 1)
+    else if (e.isFile() && !(keep && await lstat(fs, to))) await placeFile(from, to, o) // links are skipped
   }
 }
 
@@ -176,21 +173,25 @@ export async function applySetup(launcher: LauncherInfo | undefined, chosen: Ent
     const put = async (file: string) => {
       const root = o.roots[spec.root ?? 'app']
       const dest = root && safeJoin(root, spec.destination || path.basename(file))
-      if (!dest) throw new Error("The catalog's place for this file isn't allowed.")
+      if (!dest || STARTUP.test(dest.replaceAll('\\', '/'))) throw new Error("The catalog's place for this file isn't allowed.")
       await fs.promises.mkdir(root, { recursive: true })
+      // What's already there may have been changed by the app since: only a new choice replaces it.
+      const keep = o.replace !== '*' && o.replace !== spec.id
       if (!await insideRoot(fs, root, dest)) throw new Error("The catalog's place for this file leads outside the app's folders.")
       if (folder) {
         const rel = path.relative(source, dest)
         if (!rel.startsWith('..') && !path.isAbsolute(rel)) throw new Error("That folder holds the app's own folder.")
-        await placeFolder(source, dest, o)
+        await placeFolder(source, dest, o, keep)
         out.placed.push({ id: spec.id, path: dest })
-      } else {
-        // Unpacked copies are temporary, so linking them is as good as moving.
-        const kept = await placeFile(file, dest, true, o)
+      } else if (!keep || !await lstat(fs, dest)) {
+        const kept = await placeFile(file, dest, o)
         out.placed.push({ id: spec.id, path: dest, ...(kept ? { backup: kept } : {}) })
       }
       return dest
     }
+    // Don't unpack a zip again when its file is already in place.
+    const set = zipped && o.replace !== '*' && o.replace !== spec.id && spec.destination && safeJoin(o.roots[spec.root ?? 'app'], spec.destination)
+    if (set && await lstat(fs, set)) return set
     return zipped ? withUnpacked(spec, source, o, put) : put(source)
   }
 }

@@ -1,10 +1,12 @@
 // Saves and sync: the window's calls, and the backups made around playing, updating and uninstalling.
 import { app, dialog, type BrowserWindow } from 'electron'
+import { createHash } from 'node:crypto'
 import fs from 'original-fs'
 import path from 'path'
 import { isLinux } from '../launch'
 import type { Entry, RecompsApi, SaveState } from '../../src/recomps/types'
 import type { Files } from './files'
+import { systemFolders, thisMachine } from './folders'
 import { allowed, createSaves, places, suggest, within, type Ctx } from './saves'
 import type { Store } from './store'
 
@@ -22,42 +24,34 @@ export function createSavesWire(d: Deps) {
   const backupDir = path.join(d.dir, 'backups')
   const saves = createSaves(backupDir)
   const notes = new Map<string, string>() // the last thing worth telling about an app's saves
+  try { saves.recover() } catch (e) { console.error('recomps restore recovery', e) }
 
   // One thing at a time per app.
   const queues = new Map<string, Promise<unknown>>()
+  const pending = new Set<Promise<unknown>>()
   function locked<T>(key: string, job: () => Promise<T>): Promise<T> {
     const next = (queues.get(key) ?? Promise.resolve()).then(job, job)
-    queues.set(key, next.catch(() => {}))
+    const done = next.catch(() => {})
+    queues.set(key, done)
+    pending.add(done)
+    void done.then(() => pending.delete(done))
     return next
   }
-
-  // Folders as a Windows program sees them, for a home folder laid out like a Windows one.
-  const windowsFolders = (home: string, roaming: string, local: string, documents: string) => ({
-    roots: { data: roaming, config: roaming, localData: local, documents, home },
-    likely: [documents, path.join(documents, 'My Games'), path.join(home, 'Saved Games'), roaming, local, path.join(path.dirname(local), 'LocalLow')],
-  })
 
   function folders(entry: Entry) {
     const home = app.getPath('home')
     const documents = app.getPath('documents')
-    const windowsBuild = !isLinux || entry.installed?.assetOs === 'windows'
-    let mine
-    if (!isLinux) mine = windowsFolders(home, app.getPath('appData'), process.env.LOCALAPPDATA || path.join(home, 'AppData/Local'), documents)
-    else if (windowsBuild) {
-      // Inside the Proton prefix the app runs in (see runWithProton).
-      const user = path.join(entry.prefix || path.join(app.getPath('userData'), 'prefixes', `recomps-${entry.key}`), 'pfx/drive_c/users/steamuser')
-      mine = windowsFolders(user, path.join(user, 'AppData/Roaming'), path.join(user, 'AppData/Local'), path.join(user, 'Documents'))
-    } else {
-      const config = process.env.XDG_CONFIG_HOME || path.join(home, '.config')
-      const data = process.env.XDG_DATA_HOME || path.join(home, '.local/share')
-      mine = { roots: { data, config, localData: data, documents, home }, likely: [documents, config, data] }
-    }
+    const mine = systemFolders(thisMachine(app, isLinux), entry)
     const shared = [
       ...Object.values(mine.roots), ...mine.likely, path.dirname(mine.roots.data), home, documents, app.getPath('desktop'), app.getPath('downloads'),
       ...isLinux ? ['.config', '.local', '.local/share', '.var', '.var/app'].map(p => path.join(home, p)) : [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData].filter(Boolean) as string[],
     ]
-    return { ...mine, shared, os: windowsBuild ? 'windows' as const : 'linux' as const }
+    return { ...mine, shared }
   }
+
+  // Catalog apps have the same key everywhere; a source gets one from its address. Others can't be matched.
+  const syncKey = (e: Entry) => e.kind === 'catalog' ? e.key
+    : e.source ? `src-${createHash('sha256').update(`${e.source.host}/${e.source.repository}`.toLowerCase()).digest('hex').slice(0, 16)}` : null
 
   function context(entry: Entry): Ctx & { likely: string[] } {
     const manifest = d.files.manifest(entry.key)
@@ -69,9 +63,9 @@ export function createSavesWire(d: Deps) {
     let banned: string[] = []
     try { banned = fs.readdirSync(userData).filter(n => n !== 'prefixes').map(n => path.join(userData, n)) } catch {}
     return {
-      key: entry.key, version: entry.installed?.version, os, crossPlatform: info?.crossPlatform, likely,
+      key: entry.key, syncKey: syncKey(entry), own: path.join(d.dir, 'portdata', entry.key), version: entry.installed?.version, os, crossPlatform: info?.crossPlatform, likely,
       roots: dir ? { ...roots, app: dir } : roots,
-      shared: [...shared, userData, d.store.settings.appsDir],
+      shared: [...shared, userData, d.store.settings.appsDir, ...d.store.settings.extraAppsDirs],
       banned: [d.dir, ...banned, ...(isLinux ? ['/etc', '/usr'] : [process.env.SystemRoot || 'C:\\Windows'])],
       locations: Array.isArray(info?.locations) ? info.locations : [],
       user: entry.savePlaces ?? [],
@@ -179,6 +173,11 @@ export function createSavesWire(d: Deps) {
 
   return {
     methods,
+    // For quitting: whether anything is being read or written, and when it is done.
+    busy: () => pending.size > 0,
+    drain: () => Promise.all(pending),
+    // Resolves when the backups asked for so far are done.
+    settled: (key: string) => locked(key, async () => {}),
     // false: the user has to choose between two sets of saves. Trouble with the sync folder never stops play.
     beforePlay(key: string): Promise<boolean> {
       const e = d.store.get(key)
@@ -204,7 +203,7 @@ export function createSavesWire(d: Deps) {
           const ctx = context(e)
           if (d.store.settings.backups) note(key, (await saves.backup(ctx, 'played')).warning)
           if ((await saves.sync(ctx)).sync === 'ours-newer') await saves.push(ctx)
-          if (!places(ctx).some(p => p.exists)) {
+          if (!places(ctx).some(p => p.exists && p.path !== ctx.own)) {
             const found = readFound(key)
             const more = suggest(ctx, since, e.app?.name ?? e.name, ctx.likely).filter(s => !found.suggestions.includes(s))
             if (more.length) writeFound(key, { ...found, suggestions: [...more, ...found.suggestions].slice(0, 20) })

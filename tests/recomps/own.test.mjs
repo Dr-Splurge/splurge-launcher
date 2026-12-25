@@ -17,14 +17,14 @@ const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'recomps-'))
 const write = (file, data = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); return file }
 const computer = { os: 'windows', arch: 'x64' }
 
-function world(choose = async () => null) {
+function world(choose = async () => null, over = {}) {
   const dir = temp(), apps = temp(), other = temp()
   const store = createStore(dir, apps)
   store.settings.extraAppsDirs = [other]
   const files = createFiles(fs, path.join(dir, 'manifests'), () => false)
   const need = key => store.get(key)
   const own = createOwn({
-    fs, store, files, computer, choose, need, changed() {}, view: e => e, isRunning: () => false,
+    fs, store, files, computer, choose, need, changed() {}, view: e => e, isRunning: () => false, keepOut: [], sources: {}, ...over,
     installer: { busy: () => false, lock: () => () => {}, choices: () => ({ pre: false }), install: async () => {} },
   })
   return { dir, apps, other, store, files, own, m: own.methods }
@@ -52,15 +52,17 @@ test('installers: a plain build is preferred, and only a real program is accepte
   assert.equal(pickAsset({ assets: [asset('a.msi')] }, undefined, computer).asset.filename, 'a.msi')
   assert.equal(soleInstaller(['readme.txt', 'Game-Setup.exe']), 'Game-Setup.exe')
   assert.equal(soleInstaller(['game.exe', 'setup.exe']), null)
-  const run = async (made, ok = true) => {
+  const run = async (made, ok = true, msiOk = true) => {
     const out = temp(), target = path.join(temp(), 't')
     write(path.join(out, 'x.msi'))
     const tree = d => ({ files: fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).map(f => f.replaceAll('\\', '/')) })
-    return openInstaller({ fs, tree, unpack: async () => null, msi: async (_, to) => { for (const f of made) write(path.join(to, f)); return ok } }, out, target, true, 'https://p')
+    return openInstaller({ fs, tree, unpack: async () => null, msiOk, msi: async (_, to) => { for (const f of made) write(path.join(to, f)); return ok } }, out, target, true, 'https://p')
   }
   assert.ok((await run(['PFiles/App/app.exe', 'x.msi'])).endsWith('App'))
   await assert.rejects(run(['unins000.exe']), /only comes as an installer.*https:\/\/p/)
   await assert.rejects(run(['app.exe'], false), /installer/)
+  // Windows may run steps from the package, so it is never unpacked without a yes.
+  await assert.rejects(run(['app.exe'], true, false), /Windows may run steps/)
 })
 
 test('programs and folders of the user; orphans; moving between apps folders', async () => {
@@ -103,7 +105,7 @@ test('easy setup: needs a file, takes a found copy, markers and several games', 
   const entry = w.store.get('q')
   const wire = createSetupWire({
     fs, dir: w.dir, store: w.store, files: w.files, api: { setupFile: async () => ({ data: '{"format":1,"start":{"args":["--dir","{install}"]}}' }) },
-    roots: { data: temp(), config: temp(), localData: temp() }, usual: [], need: () => entry, changed() {}, isRunning: () => false,
+    roots: () => ({ data: w.dir, config: w.dir, localData: w.dir }), changing: () => false, usual: [], need: () => entry, changed() {}, isRunning: () => false,
     programs: () => ['alpha.exe', 'beta_story.exe'],
   })
   assert.equal(await wire.launch(entry), null)
@@ -121,4 +123,89 @@ test('easy setup: needs a file, takes a found copy, markers and several games', 
   await wire.installed(entry, null)
   assert.deepEqual(entry.games.map(g => g.name), ['Alpha', 'Beta Story'])
   assert.equal(entry.installed.exe, null)
+})
+
+const { checkIdentity } = await import('../../electron/recomps/own.ts')
+const installedIn = (dir, exe = null) => ({ dir, exe, version: '1', os: 'windows', installedAt: 0, checked: true })
+
+test('relocate refuses folders that hold other things, and needs matching contents', async () => {
+  const home = temp(), documents = path.join(home, 'Documents')
+  fs.mkdirSync(documents)
+  let chosen
+  const w = world(async () => chosen, { keepOut: [home, documents] })
+  const folder = await w.m.addFolder('Mine')
+  for (chosen of [home, documents, path.dirname(home), path.parse(home).root, w.apps, w.other]) await assert.rejects(w.m.relocate(folder.key), /own folder/, chosen)
+
+  const dir = path.join(w.apps, 'Game')
+  write(path.join(dir, 'game.exe'), 'real'); write(path.join(dir, 'data.bin'), 'real data')
+  const sha = d => createHash('sha256').update(d).digest('hex')
+  write(path.join(w.dir, 'manifests', 'k.json'), JSON.stringify({ dir, files: { 'game.exe': { size: 4, hash: sha('real') }, 'data.bin': { size: 9, hash: sha('real data') } } }))
+  w.store.entries.push({ key: 'k', kind: 'catalog', name: 'G', addedAt: 0, installed: installedIn(dir, 'game.exe'), savePlaces: [path.join(dir, 'saves'), documents] })
+  chosen = temp()
+  write(path.join(chosen, 'game.exe'), 'another'); write(path.join(chosen, 'data.bin'), 'other')
+  await assert.rejects(w.m.relocate('k'), /doesn't look like/)
+  write(path.join(chosen, 'game.exe'), 'real')
+  assert.equal(await w.m.relocate('k'), true)
+  assert.deepEqual(w.store.get('k').savePlaces, [path.join(chosen, 'saves'), documents])
+})
+
+test('moving: save places follow; only from an apps folder; never into itself; orphans', async () => {
+  const w = world()
+  const folder = await w.m.addFolder('A')
+  write(path.join(folder.folder, 'saves', 's'))
+  folder.savePlaces = [path.join(folder.folder, 'saves')]
+  await w.m.moveApp(folder.key, w.other)
+  assert.deepEqual(folder.savePlaces, [path.join(folder.folder, 'saves')])
+  assert.ok(folder.folder.startsWith(w.other))
+
+  const outside = temp()
+  write(path.join(outside, 'a'))
+  w.store.entries.push({ key: 'out', kind: 'folder', name: 'O', addedAt: 0, folder: outside, installed: installedIn(outside) })
+  await assert.rejects(w.m.moveApp('out', w.apps), /inside one of your apps folders/)
+
+  // An apps folder that is really a link into the app.
+  const link = path.join(temp(), 'link')
+  fs.symlinkSync(path.join(folder.folder, 'saves'), link, 'junction')
+  w.store.settings.extraAppsDirs = [w.other, link]
+  await assert.rejects(w.m.moveApp(folder.key, link), /shares this folder/)
+  assert.ok(fs.existsSync(path.join(folder.folder, 'saves', 's')))
+
+  const nested = path.join(w.apps, 'Holder', 'apps')
+  write(path.join(nested, 'x', 'a'))
+  w.store.settings.extraAppsDirs = [nested]
+  assert.deepEqual((await w.m.orphans()).map(o => o.name), ['x'])
+})
+
+test('a project with a new owner or number loses its yes', async () => {
+  let now = '1:2'
+  const sources = { identity: async () => now }
+  const entry = { source: {}, sourceTrusted: true }
+  assert.equal(await checkIdentity(sources, entry), false) // first seen: recorded
+  assert.equal(await checkIdentity(sources, entry), false)
+  assert.equal(entry.sourceTrusted, true)
+  now = '1:3'
+  assert.equal(await checkIdentity(sources, entry), true)
+  assert.deepEqual([entry.sourceTrusted, entry.source.identity], [false, '1:3'])
+})
+
+test('port inputs are offered; setup step: .exe through Proton, never during an update', async () => {
+  const w = world()
+  const appDir = path.join(w.apps, 'P')
+  write(path.join(appDir, 'prepare.exe'))
+  const entry = { key: 'p', kind: 'catalog', name: 'P', addedAt: 0, installed: installedIn(appDir), app: { slug: 'p' } }
+  const ran = []
+  let changing = false
+  const file = JSON.stringify({ format: 1, inputs: [{ id: 'iso', label: 'Disc' }], prepare: { program: ['prepare.exe'] } })
+  const wire = createSetupWire({
+    fs, dir: w.dir, store: w.store, files: w.files, api: { setupFile: async () => ({ data: file }) }, usual: [], need: () => entry, changed() {},
+    roots: () => ({ data: w.dir, config: w.dir, localData: w.dir }), isRunning: () => false, changing: () => changing, lock: () => () => {},
+    runWindows: (e, program) => { ran.push(path.basename(program)); return { on(name, fn) { if (name === 'exit') setImmediate(fn, 0) } } },
+  })
+  assert.deepEqual((await wire.methods.setup('p')).slots.map(s => [s.id, s.label, s.state]), [['iso', 'Disc', 'missing']])
+  await wire.methods.runSetupStep('p')
+  assert.deepEqual(ran, ['prepare.exe'])
+  const rom = write(path.join(temp(), 'disc.iso'))
+  w.store.settings.romFolders = [{ path: path.dirname(rom) }]
+  changing = true
+  assert.match((await wire.methods.setupUse('p', 'iso', rom)).message, /Close the app/)
 })

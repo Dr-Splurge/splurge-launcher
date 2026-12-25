@@ -1,5 +1,5 @@
 // Recomps and Ports, main process: `recomps:<method>` calls and the `recomps:event` messages.
-import { app, dialog, shell, type BrowserWindow } from 'electron'
+import { app, dialog, safeStorage, shell, type BrowserWindow } from 'electron'
 import path from 'path'
 import originalFs from 'original-fs'
 import type { CatalogApp, Entry, RecompsApi, RecompsEvents, RecompsSettings } from '../../src/recomps/types'
@@ -7,19 +7,31 @@ import { createApi } from './api'
 import { createArt } from './art'
 import { createExtra } from './extra'
 import { createFiles } from './files'
-import { createInstaller } from './install'
+import { systemFolders, thisMachine } from './folders'
+import { runWindows } from './runners'
+import { createMods } from './mods'
+import { createSystem } from './system'
+import { computer, createInstaller } from './install'
 import { inSaveLocation, isHttpUrl, looksLikeUserData, offered, safeName, updateAvailable, type Offers } from './logic'
 import { createMeta } from './meta'
 import { createPlayer } from './play'
 import { createPlaylists } from './playlists'
+import { createSavesWire } from './saves-wire'
 import { createStore } from './store'
+import { extract } from '../installer'
+import { isLinux } from '../launch'
+import { createOwn } from './own'
+import { createSetupWire, type SetupWire } from './setup-wire'
+import { createSources } from './sources'
+import { createTokens } from './tokens'
 
 interface Options {
   handle: (channel: string, fn: (event: any, ...args: any[]) => any) => void
   window: () => BrowserWindow | null
+  headless?: boolean // started just to play one app: no update checks until startChecks()
 }
 
-export function registerRecomps({ handle, window }: Options) {
+export function registerRecomps({ handle, window, headless }: Options) {
   const dir = path.join(app.getPath('userData'), 'recomps')
   const headers = { 'User-Agent': `SplurgeLauncher/${app.getVersion()}`, 'X-Quiver-Client': `splurge-launcher/${app.getVersion()}` }
   const api = createApi(path.join(dir, 'cache'), headers)
@@ -30,7 +42,7 @@ export function registerRecomps({ handle, window }: Options) {
     const w = window()
     if (w && !w.isDestroyed()) w.webContents.send('recomps:event', name, data)
   }
-  const view = (e: Entry): Entry => ({ ...e, running: player.isRunning(e.key) })
+  const view = (e: Entry): Entry => ({ ...e, running: player.isRunning(e.key), missing: own.missing(e) })
   const library = () => store.entries.map(view)
   function changed() {
     try { store.save() } catch (e) { console.error('recomps save', e) }
@@ -43,8 +55,12 @@ export function registerRecomps({ handle, window }: Options) {
     jobsTimer ??= setTimeout(() => { jobsTimer = null; send('jobs', installer.jobs()) }, 250)
   }
 
-  const player = createPlayer(files, store.get, changed, key => installer.changing(key))
-  const installer = createInstaller({ api, store, files, headers, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged })
+  const saves = createSavesWire({ dir, store, files, window, changed, need: key => need(key), idle: entry => idle(entry), isRunning: key => player.isRunning(key) })
+  const tokens = createTokens(path.join(dir, 'tokens.json'), safeStorage)
+  const sources = createSources({ cacheDir: path.join(dir, 'cache', 'sources'), token: tokens.get })
+  let setup: SetupWire
+  const player = createPlayer(files, store.get, changed, key => installer.changing(key), saves, () => setup, path.join(dir, 'logs'), n => send('notice', n))
+  const installer = createInstaller({ api, store, files, sources, headers, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged, beforeUpdate: key => saves.before(key, 'update'), installed: (e, previous) => setup.installed(e, previous) })
 
   // Tidying up after a cut-off run must never stop the app from starting.
   try {
@@ -62,6 +78,23 @@ export function registerRecomps({ handle, window }: Options) {
     if (installer.busy(entry.key)) throw new Error('Wait for its download to finish, or cancel it.')
   }
 
+  // The system's chooser.
+  async function choose(kind: 'file' | 'folder' | 'program') {
+    const r = await dialog.showOpenDialog(window()!, {
+      properties: kind === 'folder' ? ['openDirectory', 'createDirectory'] : ['openFile'],
+      filters: kind === 'program' && !isLinux ? [{ name: 'Programs', extensions: ['exe'] }] : undefined,
+    })
+    return r.canceled ? null : r.filePaths[0] ?? null
+  }
+  setup = createSetupWire({
+    fs: originalFs, dir, api, store, files, choose, need, changed, isRunning: player.isRunning, programs: player.findPrograms,
+    lock: installer.lock, changing: installer.changing, usual: [app.getPath('downloads')], unpack: (a, to) => extract(a, to, ''),
+    roots: e => systemFolders(thisMachine(app, isLinux), e).roots,
+    runWindows: isLinux ? runWindows : undefined,
+  })
+  const own = createOwn({ fs: originalFs, api, store, files, sources, tokens, computer, choose, installer, isRunning: player.isRunning, need, changed, view,
+    keepOut: (['home', 'documents', 'desktop', 'downloads', 'userData'] as const).map(n => app.getPath(n)) })
+
   const extra = createExtra(path.join(dir, 'cache'), headers)
   const playlists = createPlaylists({
     dir, store, extra, libraryChanged: changed, send: list => send('playlists', list),
@@ -69,7 +102,11 @@ export function registerRecomps({ handle, window }: Options) {
   })
   const art = createArt({ dir, api, extra, headers, window, need, changed })
 
+  const mods = createMods({ dir, fs: originalFs, files, headers, need, idle, changed, lock: installer.lock, extract: (a, to) => extract(a, to, '') })
+  const system = createSystem({ dir, headers, need, changed, isRunning: player.isRunning, programs: player.programs, convert: art.convert })
+
   async function checkUpdates() {
+    await own.checkUpdates()
     const installed = store.entries.filter(e => e.kind === 'catalog' && e.installed && e.app)
     if (!installed.length) return
     type Status = Offers & { withdrawn?: { version?: string; reason?: string }[] }
@@ -131,15 +168,22 @@ export function registerRecomps({ handle, window }: Options) {
     games: search => api.games(search),
     facets: () => api.facets(),
     app: slug => api.app(slug),
-    readme: slug => api.readme(slug),
-    releases: (slug, cursor) => api.releases(slug, cursor),
+    readme: slug => { const e = own.sourced(slug); return e ? own.readme(e) : api.readme(slug) },
+    releases: (slug, cursor) => { const e = own.sourced(slug); return e ? own.releases(e) : api.releases(slug, cursor) },
     reviews: (slug, cursor) => api.reviews(slug, cursor),
 
     game: extra.game,
     developer: extra.developer,
     ...playlists.methods,
+    ...saves.methods,
     ...art.methods,
+    ...mods.methods,
+    ...system.methods,
+    stopApp: key => player.stop(need(key).key),
     ...createMeta({ store, installer, isRunning: player.isRunning, need, changed, tagRenamed: playlists.renameTag }),
+
+    ...own.methods,
+    ...setup.methods,
 
     library,
     async add(slug) {
@@ -150,7 +194,9 @@ export function registerRecomps({ handle, window }: Options) {
     async remove(key) {
       const entry = need(key)
       idle(entry)
-      if (entry.installed) throw new Error('Uninstall it first.')
+      // A program or folder of the user's own only leaves the list; its files stay.
+      const theirs = entry.kind === 'local' || entry.kind === 'folder'
+      if (entry.installed && !theirs) throw new Error('Uninstall it first.')
       store.remove(entry.key)
       playlists.drop(entry.key)
       art.drop(entry.key)
@@ -174,6 +220,7 @@ export function registerRecomps({ handle, window }: Options) {
       releaseId: typeof opts?.releaseId === 'string' ? opts.releaseId : undefined,
       assetId: typeof opts?.assetId === 'string' ? opts.assetId : undefined,
       confirmed: opts?.confirmed === true,
+      dir: typeof opts?.dir === 'string' ? opts.dir : undefined,
     }),
     async uninstallInfo(key) {
       const entry = need(key)
@@ -185,8 +232,11 @@ export function registerRecomps({ handle, window }: Options) {
       const entry = need(key)
       idle(entry)
       if (!entry.installed) return
+      if (entry.kind === 'local' || entry.kind === 'folder') throw new Error('Remove it from the list instead; its files stay where they are.')
+      setup.removeMarkers(entry)
       const unlock = installer.lock(entry.key)
       try {
+        await saves.before(entry.key, 'uninstall')
         await files.uninstall(entry.key)
         delete entry.installed
         delete entry.update
@@ -230,10 +280,28 @@ export function registerRecomps({ handle, window }: Options) {
       if (Number.isInteger(patch?.maxDownloads)) s.maxDownloads = Math.min(Math.max(patch.maxDownloads!, 1), 10)
       if (patch?.timing === 'wait' || patch?.timing === 'early') s.timing = patch.timing
       if (typeof patch?.prereleases === 'boolean') s.prereleases = patch.prereleases
+      for (const k of ['easySetup', 'portableMarkers', 'setupDone'] as const) if (typeof patch?.[k] === 'boolean') s[k] = patch[k]!
+      if (patch?.extraAppsDirs !== undefined) {
+        const list = patch.extraAppsDirs
+        if (!Array.isArray(list) || list.length > 20 || !list.every(d => typeof d === 'string' && path.isAbsolute(d) && path.parse(d).root !== path.resolve(d))) throw new Error('Pick folders (not whole drives).')
+        s.extraAppsDirs = list.map(d => path.resolve(d))
+      }
+      if (patch?.romFolders !== undefined) {
+        const list = patch.romFolders
+        if (!Array.isArray(list) || list.length > 100 || !list.every(f => typeof f?.path === 'string' && path.isAbsolute(f.path))) throw new Error('Those game file folders are not valid.')
+        s.romFolders = list.map(f => ({ path: path.resolve(f.path), ...(typeof f.console === 'string' && f.console ? { console: f.console.slice(0, 60) } : {}) }))
+      }
       if (patch?.ui !== undefined) {
         const json = JSON.stringify(patch.ui)
         if (!json?.startsWith('{') || Buffer.byteLength(json) > 200 * 1024) throw new Error("Those window settings can't be saved (200 KB at most).")
         s.ui = JSON.parse(json)
+      }
+      if (typeof patch?.backups === 'boolean') s.backups = patch.backups
+      if (Number.isInteger(patch?.keepBackups)) s.keepBackups = Math.min(Math.max(patch.keepBackups!, 1), 100)
+      if (patch?.syncDir !== undefined) {
+        const to = patch.syncDir
+        if (to !== null && (typeof to !== 'string' || !path.isAbsolute(to) || path.parse(to).root === path.resolve(to))) throw new Error('Pick a folder (not a whole drive).')
+        s.syncDir = to && path.resolve(to)
       }
       store.save()
       return { ...s }
@@ -250,10 +318,35 @@ export function registerRecomps({ handle, window }: Options) {
   for (const [name, fn] of Object.entries(methods)) handle(`recomps:${name}`, (_, ...args) => (fn as (...a: any[]) => any)(...args))
 
   const check = () => checkUpdates().catch(e => console.error('recomps update check', e))
-  setTimeout(check, 5000)
-  setInterval(check, 6 * 60 * 60 * 1000)
-  app.on('before-quit', () => {
+  let checking = false
+  function startChecks() {
+    if (checking) return
+    checking = true
+    system.flush()
+    setTimeout(check, 5000)
+    setInterval(check, 6 * 60 * 60 * 1000)
+  }
+  if (!headless) startChecks()
+  // Saves being written or put back get a few seconds; a restore cut off after that is undone on the next start.
+  let waited = false
+  app.on('before-quit', event => {
     player.flush()
     try { store.save() } catch {}
+    if (waited || !saves.busy()) return
+    event.preventDefault()
+    waited = true
+    Promise.race([saves.drain(), new Promise(done => setTimeout(done, 5000))]).then(() => app.quit())
   })
+
+  return {
+    startChecks,
+    // For `--recomp <key>`. `route`: the page to show when it couldn't just start.
+    async open(key: string) {
+      const entry = store.get(key)
+      const result = entry ? await player.play(key) : null
+      if (result?.ok) return { ok: true as const, closed: player.closed(key).then(() => saves.settled(key)) }
+      if (result?.reason === 'error') setTimeout(() => send('notice', { key, message: result.message }), 2000)
+      return { ok: false as const, route: entry?.app ? `/recomps/app/${entry.app.slug}` : '/recomps/library' }
+    },
+  }
 }

@@ -17,6 +17,7 @@ import { launch, isLinux, onDeck, listProtons } from './launch'
 import { ModManager, type ModQuery } from './mod-manager'
 import { initUpdater } from './updater'
 import { registerRecomps } from './recomps'
+import { recompArg } from './recomps/shortcuts'
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -84,13 +85,33 @@ const openModLink = (url: string) => {
   })).response === 0
   modManager.handleLink(url, send, ask).catch(e => send(null, `Mod install failed: ${e.message}`))
 }
-if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock()) app.exit(0)
-app.on('second-instance', (_, argv) => {
+// Recomps shortcuts start the app as `--recomp <key>`. The key is passed along separately, as Chromium reorders arguments.
+const recompKey = recompArg(process.argv)
+if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock({ recomp: recompKey })) app.exit(0)
+let recomps: ReturnType<typeof registerRecomps> | undefined
+let startUi: (() => void) | undefined // opens the window, when this copy was started without one
+app.on('second-instance', (_, argv, _cwd, data) => {
+  const key = (data as { recomp?: string | null } | null)?.recomp
+  if (key && recomps) return void playRecomp(key)
   const link = linkIn(argv)
+  if (!mainWindow) startUi?.()
   if (link && modManager) openModLink(link)
   mainWindow?.show()
   mainWindow?.focus()
 })
+
+// Plays a library app; the window only comes up when a question needs answering.
+async function playRecomp(key: string) {
+  const result = await recomps!.open(key)
+  if (result.ok) return result.closed
+  if (!mainWindow) startUi?.()
+  const win = mainWindow!
+  const go = () => win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(result.route)}`)
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', go)
+  else go()
+  win.show()
+  win.focus()
+}
 
 // Electron says yes to every permission unless told otherwise: camera, location, opening other programs...
 // Websites only get what their pages need to work (human checks use storage-access).
@@ -112,6 +133,8 @@ app.whenReady().then(async () => {
     return launch(game.exe_path, game.id, () => app.quit(), game.launch_options, game.proton)
       .then(() => { if (!isLinux) app.quit() }, () => app.quit())
   }
+  startUi = () => {
+  startUi = undefined
   downloadManager = new DownloadManager(db)
   modManager = new ModManager(db, app.getPath('userData'))
   scraperRegistry = new ScraperRegistry()
@@ -133,7 +156,8 @@ app.whenReady().then(async () => {
   if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
   initUpdater(mainWindow!, handle)
-  registerRecomps({ handle, window: () => mainWindow })
+  if (recomps) recomps.startChecks()
+  else recomps = registerRecomps({ handle, window: () => mainWindow })
   refreshFmhy()
   catalog.refreshAll()
   features.refresh()
@@ -144,6 +168,12 @@ app.whenReady().then(async () => {
     features.refresh()
     genres.refresh()
   }, 60 * 60 * 1000)
+  }
+  if (!recompKey) return startUi()
+  recomps = registerRecomps({ handle, window: () => mainWindow, headless: true })
+  await playRecomp(recompKey)
+  // Still without a window once it has closed: nothing is left to do.
+  if (!mainWindow) app.quit()
 })
 
 app.on('window-all-closed', () => {

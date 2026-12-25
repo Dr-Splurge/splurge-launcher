@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import './ts-resolve.mjs'
 
 const { matches, members, sortEntries, groupEntries, stackByGame, bestPort, portName, releaseTime } = await import('../../src/recomps/match.ts')
-const { matchesFilter } = await import('../../electron/recomps/checks.ts')
+const { matchesFilter } = await import('../../src/recomps/rules.ts')
 
 const app = (projectName, more = {}) => ({ slug: projectName, name: 'Game', projectName, ...more })
 const entry = (key, more = {}) => ({ key, kind: 'catalog', name: 'Game', addedAt: 1, app: app(key), ...more })

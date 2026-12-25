@@ -121,3 +121,20 @@ test('feed: ISO or unix times, sha256, only https files', async () => {
   const [two, one] = await s.releases(source)
   assert.deepEqual([two.prerelease, one.releasedAt, one.assets.length, one.assets[0].checksum], [true, 1700000000000, 1, `sha256:${hex}`])
 })
+
+test('a status Response cannot hold is an error, not a crash', async t => {
+  const https = (await import('node:https')).default
+  t.mock.method(https, 'get', (url, options, done) => { setImmediate(done, { statusCode: 999, headers: {}, resume() {}, destroy() {}, on() {}, pipe() {}, once() {}, readableEnded: false }); return { on() {} } })
+  await assert.rejects(guardedFetch('https://example.com/x'))
+})
+
+test('the host number and owner of a project are kept', async () => {
+  const { s } = sources({
+    'https://api.github.com/repos/o/r': () => json({ id: 5, owner: { id: 9 }, name: 'r', full_name: 'o/r' }),
+    'https://api.github.com/repos/o/r/releases?per_page=50': () => json([ghRelease]),
+  })
+  const { source } = await s.probe('https://github.com/o/r')
+  assert.equal(source.identity, '5:9')
+  assert.equal(checkSource(source).identity, '5:9')
+  assert.equal(await s.identity(source), '5:9')
+})
