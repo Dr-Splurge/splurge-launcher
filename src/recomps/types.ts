@@ -33,6 +33,7 @@ export interface CatalogApp {
   recommended?: number; reviewCount?: number; reportIssues?: number; reportMinor?: number; reportBroken?: number
   addedAt?: number; changedAt?: number; lastReleaseAt?: number; lastReleaseVersion?: string
   verified?: { version: string; releasedAt: number; prerelease: boolean; pinned: boolean; rolling?: boolean }
+  verifiedPrerelease?: CatalogApp['verified'] // newer than verified
 }
 export interface Scan { verdict: 'clean' | 'warning' | 'flagged' | 'pending' | 'missing'; reason?: string; url?: string }
 export interface Asset {
@@ -50,7 +51,10 @@ export interface AppDetail {
   entry: CatalogApp
   project?: { provider?: string; host?: string; repository?: string; website?: string }
   games?: Game[]
-  checking?: { version: string; releasedAt: number; checkEndsAt?: number; reasons?: string[]; earlyAccess: boolean }
+  checking?: {
+    version: string; releasedAt: number; checkEndsAt?: number; reasons?: string[]; earlyAccess: boolean; prerelease?: boolean
+    release?: Pick<Release, 'releaseId' | 'version' | 'assets' | 'installationOverride'> // only with earlyAccess
+  }
   withdrawn?: { version: string; reason?: string; at?: number }[]
   developerBadges?: { trusted: boolean; verified: boolean }
 }
@@ -85,6 +89,9 @@ export interface Installed {
   version: string; releaseId?: string; assetName?: string; os: 'windows' | 'linux'
   dir: string; exe?: string | null // exe: chosen program, relative to dir; empty means ask
   installedAt: number
+  releasedAt?: number // of the installed release, to tell whether another one is newer
+  assetOs?: string // which system's build it is
+  early?: boolean // installed before the catalog's check had finished
   checked: boolean // the download matched a recorded checksum
 }
 export interface Entry {
@@ -121,9 +128,9 @@ export interface InstallOptions {
 export type InstallResult =
   | { ok: true; jobId: string }
   | { ok: false; reason: 'choose'; assets: Asset[] } // several files fit: ask, then call again with assetId
-  | { ok: false; reason: 'confirm'; message: string } // ask, then call again with confirmed: true
+  | { ok: false; reason: 'confirm'; message: string; releaseId: string; assetId: string } // ask, then call again with these two and confirmed: true
   | { ok: false; reason: 'error'; message: string }
-export type PlayResult = { ok: true } | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
+export type PlayResult = { ok: true } | { ok: false; reason: 'needs-file' } /* see setup(key) */ | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
 
 export interface RecompsApi {
   // Catalog
@@ -163,4 +170,102 @@ export interface RecompsApi {
 export interface RecompsEvents {
   library: Entry[] // the whole library, after any change
   jobs: Job[] // all jobs, at most about 4 times a second
+}
+
+// ================= Phase 2 (these merge into the interfaces above) =================
+export type ArtSlot = 'cover' | 'hero' | 'logo' | 'icon'
+export interface Entry {
+  tags?: string[] // the user's own, up to 20 of 50 characters
+  hidden?: boolean // hidden from the library
+  art?: Partial<Record<ArtSlot, number>> // the user's own pictures; the number changes when the picture does. Read with artData()
+  prereleases?: boolean // unset: follow the setting
+  timing?: 'wait' | 'early' // unset: follow the setting
+}
+export interface RecompsSettings {
+  timing: 'wait' | 'early' // wait: only releases past the catalog's 48 hour check. early: also checked early-access ones
+  prereleases: boolean
+  ui: Record<string, unknown> // window-side choices (layout, sort, shelves, hidden from Discover...). Up to 200 KB, stored as is
+}
+export interface LibraryFilter {
+  text?: string; consoles?: string[]; types?: string[]; genres?: string[]; formats?: string[]; verdicts?: string[]
+  platforms?: string[]; tags?: string[]; installed?: boolean; managed?: 'catalog' | 'user'
+}
+export interface FollowedItem { app?: CatalogApp; custom?: { provider: string; repository: string; name: string; assetFilter?: string }; url?: string }
+export interface Playlist {
+  id: string; name: string; description?: string
+  kind: 'manual' | 'smart' | 'followed'
+  keys: string[] // library entries, in order (for smart: extra hand-picked ones)
+  filter?: LibraryFilter // smart
+  slug?: string; owner?: string; items?: FollowedItem[]; unavailable?: number; checkedAt?: number // followed
+}
+export interface RecompsApi {
+  game(slug: string): Promise<Fetched<{ game: Game; apps: CatalogApp[] }>>
+  developer(key: string): Promise<Fetched<Record<string, unknown>>>
+  setMeta(key: string, patch: Pick<Partial<Entry>, 'tags' | 'hidden' | 'prereleases' | 'timing'>): Promise<void>
+  renameTag(from: string, to: string | null): Promise<void> // null deletes it everywhere
+  playlists(): Promise<Playlist[]> // in the user's order
+  savePlaylist(p: Pick<Playlist, 'name' | 'kind' | 'keys'> & Partial<Playlist>): Promise<Playlist> // no id: new
+  deletePlaylist(id: string): Promise<void>
+  orderPlaylists(ids: string[]): Promise<void>
+  followList(link: string): Promise<Playlist> // a quiverlauncher.com list link or its short name
+  refreshLists(): Promise<void> // followed lists older than an hour
+  sharePlaylist(id: string): Promise<string> // a text code the user can paste to a friend
+  importPlaylist(code: string): Promise<{ playlist: Playlist; missing: number }> // adds the catalog apps to the library
+  setArt(key: string, slot: ArtSlot, from: { file: string } | { url: string } | null): Promise<void> // null: back to normal
+  pickImage(): Promise<string | null>
+  artData(key: string, slot: ArtSlot): Promise<string | null> // data: URL
+  artSearch(text: string, slot: ArtSlot): Promise<{ url: string; from: string }[]>
+  updateAll(): Promise<number> // how many were started
+  moveJob(id: string, by: number): Promise<void> // among queued ones
+}
+export interface RecompsEvents { playlists: Playlist[] }
+
+// ================= Phase 3 =================
+export type Provider = 'github' | 'gitlab' | 'gitea' | 'bitbucket' | 'feed'
+export interface Source { provider: Provider; host: string; repository: string; assetFilter?: string; feedUrl?: string; web: string } // repository: owner/name; web: page to open
+export interface RomFolder { path: string; console?: string } // console id from facets; unset: any
+export interface Candidate { path: string; label?: string; match: 'exact' | 'likely' } // exact: a known fingerprint matched
+export interface SetupSlot {
+  id: string; label: string; prompt?: string; required: boolean; kind: 'file' | 'folder'; extensions: string[]
+  state: 'missing' | 'ready' | 'skipped'; using?: string // the user's copy
+}
+export interface SetupStatus { slots: SetupSlot[]; off: boolean } // off: the user turned easy setup off for this app
+export interface Entry {
+  source?: Source // kind 'repo'
+  program?: string // kind 'local': full path of a program that stays where it is
+  folder?: string // kind 'folder': the folder the user fills
+  setup?: Record<string, { path?: string; skipped?: boolean }>
+  setupOff?: boolean
+  markers?: string[] // marker files such as portable.txt the user wants beside the program
+  games?: { name: string; exe: string }[] // several games in one download
+}
+export interface RecompsSettings {
+  romFolders: RomFolder[]
+  easySetup: boolean
+  extraAppsDirs: string[] // other folders apps may be installed in; appsDir is the default one
+  portableMarkers: boolean // make the catalog's marker files (portable.txt...) on install
+  setupDone: boolean // first-run questions answered or skipped
+}
+export interface InstallOptions { dir?: string } // one of appsDir / extraAppsDirs
+export interface RecompsApi {
+  probeSource(url: string, provider?: Provider): Promise<{ source: Source; name: string; description?: string; catalog: CatalogApp[]; files: string[] }> // catalog: the same project already listed
+  addSource(source: Source, name: string): Promise<Entry>
+  addProgram(path: string, name: string): Promise<Entry>
+  pickProgram(): Promise<string | null>
+  addFolder(name: string): Promise<Entry> // makes an empty folder for the user to fill
+  setSource(key: string, assetFilter: string | null): Promise<void>
+  tokens(): Promise<string[]> // hosts that have one, never the token itself
+  setToken(host: string, token: string | null): Promise<void>
+  setup(key: string): Promise<SetupStatus>
+  setupFind(key: string, slotId: string): Promise<Candidate[]> // looks in the ROM folders
+  setupPick(key: string, slotId: string): Promise<string | null> // file or folder chooser
+  setupUse(key: string, slotId: string, path: string): Promise<{ ok: true; label?: string } | { ok: false; message: string }> // path from setupFind or setupPick
+  setupSkip(key: string, slotId: string, skipped: boolean): Promise<void>
+  setSetupOff(key: string, off: boolean): Promise<void>
+  setMarkers(key: string, names: string[]): Promise<void>
+  setVersion(key: string, version: string): Promise<void> // a copy the user added by hand
+  orphans(): Promise<{ dir: string; name: string }[]> // app folders not in the library
+  adoptOrphan(dir: string, name: string): Promise<Entry>
+  moveApp(key: string, dir: string): Promise<void> // to another apps folder
+  relocate(key: string): Promise<boolean> // the user points at a folder that was moved
 }

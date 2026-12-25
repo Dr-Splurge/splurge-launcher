@@ -1,0 +1,43 @@
+import { useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { canInstall, jobFraction, jobLabel } from '../format'
+import { hasUpdate, jobFor, useStore } from '../store'
+import { install, play, run } from '../actions'
+import { recomps } from '../api'
+import { Button, Progress } from './ui'
+import type { CatalogApp, Entry } from '../types'
+
+// The one button that fits where this app is now: Get, progress, Play, Update or Running.
+export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?: Entry; slug: string; full?: boolean }) {
+  const { jobs } = useStore()
+  const navigate = useNavigate()
+  const busy = useRef(false) // not `disabled`: that would drop the focus before a question can give it back
+  const job = jobFor(jobs, entry?.key ?? app?.catalogId)
+  const size = full ? 'min-w-[11rem] py-3 text-base' : 'w-full !py-1.5 !text-xs'
+  const once = (work: () => Promise<unknown>) => async () => {
+    if (busy.current) return
+    busy.current = true
+    try { await work() } finally { busy.current = false }
+  }
+
+  if (job) return (
+    <div className={full ? 'flex items-center gap-3' : ''}>
+      <div className={full ? 'w-56' : ''}>
+        {full ? <p className="mb-1 text-sm">{job.kind === 'update' ? 'Updating' : 'Installing'} · {jobLabel(job)}</p>
+          : <button onClick={() => navigate(`/recomps/app/${slug}`)} className="mb-1 block w-full rounded text-left text-xs text-gray-300">{jobLabel(job)}</button>}
+        <Progress value={jobFraction(job)} />
+      </div>
+      {full && <Button onClick={() => run(recomps.cancelJob(job.id))}>Cancel</Button>}
+    </div>
+  )
+  if (entry?.installed) {
+    if (entry.running) return <Button className={size} disabled>Running</Button>
+    if (hasUpdate(entry)) return <Button kind="go" className={size} onClick={once(() => install(slug, { releaseId: entry.update!.releaseId }))}>Update</Button>
+    return <Button kind="primary" className={size} onClick={once(() => play(entry.key))}>Play</Button>
+  }
+  if (!full && entry) return <Button className={size} onClick={() => navigate(`/recomps/app/${slug}`)}>In library</Button>
+  if (!canInstall(app)) return entry
+    ? <Button className={size} disabled>Not for this computer</Button>
+    : <Button className={size} onClick={once(() => run(recomps.add(slug)))}>Add to library</Button>
+  return <Button kind={full ? 'go' : 'plain'} className={size} onClick={once(() => install(slug))}>Get</Button>
+}

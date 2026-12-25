@@ -1,0 +1,56 @@
+import type { CatalogApp, Entry, Job, Os } from './types'
+
+export const thisOs = (): 'windows' | 'linux' => (window.api?.deck || /Linux/.test(navigator.userAgent) ? 'linux' : 'windows')
+// Linux can run Windows builds through Wine. Unknown is left for the main process to decide.
+export const canInstall = (app?: CatalogApp) =>
+  !app?.supportedOS?.length || app.supportedOS.some(o => o === thisOs() || o === 'unknown' || (thisOs() === 'linux' && o === 'windows'))
+
+export const osName: Record<Os, string> = { windows: 'Windows', linux: 'Linux', macos: 'macOS', android: 'Android', ios: 'iOS', unknown: 'Other' }
+export const typeName: Record<string, string> = { port: 'Port', tool: 'Tool', emulator: 'Emulator', game: 'Game' }
+export const aiName = (level?: string) => (level === 'generated' ? 'AI generated' : level === 'assisted' ? 'AI assisted' : null)
+export const words = (s: string) => s.split('-').map(w => (w === 'rpg' ? 'RPG' : w[0].toUpperCase() + w.slice(1))).join(' ')
+
+export function bytes(n: number) {
+  if (!n) return '0 MB'
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`
+  return `${Math.max(0.1, n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB`
+}
+
+export function ago(ms?: number) {
+  if (!ms) return ''
+  const days = Math.floor((Date.now() - ms) / 86400000)
+  if (days < 1) return 'today'
+  if (days < 2) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
+  if (days < 730) return `${Math.floor(days / 30)} months ago`
+  return `${Math.floor(days / 365)} years ago`
+}
+export const date = (ms?: number) => (ms ? new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '')
+export const playtime = (ms?: number) => {
+  if (!ms) return 'Not played yet'
+  const min = Math.round(ms / 60000)
+  return min < 60 ? `${min} min` : `${(min / 60).toFixed(1)} hours`
+}
+
+export function verdict(app: CatalogApp): { text: string; color: string } {
+  const n = app.reviewCount ?? 0
+  if (!n) return { text: 'No player reports yet', color: 'text-muted' }
+  const players = `${n} player${n > 1 ? 's' : ''}`
+  const broken = app.reportBroken ?? 0
+  const trouble = broken + (app.reportIssues ?? 0)
+  if (broken * 2 > n) return { text: `Not working · ${players}`, color: 'text-red-400' }
+  if (trouble * 3 > n) return { text: `Has problems · ${players}`, color: 'text-amber-300' }
+  return { text: `Runs well · ${players}`, color: 'text-emerald-400' }
+}
+
+// The catalog's `name` is usually the game; `projectName` is the port. A name the user chose wins.
+export const portName = (e: Entry) => (e.app && e.name === e.app.name ? e.app.projectName : e.name)
+export const artFor = (app?: CatalogApp) => [app?.libraryArt?.capsule, app?.games?.[0]?.art, app?.artwork]
+export const heroFor = (app?: CatalogApp) => [app?.libraryArt?.hero, app?.libraryArt?.header, app?.artwork]
+export const installedWhen = (e: Entry) => e.lastPlayed ?? e.installed?.installedAt ?? e.addedAt
+
+export const jobLabel = (j: Job) =>
+  j.state === 'queued' ? 'Waiting' : j.state === 'checking' ? 'Checking' : j.state === 'unpacking' ? 'Unpacking'
+  : j.total ? `${Math.floor((j.received / j.total) * 100)}%` : bytes(j.received)
+export const jobFraction = (j: Job) => (j.state === 'checking' || j.state === 'unpacking' ? 1 : j.total ? Math.min(1, j.received / j.total) : 0)
