@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { errorText, recomps } from '../api'
 import { aiName, osName, thisOs, typeName, words } from '../format'
-import { entryFor, useStore } from '../store'
-import { AppCard, gridClass } from '../components/AppCard'
+import { entryFor, setDiscover, useStore } from '../store'
+import { discoverDefaults, groupByGame, visible } from '../discover'
+import { appPlaylists, hideApp, Toggle } from '../components/menus'
+import { run } from '../actions'
+import { Front } from './discover/Front'
+import { AppCard, gridClass, useOpenApp } from '../components/AppCard'
 import { useKeptPlace } from '../components/useKeptPlace'
 import { Art, Button, Credit, Empty, Failed, Offline, Spinner } from '../components/ui'
 import { SearchIcon } from '../components/Icons'
-import type { AppQuery, CatalogApp, Facets, Game } from '../types'
+import type { AppQuery, CatalogApp, Entry, Facets, Game } from '../types'
 
 const sorts = { added: 'Newest', updated: 'Recently updated', rating: 'Top rated', name: 'Name' } as const
 const genres = ['action', 'adventure', 'arcade', 'card-board', 'fighting', 'hack-and-slash', 'horror', 'party', 'platformer', 'puzzle', 'racing', 'rpg', 'sandbox', 'shooter', 'simulator', 'sports', 'stealth', 'strategy', 'survival']
@@ -24,7 +28,7 @@ interface Results { key: string; items: CatalogApp[]; cursor?: string | null; do
 // Kept while the app is open, so leaving Discover and coming back changes nothing.
 const kept = {
   text: '', term: '', sort: 'added' as keyof typeof sorts, filters: null as Filters | null, panel: false,
-  results: null as Results | null, facets: undefined as Facets | undefined,
+  browse: false, results: null as Results | null, facets: undefined as Facets | undefined,
 }
 function useKept<K extends keyof typeof kept>(name: K, initial: () => (typeof kept)[K] = () => kept[name]) {
   const [value, setValue] = useState<(typeof kept)[K]>(initial)
@@ -34,9 +38,29 @@ function useKept<K extends keyof typeof kept>(name: K, initial: () => (typeof ke
 
 const unique = (list: CatalogApp[]) => [...new Map(list.map(a => [a.catalogId || a.id, a])).values()]
 
+function GameCard({ ports }: { ports: CatalogApp[] }) {
+  const navigate = useNavigate()
+  const openApp = useOpenApp()
+  const one = ports.length === 1
+  const game = ports[0].games![0]
+  return (
+    <div className="p-2">
+      <button data-focus-id={game.slug} data-app={one ? ports[0].slug : undefined} onClick={e => (one ? openApp(ports[0].slug, e.currentTarget) : navigate(`/recomps/game/${game.slug}`))} className="block w-full rounded-xl text-left">
+        <Art sources={[game.art, ports[0].libraryArt?.capsule, ports[0].artwork]} name={game.title} className="aspect-[2/3] w-full rounded-xl border border-white/10" />
+        <p className="mt-2 truncate text-sm font-bold">{game.title}</p>
+        <p className="truncate text-xs text-gray-400">{one ? ports[0].projectName : `${ports.length} ports`}</p>
+      </button>
+    </div>
+  )
+}
+
 export function Discover() {
-  const { library } = useStore()
-  const { state } = useLocation() as { state: { search?: number; developer?: { key: string; name: string } } | null }
+  const library = useStore(s => s.library)
+  const ready = useStore(s => !!s.discover), saved = useStore(s => s.discover) ?? discoverDefaults
+  const navigate = useNavigate()
+  const { state } = useLocation() as { state: { search?: number } | null }
+  const [browse, setBrowse] = useKept('browse')
+  const [selection, setSelection] = useState<Map<string, CatalogApp> | null>(null)
   const [text, setText] = useKept('text')
   const [term, setTerm] = useKept('term')
   const [sort, setSort] = useKept('sort')
@@ -56,10 +80,13 @@ export function Discover() {
     consoles: f.consoles.join() || undefined, platforms: f.platforms || undefined, projectTypes: f.projectTypes || undefined,
     genres: f.genres.join() || undefined, formats: f.formats || undefined, verdicts: f.verdicts || undefined,
     setup: f.easy ? 'easy' : undefined, ai: f.ai || undefined, developer: f.developer || undefined,
+    hideDevelopers: saved.hiddenDevs.map(d => d.key).join() || undefined,
   }
   const key = JSON.stringify(query)
   latest.current = key
   const current = results?.key === key ? results : null
+  const changed = JSON.stringify(f) !== JSON.stringify({ ...noFilters, platforms: thisOs() })
+  const front = !browse && !saved.games && !term && !changed && sort === 'added'
 
   // One page at a time; an answer for a search that has since changed is dropped.
   const load = useCallback(async (cursor?: string) => {
@@ -82,17 +109,17 @@ export function Discover() {
   }, [key, setResults])
 
   useEffect(() => {
-    if (current) return
+    if (current || front) return
     document.querySelector('main')!.scrollTop = 0
     load()
-  }, [key, !current, load]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, !current, front, load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!current || current.done || current.error || !sentinel.current) return
     const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) load(current.cursor!) }, { root: document.querySelector('main'), rootMargin: '1500px' })
     seen.observe(sentinel.current)
     return () => seen.disconnect()
-  }, [current, load])
+  }, [current, load, front])
 
   useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 300); return () => clearTimeout(t) }, [text, setTerm])
   useEffect(() => {
@@ -104,10 +131,27 @@ export function Discover() {
   }, [term])
   useEffect(() => { if (!facets) recomps.facets().then(r => setFacets(r.data), () => {}) }, [facets, setFacets])
   useEffect(() => { if (state?.search) input.current?.focus() }, [state?.search])
-  useEffect(() => {
-    if (state?.developer) setFilters({ ...noFilters, developer: state.developer.key, developerName: state.developer.name })
-  }, [state?.developer, setFilters])
-  useKeptPlace('discover', !!current)
+  useKeptPlace('discover', front || !!current)
+  const toggle1 = useCallback((app: CatalogApp) => setSelection(old => {
+    const next = new Map(old ?? [])
+    if (!next.delete(app.slug)) next.set(app.slug, app)
+    return next
+  }), [])
+  const seeAll = (q: AppQuery) => {
+    setFilters({ ...noFilters, platforms: thisOs(), consoles: q.consoles?.split(',') ?? [], verdicts: q.verdicts ?? '', easy: q.setup === 'easy' })
+    setSort(q.sort ?? 'added'); setBrowse(true)
+    document.querySelector('main')!.scrollTop = 0
+  }
+  const chosen = [...(selection?.values() ?? [])]
+  const addChosen = async (playlists: boolean) => {
+    const entries: Entry[] = []
+    for (const a of chosen) if (!await run(recomps.add(a.slug).then(e => entries.push(e)))) return
+    setSelection(null)
+    if (playlists) await appPlaylists(entries)
+  }
+  const shown = visible(current?.items ?? [], saved, a => !!entryFor(library, a))
+  const card = (a: CatalogApp) => <AppCard key={a.catalogId || a.id} app={a} entry={entryFor(library, a)}
+    selecting={!!selection} selected={selection?.has(a.slug)} onToggle={toggle1} />
 
   const set = (patch: Partial<Filters>) => setFilters({ ...f, ...patch })
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v])
@@ -143,7 +187,7 @@ export function Discover() {
   )
 
   return (
-    <div>
+    <div onKeyDown={e => { if (e.key === 'Escape' && selection) setSelection(null); else if (e.key === 'Escape') setPanel(false) }}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[14rem] flex-1">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -153,6 +197,9 @@ export function Discover() {
           {Object.entries(sorts).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <Button kind={panel ? 'primary' : 'plain'} aria-expanded={panel} onClick={() => setPanel(!panel)}>Filters{chips.length > 0 && ` (${chips.length})`}</Button>
+        <Button aria-pressed={saved.games} kind={saved.games ? 'primary' : 'plain'} onClick={() => { setBrowse(true); setSelection(null); setDiscover({ games: !saved.games }) }}>Show games</Button>
+        <Button onClick={() => { if (front) setBrowse(true); else { setBrowse(false); setDiscover({ games: false }); setText(''); setTerm(''); setSort('added'); setFilters({ ...noFilters, platforms: thisOs() }) } }}>{front ? 'All apps' : 'Front page'}</Button>
+        {!front && !saved.games && <Button aria-pressed={!!selection} kind={selection ? 'primary' : 'plain'} onClick={() => setSelection(selection ? null : new Map())}>Select</Button>}
       </div>
 
       {panel && (
@@ -165,7 +212,10 @@ export function Discover() {
             {select('AI use', f.ai, [['', 'Any'], ['no-generated', 'Hide AI generated'], ['no-ai', 'Hide all AI use']], v => set({ ai: v as Filters['ai'] }))}
             {select('Developer', f.developer, [['', 'Any'], ...developers], v => set({ developer: v, developerName: developers.find(d => d[0] === v)?.[1] ?? '' }))}
           </div>
-          <div className="flex flex-wrap gap-1.5">{pill(f.easy, 'Easy setup only', () => set({ easy: !f.easy }))}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {pill(f.easy, 'Easy setup only', () => set({ easy: !f.easy }))}
+            <Toggle on={saved.hideOwned} onClick={() => setDiscover({ hideOwned: !saved.hideOwned })}>Hide apps in my library</Toggle>
+          </div>
           {brands.map(brand => (
             <div key={brand}>
               <p className="mb-1 text-xs text-muted">{brand === 'OtherPlatforms' ? 'Other' : brand}</p>
@@ -194,7 +244,7 @@ export function Discover() {
           <h2 className="mb-2 text-sm font-bold">Games</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
             {games.map(g => (
-              <button key={g.id} onClick={() => { setText(g.title); setTerm(g.title) }} className="flex items-center gap-3 rounded-xl bg-surface/80 p-2 text-left hover:bg-surface-light">
+              <button key={g.id} onClick={() => navigate(`/recomps/game/${g.slug}`)} className="flex items-center gap-3 rounded-xl bg-surface/80 p-2 text-left hover:bg-surface-light">
                 <Art sources={[g.libraryArt?.capsule, g.artwork]} name="" className="h-16 w-11 shrink-0 rounded-md" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{g.title}</span>
@@ -206,18 +256,29 @@ export function Discover() {
         </div>
       )}
 
-      <div className="mt-2">
-        {current?.stale && <Offline />}
-        {current && current.items.length > 0 && (
-          <div className={gridClass}>
-            {current.items.map(a => <AppCard key={a.catalogId || a.id} app={a} entry={entryFor(library, a)} consoles={facets?.consoles} />)}
-          </div>
-        )}
-        {current?.error ? <Failed message={current.error} retry={() => { setResults({ ...current, error: undefined }); if (!current.items.length) load() }} />
-          : !current || !current.done ? <Spinner />
-          : current.items.length === 0 && <Empty title="Nothing matches"><p>Try another search or remove a filter.</p>{chips.length > 0 && <Button onClick={() => setFilters(noFilters)}>Clear all filters</Button>}</Empty>}
-        <div ref={sentinel} className="h-px" />
-      </div>
+      {front ? (ready ? <Front seeAll={seeAll} /> : <Spinner />) : (
+        <div className="mt-2">
+          {current?.stale && <Offline />}
+          {shown.length > 0 && (
+            <div className={gridClass} data-list>
+              {saved.games ? groupByGame(shown).map(ports => (ports[0].games?.[0] ? <GameCard key={ports[0].games[0].slug} ports={ports} /> : card(ports[0]))) : shown.map(card)}
+            </div>
+          )}
+          {current?.error ? <Failed message={current.error} retry={() => { setResults({ ...current, error: undefined }); if (!current.items.length) load() }} />
+            : !current || !current.done ? <Spinner />
+            : shown.length === 0 && <Empty title="Nothing matches"><p>Try another search or remove a filter.{current.items.length > 0 && ' Some apps are hidden from Discover.'}</p>{chips.length > 0 && <Button onClick={() => setFilters(noFilters)}>Clear all filters</Button>}</Empty>}
+          <div ref={sentinel} className="h-px" />
+        </div>
+      )}
+      {selection && !front && (
+        <div className="sticky bottom-0 z-20 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-surface p-2 shadow-2xl" role="toolbar" aria-label="Selected apps">
+          <span className="flex-1 px-2 text-sm font-semibold tabular-nums">{chosen.length} selected</span>
+          <Button disabled={!chosen.length} onClick={() => addChosen(false)}>Add to library</Button>
+          <Button disabled={!chosen.length} onClick={() => addChosen(true)}>Add to playlist…</Button>
+          <Button disabled={!chosen.length} onClick={() => { hideApp(chosen); setSelection(null) }}>Hide</Button>
+          <Button kind="primary" onClick={() => setSelection(null)}>Done</Button>
+        </div>
+      )}
       <Credit />
     </div>
   )

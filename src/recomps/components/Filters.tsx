@@ -6,9 +6,14 @@ import { allTags, field, Toggle } from './menus'
 import type { Entry, Facets, LibraryFilter, Os } from '../types'
 
 let known: Facets['consoles'] = []
+let asking: Promise<Facets['consoles']> | undefined
 export function useConsoleName() {
   const [list, setList] = useState(known)
-  useEffect(() => { if (!known.length) recomps.facets().then(f => setList(known = f.data.consoles), () => {}) }, [])
+  useEffect(() => {
+    if (known.length) return
+    asking ??= recomps.facets().then(f => (known = f.data.consoles), () => { asking = undefined; return [] })
+    asking.then(setList)
+  }, [])
   return (id: string) => list.find(c => c.id === id)?.name ?? id.toUpperCase()
 }
 

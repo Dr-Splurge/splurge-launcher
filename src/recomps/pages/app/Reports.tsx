@@ -1,9 +1,11 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { recomps } from '../../api'
 import { date } from '../../format'
+import { reportTiers } from '../../discover'
+import { Toggle } from '../../components/menus'
 import { Button, Failed, Offline, Spinner } from '../../components/ui'
 import { usePaged } from './usePaged'
-import type { Review } from '../../types'
+import type { CatalogApp, Review } from '../../types'
 
 const tiers = {
   runs: ['Runs well', 'text-emerald-400'], minor: ['Minor problems', 'text-amber-300'],
@@ -33,12 +35,25 @@ function Report({ r }: { r: Review }) {
   )
 }
 
-export function Reports({ slug }: { slug: string }) {
+const bars = { runs: 'bg-emerald-500', minor: 'bg-amber-400', major: 'bg-orange-500', broken: 'bg-red-500' }
+
+export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
+  const [tier, setTier] = useState('')
+  const counts = reportTiers(app)
   const list = usePaged(useCallback((cursor?: string) => recomps.reviews(slug, cursor), [slug]))
   return (
     <div className="space-y-3">
       {list.stale && <Offline />}
-      {list.items.map(r => (
+      {counts.total > 0 && <>
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-black/40" role="img" aria-label="How it runs">
+          {(Object.keys(bars) as (keyof typeof bars)[]).map(k => <div key={k} className={bars[k]} style={{ width: `${(counts[k] / counts.total) * 100}%` }} />)}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Toggle on={!tier} onClick={() => setTier('')}>All {counts.total}</Toggle>
+          {(Object.keys(bars) as (keyof typeof bars)[]).map(k => <Toggle key={k} on={tier === k} onClick={() => setTier(tier === k ? '' : k)}>{tiers[k][0]} {counts[k]}</Toggle>)}
+        </div>
+      </>}
+      {list.items.filter(r => !tier || (r.tier ?? r.result) === tier).map(r => (
         <article key={r.id} className="rounded-xl bg-black/20 p-4">
           {r.fixed ? (
             <details>

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { errorText, recomps } from '../api'
 import { run } from '../actions'
-import { ago, aiName, bytes, gameName, osName, playtime, portName, thisOs, typeName, words } from '../format'
-import { entryFor, getState, setUi, useStore } from '../store'
+import { AppCard, useOpenApp } from '../components/AppCard'
+import { Setup } from './app/Setup'
+import { visible } from '../discover'
+import { ago, aiName, bytes, catalogUrl, gameName, osName, playtime, portName, projectUrl as urlOf, thisOs, typeName, words } from '../format'
+import { entryFor, getState, setDiscover, setUi, useStore } from '../store'
 import { releaseTime } from '../match'
 import { appMenu, appPlaylists } from '../components/menus'
 import { Logo, Picture, useHero } from '../components/Picture'
@@ -15,7 +18,7 @@ import { BackIcon } from '../components/Icons'
 import { Releases } from './app/Releases'
 import { Reports } from './app/Reports'
 import { Manage } from './app/Manage'
-import type { AppDetail, Facets, Fetched, Page, Release } from '../types'
+import type { AppDetail, CatalogApp, Facets, Fetched, Page, Release } from '../types'
 
 type Readme = Awaited<ReturnType<typeof recomps.readme>>
 // The open tab per app, so coming back keeps it.
@@ -37,12 +40,34 @@ function About({ slug }: { slug: string }) {
   )
 }
 
+// Other ports of the same game.
+function WaysToPlay({ game, slug }: { game: string; slug: string }) {
+  const library = useStore(s => s.library), discover = useStore(s => s.discover)
+  const [apps, setApps] = useState<CatalogApp[]>([])
+  useEffect(() => { recomps.game(game).then(r => setApps(r.data.apps), () => {}) }, [game])
+  const others = discover ? visible(apps.filter(a => a.slug !== slug), { ...discover, hideOwned: false }, () => false) : []
+  if (!others.length) return null
+  return (
+    <section className="mt-5">
+      <h2 className="mb-1 text-lg font-black">Ways to play</h2>
+      <div data-list className="-mx-2 flex items-start overflow-x-auto pb-2">
+        {others.map(a => <div key={a.slug} className="w-40 shrink-0"><AppCard app={a} entry={entryFor(library, a)} /></div>)}
+      </div>
+    </section>
+  )
+}
+
 export const AppPage = () => { const slug = useParams().slug!; return <AppView key={slug} slug={slug} /> }
 
 // `embedded`: beside the library's list, without Back and with the facts under the header.
 export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }) {
   const navigate = useNavigate()
-  const fromHistory = useLocation().key !== 'default'
+  const location = useLocation()
+  const fromHistory = location.key !== 'default'
+  const list = (location.state as { list?: string[] } | null)?.list ?? []
+  const at = list.indexOf(slug)
+  const openApp = useOpenApp()
+  const hiddenApps = useStore(s => s.discover?.hiddenApps)
   const library = useStore(s => s.library)
   const [detail, setDetail] = useState<Fetched<AppDetail>>()
   const [error, setError] = useState('')
@@ -75,13 +100,24 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
     if (installedKey) recomps.uninstallInfo(installedKey).then(i => setSize(i.bytes), () => {})
   }, [installedKey, entry?.installed?.version])
 
-  const back = !embedded && <Button kind="quiet" className="mb-2 !px-2 !py-1" onClick={() => (fromHistory ? navigate(-1) : navigate('/recomps/discover'))}><BackIcon />Back</Button>
+  const step = (by: number) => navigate(`/recomps/app/${list[(at + by + list.length) % list.length]}`, { replace: true, state: { list } })
+  const back = !embedded && (
+    <div className="mb-2 flex items-center gap-2">
+      <Button kind="quiet" className="!px-2 !py-1" onClick={() => (fromHistory ? navigate(-1) : navigate('/recomps/discover'))}><BackIcon />Back</Button>
+      {at >= 0 && list.length > 1 && <>
+        <span className="flex-1" />
+        <span className="text-xs tabular-nums text-muted">{at + 1} of {list.length}</span>
+        <Button className="!px-3 !py-1" data-focus-id="prev" aria-label="Previous app" onClick={() => step(-1)}>‹</Button>
+        <Button className="!px-3 !py-1" data-focus-id="next" aria-label="Next app" onClick={() => step(1)}>›</Button>
+      </>}
+    </div>
+  )
   if (!app) return <>{back}{error ? <Failed message={error} retry={load} /> : <Spinner />}</>
 
   const project = detail?.data.project
-  const projectUrl = project?.repository
-    ? (/^https?:/.test(project.repository) ? project.repository : `https://${(project.host ?? (project.provider === 'gitlab' ? 'gitlab.com' : 'github.com')).replace(/^https?:\/\//, '')}/${project.repository}`)
-    : undefined
+  const projectUrl = urlOf(project)
+  const hidden = hiddenApps?.some(h => h.slug === slug)
+  const game = app.games?.[0]?.slug
   const withdrawn = entry?.withdrawn ?? detail?.data.withdrawn?.find(w => w.version === entry?.installed?.version)?.reason
   const isWithdrawn = entry?.installed && (entry.withdrawn || detail?.data.withdrawn?.some(w => w.version === entry.installed!.version))
   const download = releases?.data.items.find(r => r.state === 'verified')?.assets.find(a => a.os === thisOs() || (thisOs() === 'linux' && a.os === 'windows'))
@@ -119,7 +155,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
             <h1 className="truncate text-3xl font-black">{entry ? portName(entry) : app.projectName}</h1>
             <p className="truncate text-sm font-semibold text-gray-200">{entry ? gameName(entry) : app.games?.[0]?.title ?? (app.name !== app.projectName ? app.name : '')}</p>
             {app.developer && (
-              <p className="text-sm text-gray-300">by <button className="rounded text-accent hover:underline" onClick={() => navigate('/recomps/discover', { state: { developer: app.developer } })}>{app.developer.name}</button></p>
+              <p className="text-sm text-gray-300">by <button className="rounded text-accent hover:underline" onClick={() => navigate(`/recomps/developer/${app.developer!.key}`)}>{app.developer.name}</button></p>
             )}
             {app.description && <p className="mt-1 line-clamp-2 max-w-3xl text-sm text-gray-200">{app.description}</p>}
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -129,6 +165,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <AppState app={app} entry={entry} slug={slug} full />
               {!entry && <Button className="py-3" onClick={() => run(recomps.add(slug))}>Add to library</Button>}
+              <Button className="py-3" onClick={() => show('Releases')}>Choose a version…</Button>
               {entry && <Button className="py-3" onClick={() => appPlaylists([entry])}>Playlists…</Button>}
               {entry && <Button className="py-3" onClick={() => appMenu(entry, [], embedded ? () => navigate(`/recomps/app/${slug}`) : undefined)}>More…</Button>}
               {entry?.installed && <span className="text-sm text-muted">Installed {entry.installed.version}</span>}
@@ -143,6 +180,12 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
         </p>
       )}
 
+      {hidden && (
+        <p className="mt-3 flex items-center gap-3 rounded-lg bg-white/5 px-4 py-2 text-sm">Hidden from Discover.
+          <Button className="!py-1 !text-xs" onClick={() => setDiscover({ hiddenApps: hiddenApps!.filter(h => h.slug !== slug) })}>Show it again</Button></p>
+      )}
+      {entry && <Setup entry={entry} />}
+
       <div className="mt-4 flex gap-1 border-b border-white/10 pb-2" role="tablist">
         {names.map(n => (
           <button key={n} role="tab" aria-selected={open === n} onClick={() => show(n)}
@@ -153,8 +196,8 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
       <div className={`mt-4 flex items-start gap-4 ${embedded ? 'flex-col' : ''}`}>
         <div className="min-h-[20rem] w-full min-w-0 flex-1 rounded-2xl border border-white/10 bg-surface/70 p-5">
           {open === 'About' && <About slug={slug} />}
-          {open === 'Releases' && <Releases slug={slug} entry={entry} />}
-          {open === 'Player reports' && <Reports slug={slug} />}
+          {open === 'Releases' && <Releases slug={slug} entry={entry} app={app} />}
+          {open === 'Player reports' && <Reports slug={slug} app={app} />}
           {open === 'Manage' && <Manage entry={entry!} />}
         </div>
         <aside className={`${embedded ? 'grid w-full grid-cols-3 gap-3' : 'w-60 shrink-0 space-y-3'} rounded-2xl border border-white/10 bg-surface/70 p-4 text-sm`}>
@@ -162,10 +205,11 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
           <div className="flex flex-col items-start gap-1 border-t border-white/10 pt-3">
             {projectUrl && <Link url={projectUrl}>Project page</Link>}
             {project?.website && <Link url={project.website}>Website</Link>}
-            <Link url={`https://quiverlauncher.com/apps/${encodeURIComponent(slug)}`}>Catalog page</Link>
+            <Link url={catalogUrl(slug)}>Catalog page</Link>
           </div>
         </aside>
       </div>
+      {!embedded && game && <WaysToPlay game={game} slug={slug} />}
     </div>
   )
 }

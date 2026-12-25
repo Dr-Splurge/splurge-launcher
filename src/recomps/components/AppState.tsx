@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { canInstall, jobFraction, jobLabel } from '../format'
 import { hasUpdate, jobFor, useStore } from '../store'
-import { install, play, run } from '../actions'
+import { install, locate, play, run } from '../actions'
 import { recomps } from '../api'
 import { Button, Progress } from './ui'
 import type { CatalogApp, Entry } from '../types'
@@ -29,12 +29,14 @@ export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?:
       {full && <Button onClick={() => run(recomps.cancelJob(job.id))}>Cancel</Button>}
     </div>
   )
+  if (entry?.missing) return (
+    <Button className={size} title="Drive not connected. Choose where it is now." onClick={once(() => locate(entry))}>{full ? 'Drive not connected · Locate' : 'Locate'}</Button>
+  )
   if (entry?.installed) {
     if (entry.running) return <Button className={size} disabled>Running</Button>
     if (hasUpdate(entry)) return <Button kind="go" className={size} onClick={once(() => install(slug, { releaseId: entry.update!.releaseId }))}>Update</Button>
     return <Button kind="primary" className={size} onClick={once(() => play(entry.key))}>Play</Button>
   }
-  if (!full && entry) return <Button className={size} onClick={() => navigate(`/recomps/app/${slug}`)}>In library</Button>
   if (!canInstall(app)) return entry
     ? <Button className={size} disabled>Not for this computer</Button>
     : <Button className={size} onClick={once(() => run(recomps.add(slug)))}>Add to library</Button>

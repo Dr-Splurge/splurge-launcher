@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { onRecomps, recomps } from './api'
 import type { GroupId, SortId } from './match'
+import { discoverDefaults, type DiscoverUi } from './discover'
 import type { CatalogApp, Entry, Job, LibraryFilter, Playlist } from './types'
 
 // The library page's saved choices (settings.ui.library).
@@ -9,13 +10,14 @@ export interface LibraryUi {
   sort: SortId; reverse: boolean; group: GroupId; pinned: string; collapsed: string[]
   filter: LibraryFilter; onePerGame: boolean; playlistsAt: 'side' | 'top'
   released: Record<string, number> // game release dates seen so far, by app slug
+  notNow: string[] // updates (release ids) whose banner was put away
 }
 const defaults: LibraryUi = {
   layout: 'grid', picture: 'box', size: 100, gap: 1, sort: 'recent', reverse: false, group: 'none', pinned: '', collapsed: [],
-  filter: {}, onePerGame: false, playlistsAt: 'side', released: {},
+  filter: {}, onePerGame: false, playlistsAt: 'side', released: {}, notNow: [],
 }
 
-interface State { library: Entry[]; jobs: Job[]; playlists: Playlist[]; loaded: boolean; total?: number; ui?: LibraryUi }
+interface State { library: Entry[]; jobs: Job[]; playlists: Playlist[]; loaded: boolean; total?: number; ui?: LibraryUi; discover?: DiscoverUi }
 let state: State = { library: [], jobs: [], playlists: [], loaded: false }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach(l => l()) }
@@ -30,17 +32,27 @@ function start() {
   recomps.library().then(library => set({ library, loaded: true }), () => set({ loaded: true }))
   recomps.jobs().then(jobs => set({ jobs }), () => {})
   recomps.playlists().then(playlists => set({ playlists }), () => {})
-  recomps.settings().then(s => set({ ui: { ...defaults, ...(s.ui?.library as Partial<LibraryUi>) } }), () => set({ ui: defaults }))
+  recomps.settings().then(
+    s => set({ ui: { ...defaults, ...(s.ui?.library as Partial<LibraryUi>) }, discover: { ...discoverDefaults, ...(s.ui?.discover as Partial<DiscoverUi>) } }),
+    () => set({ ui: defaults, discover: discoverDefaults }))
   recomps.facets().then(f => set({ total: f.data.total }), () => {})
 }
 
 let saving: ReturnType<typeof setTimeout>
+function saveUi() {
+  clearTimeout(saving)
+  // Read first: other pages keep their own keys in ui.
+  saving = setTimeout(() => recomps.settings().then(s => recomps.setSettings({ ui: { ...s.ui, library: state.ui, discover: state.discover } })).catch(e => console.error(e)), 400)
+}
 export function setUi(patch: Partial<LibraryUi>) {
   if (!state.ui) return
   set({ ui: { ...state.ui, ...patch } })
-  clearTimeout(saving)
-  // Read first: other pages keep their own keys in ui.
-  saving = setTimeout(() => recomps.settings().then(s => recomps.setSettings({ ui: { ...s.ui, library: state.ui } })).catch(e => console.error(e)), 400)
+  saveUi()
+}
+export function setDiscover(patch: Partial<DiscoverUi>) {
+  if (!state.discover) return
+  set({ discover: { ...state.discover, ...patch } })
+  saveUi()
 }
 
 export const getState = () => state
@@ -55,3 +67,17 @@ export const hasUpdate = (e: Entry) => !!e.installed && !!e.update && e.update.v
 export const entryFor = (library: Entry[], app: Pick<CatalogApp, 'catalogId' | 'slug'>) =>
   library.find(e => e.key === app.catalogId || e.app?.slug === app.slug)
 export const jobFor = (jobs: Job[], key?: string) => jobs.find(j => j.key === key && isActive(j))
+
+// Resolves when the job is over (done, failed or cancelled).
+export const waitForJob = (id: string) => new Promise<Job | undefined>(resolve => {
+  let seen = false
+  const check = () => {
+    const job = state.jobs.find(j => j.id === id)
+    if (job) seen = true
+    if (job ? isActive(job) : !seen) return
+    listeners.delete(check)
+    resolve(job)
+  }
+  listeners.add(check)
+  check()
+})

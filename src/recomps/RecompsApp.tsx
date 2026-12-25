@@ -1,8 +1,14 @@
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { heroFor } from './format'
 import { getState } from './store'
+import { onRecomps, recomps } from './api'
+import { Button } from './components/ui'
+import { welcome } from './components/Welcome'
+import { GamePage } from './pages/GamePage'
+import { DeveloperPage } from './pages/DeveloperPage'
 import { Dialogs } from './actions'
+import type { RecompsEvents } from './types'
 import { Library } from './pages/Library'
 import { Discover } from './pages/Discover'
 import { AppPage } from './pages/AppPage'
@@ -10,7 +16,32 @@ import { Downloads } from './pages/Downloads'
 import { Settings } from './pages/Settings'
 
 // The pages of Recomps and Ports. The top bar is RecompsBar; App.tsx places both.
+// An app stopped right away, or left a message when it closed.
+let notice: RecompsEvents['notice'] | null = null
+function Notice() {
+  const [shown, set] = useState(notice)
+  const [details, setDetails] = useState(false)
+  const show = (n: typeof notice) => { notice = n; set(n); setDetails(false) }
+  useEffect(() => onRecomps('notice', show), [])
+  if (!shown) return null
+  return (
+    <div role="alert" className="mb-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-sm">
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-amber-100">{shown.message}</p>
+        {shown.detail && <Button className="!py-1 !text-xs" aria-expanded={details} onClick={() => setDetails(!details)}>Details</Button>}
+        <Button kind="quiet" className="!py-1 !text-xs" onClick={() => show(null)}>Dismiss</Button>
+      </div>
+      {details && <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-3 text-xs">{shown.detail}</pre>}
+    </div>
+  )
+}
+
 export default function RecompsApp() {
+  useEffect(() => {
+    let live = true
+    recomps.settings().then(s => { if (live && !s.setupDone) welcome() }, () => {})
+    return () => { live = false }
+  }, [])
   // The Games artwork behind the app doesn't belong here: show the last played app's (or nothing), and put it back on leaving.
   // A layout effect, so a page's own picture (set in a normal effect) wins.
   useLayoutEffect(() => {
@@ -22,10 +53,13 @@ export default function RecompsApp() {
   }, [])
   return (
     <>
+      <Notice />
       <Routes>
         <Route path="/recomps/library" element={<Library />} />
         <Route path="/recomps/discover" element={<Discover />} />
         <Route path="/recomps/app/:slug" element={<AppPage />} />
+        <Route path="/recomps/game/:slug" element={<GamePage />} />
+        <Route path="/recomps/developer/:key" element={<DeveloperPage />} />
         <Route path="/recomps/downloads" element={<Downloads />} />
         <Route path="/recomps/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/recomps/library" replace />} />

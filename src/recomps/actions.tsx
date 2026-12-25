@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { errorText, recomps } from './api'
+import { entryFor, getState, hasUpdate, waitForJob } from './store'
+import { gameFiles } from './components/GameFiles'
 import { bytes, portName } from './format'
 import { Button } from './components/ui'
 import type { Entry, InstallOptions } from './types'
@@ -37,6 +39,16 @@ export function Dialogs() {
   useEffect(() => {
     const el = box.current
     ;(el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('input, button'))?.focus()
+  }, [dialog])
+  // A popup that changes step loses the focused button: give the focus to the new content.
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const seen = new MutationObserver(() => {
+      if (document.activeElement === document.body) (el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button:not([disabled]), input, select'))?.focus()
+    })
+    seen.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
+    return () => seen.disconnect()
   }, [dialog])
   const note = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => toast)
   const undo = note && (
@@ -102,10 +114,20 @@ export async function run(work: Promise<unknown>): Promise<boolean> {
   try { await work; return true } catch (e) { await showError(errorText(e)); return false }
 }
 
-export async function install(slug: string, opts: InstallOptions = {}): Promise<boolean> {
+// The job id once the download is queued; false when nothing was started.
+export async function install(slug: string, opts: InstallOptions = {}): Promise<string | false> {
   try {
+    // With several apps folders, a first install asks which.
+    if (!opts.dir && !entryFor(getState().library, { slug, catalogId: slug })?.installed) {
+      const { appsDir, extraAppsDirs } = await recomps.settings()
+      if (extraAppsDirs.length) {
+        const dir = await pick('Install to', [...new Set([appsDir, ...extraAppsDirs])].map(d => ({ id: d, label: d, note: d === appsDir ? 'default' : undefined })))
+        if (!dir) return false
+        opts = { ...opts, dir }
+      }
+    }
     const r = await recomps.install(slug, opts)
-    if (r.ok) return true
+    if (r.ok) return r.jobId
     if (r.reason === 'choose') {
       const assetId = await pick('Which file should be installed?', r.assets.map(a => ({ id: a.id, label: a.filename, note: `${a.os} · ${a.architecture} · ${bytes(a.size)}` })))
       return assetId ? install(slug, { ...opts, assetId }) : false
@@ -125,12 +147,37 @@ export async function chooseProgram(key: string, programs?: string[]) {
   return run(recomps.setProgram(key, exe))
 }
 
-export async function play(key: string): Promise<void> {
+// An update is waiting: ask before starting the old version. False: don't start.
+async function offerUpdate(entry: Entry): Promise<boolean> {
+  const slug = entry.app?.slug ?? entry.key, { version, releaseId } = entry.update!
+  const choice = await ask<'update' | 'now' | 'skip'>(done => (
+    <Sheet title={`${portName(entry)} has an update`} actions={<>
+      <Button onClick={() => done()}>Cancel</Button>
+      <Button onClick={() => done('skip')}>Skip this version</Button>
+      <Button onClick={() => done('now')}>Play now</Button>
+      <Button data-autofocus kind="go" onClick={() => done('update')}>Update and play</Button>
+    </>}><p>Version {version} is ready. You have {entry.installed!.version}.</p></Sheet>
+  ))
+  if (!choice) return false
+  if (choice === 'skip') await run(recomps.setEntry(entry.key, { skipVersion: version }))
+  if (choice !== 'update') return true
+  const id = await install(slug, { releaseId })
+  if (!id) return false
+  const job = await waitForJob(id)
+  if (job?.state === 'done') return true
+  if (job?.state === 'cancelled') return false
+  return !!await confirm('The update did not finish', <p>{job?.error ?? 'Something went wrong.'} Your installed version is still there.</p>, 'Play installed version')
+}
+
+export async function play(key: string, asked = false): Promise<void> {
   try {
+    const entry = getState().library.find(e => e.key === key)
+    if (!asked && entry && hasUpdate(entry) && !await offerUpdate(entry)) return
     const r = await recomps.play(key)
     if (r.ok) return
-    if (r.reason === 'choose-program') { if (await chooseProgram(key, r.programs)) await play(key) }
-    else await showError('message' in r ? r.message : 'This needs a game file first.', 'Could not start')
+    if (r.reason === 'choose-program') { if (await chooseProgram(key, r.programs)) await play(key, true) }
+    else if (r.reason === 'needs-file') { if (await gameFiles(key)) await play(key, true) }
+    else await showError('message' in r ? r.message : 'Your saves differ from the ones in the sync folder.', 'Could not start')
   } catch (e) { await showError(errorText(e), 'Could not start') }
 }
 
@@ -152,18 +199,6 @@ export async function remove(entry: Entry) {
   if (await confirm(`Remove ${portName(entry)}?`, <p>It is taken off your library list. No files are deleted.</p>, 'Remove', true)) await run(recomps.remove(entry.key))
 }
 
-function RenameForm({ initial, done }: { initial: string; done: (v?: string) => void }) {
-  const [value, setValue] = useState(initial)
-  return (
-    <form onSubmit={e => { e.preventDefault(); if (value.trim()) done(value.trim()) }}>
-      <Sheet title="Rename" actions={<><Button type="button" onClick={() => done()}>Cancel</Button><Button type="submit" kind="primary">Save</Button></>}>
-        <input value={value} onChange={e => setValue(e.target.value)} aria-label="Name"
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (value.trim()) done(value.trim()) } }}
-          className="w-full rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-white focus:border-accent" />
-      </Sheet>
-    </form>
-  )
-}
 // Hidden apps stay in the library; the toast takes it back.
 export async function hide(entries: Entry[]) {
   const set = async (hidden: boolean) => { for (const e of entries) await recomps.setMeta(e.key, { hidden }) }
@@ -171,6 +206,24 @@ export async function hide(entries: Entry[]) {
 }
 
 export async function rename(entry: Entry) {
-  const name = await ask<string>(done => <RenameForm initial={portName(entry)} done={done} />)
+  const name = await askText('Rename', 'Name', portName(entry))
   if (name) await run(recomps.rename(entry.key, name))
 }
+
+function TextForm({ title, label, initial, note, done }: { title: string; label: string; initial: string; note?: string; done: (v?: string) => void }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <form onSubmit={e => { e.preventDefault(); done(value.trim()) }}>
+      <Sheet title={title} actions={<><Button type="button" onClick={() => done()}>Cancel</Button><Button type="submit" kind="primary">Save</Button></>}>
+        {note && <p>{note}</p>}
+        <input data-autofocus value={value} onChange={e => setValue(e.target.value)} aria-label={label} placeholder={label}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); done(value.trim()) } }}
+          className="w-full rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-white focus:border-accent" />
+      </Sheet>
+    </form>
+  )
+}
+export const askText = (title: string, label: string, initial = '', note?: string) =>
+  ask<string>(done => <TextForm title={title} label={label} initial={initial} note={note} done={done} />)
+
+export async function locate(entry: Entry) { await run(recomps.relocate(entry.key)) }

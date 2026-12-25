@@ -1,4 +1,4 @@
-import type { CatalogApp, Job, Os } from './types'
+import type { AppDetail, CatalogApp, Job, Os } from './types'
 
 export const thisOs = (): 'windows' | 'linux' => (window.api?.deck || /Linux/.test(navigator.userAgent) ? 'linux' : 'windows')
 // Linux can run Windows builds through Wine. Unknown is left for the main process to decide.
@@ -52,3 +52,11 @@ export const jobLabel = (j: Job) =>
   j.state === 'queued' ? 'Waiting' : j.state === 'checking' ? 'Checking' : j.state === 'unpacking' ? 'Unpacking'
   : j.total ? `${Math.floor((j.received / j.total) * 100)}%` : bytes(j.received)
 export const jobFraction = (j: Job) => (j.state === 'checking' || j.state === 'unpacking' ? 1 : j.total ? Math.min(1, j.received / j.total) : 0)
+
+export function projectUrl(project: AppDetail['project']) {
+  const repo = project?.repository
+  if (!repo) return undefined
+  if (/^https?:/.test(repo)) return repo
+  return `https://${(project!.host ?? (project!.provider === 'gitlab' ? 'gitlab.com' : 'github.com')).replace(/^https?:\/\//, '')}/${repo}`
+}
+export const catalogUrl = (slug: string) => `https://quiverlauncher.com/apps/${encodeURIComponent(slug)}`

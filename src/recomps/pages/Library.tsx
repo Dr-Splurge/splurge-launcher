@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { recomps } from '../api'
 import { confirm, hide, play, run, showError } from '../actions'
+import { addApp } from '../components/AddApp'
 import { ago, bytes, canInstall, gameName, portName, words } from '../format'
 import { bestPort, groupEntries, members, releaseTime, sortEntries, sorts, stackByGame, type GroupId, type SortId } from '../match'
 import { entryFor, getState, hasUpdate, setUi, useStore, type LibraryUi } from '../store'
@@ -174,7 +175,10 @@ export function Library() {
   const now = useRef({ shown, ui, selection, playlist, anchor: '', inOwnOrder })
   Object.assign(now.current, { shown, ui, selection, playlist, inOwnOrder })
   const act = useMemo<Act>(() => {
-    const page = (e: Entry) => (e.app ? () => navigate(`/recomps/app/${e.app!.slug}`) : undefined)
+    const page = (e: Entry) => (e.app ? () => {
+      const list = now.current.shown.map(p => bestPort(p).app?.slug).filter(Boolean)
+      navigate(`/recomps/app/${e.app!.slug}`, { state: { list } })
+    } : undefined)
     const toggle = (ports: Entry[], range = false) => {
       const { shown, selection, anchor } = now.current
       const next = new Set(selection ?? [])
@@ -224,10 +228,12 @@ export function Library() {
     <Empty title="Your library is empty">
       <p>Games you get or add show up here, and work without the internet.</p>
       <Button kind="primary" onClick={() => navigate('/recomps/discover')}>Go to Discover</Button>
+      <Button onClick={addApp}>Add an app of your own…</Button>
       <Button onClick={addPlaylist}>Follow or import a list…</Button>
     </Empty>
   )
 
+  const fresh = shownLibrary.filter(e => hasUpdate(e) && !ui.notNow.includes(e.update!.releaseId))
   const listLayout = ui.layout === 'list' && !followed
   const top = ui.playlistsAt === 'top' || listLayout
   const last = shownLibrary.filter(e => e.installed && e.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!)[0]
@@ -269,6 +275,13 @@ export function Library() {
     <div className="flex gap-4" onKeyDown={e => { if (e.key === 'Escape' && selection) setSelection(null); else if (e.key === 'Escape') setShowFilters(false) }}>
       {!top && nav}
       <div className="min-w-0 flex-1">
+        {fresh.length > 0 && !selection && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-go/40 bg-go/10 px-3 py-2 text-sm" role="status">
+            <span className="flex-1 font-semibold">{fresh.length} update{fresh.length > 1 ? 's' : ''} ready</span>
+            <Button className="!py-1 !text-xs" onClick={() => navigate('/recomps/downloads')}>See updates</Button>
+            <Button kind="quiet" className="!py-1 !text-xs" onClick={() => setUi({ notNow: [...ui.notNow, ...fresh.map(e => e.update!.releaseId)].slice(-200) })}>Not now</Button>
+          </div>
+        )}
         {last && view === 'all' && !listLayout && <Hero entry={last} />}
         {top && nav}
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -289,6 +302,7 @@ export function Library() {
             <Button aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters{n > 0 && <span className="rounded-full bg-accent px-1.5 text-xs">{n}</span>}</Button>
           </>}
           <Button onClick={viewOptions}>View</Button>
+          <Button onClick={addApp}>Add an app</Button>
           {!followed && <Button aria-pressed={!!selection} kind={selection ? 'primary' : 'plain'} onClick={() => setSelection(selection ? null : new Set())}>Select</Button>}
         </div>
 

@@ -1,14 +1,14 @@
 // Popups about library apps: the card menu, tags, playlists an app is in.
 import { useState } from 'react'
-import { recomps } from '../api'
-import { ask, hide, install, play, remove, rename, run, Sheet, uninstall } from '../actions'
-import { portName } from '../format'
+import { errorText, recomps } from '../api'
+import { ask, askText, hide, install, play, remove, rename, run, Sheet, showError, showToast, uninstall } from '../actions'
+import { canInstall, catalogUrl, portName, projectUrl } from '../format'
 import { members } from '../match'
-import { hasUpdate, useStore } from '../store'
+import { getState, hasUpdate, setDiscover, useStore } from '../store'
 import { artwork } from './Artwork'
 import { newPlaylist } from './Playlists'
 import { Button } from './ui'
-import type { Entry, Playlist } from '../types'
+import type { CatalogApp, Entry, Playlist } from '../types'
 
 export const field = 'rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-sm text-white focus:border-accent'
 export const Toggle = ({ on, ...props }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) =>
@@ -33,16 +33,22 @@ export function appMenu(entry: Entry, extra: MenuItem[] = [], openPage?: () => v
     ['Play', !!entry.installed && !entry.running && (() => play(entry.key))],
     ['Update', hasUpdate(entry) && !!slug && (() => install(slug, { releaseId: entry.update!.releaseId }))],
     ['App page', openPage],
+    ['Project page', (!!slug || !!entry.source) && (() => openProject(entry))],
     ['Open folder', !!entry.installed && (() => run(recomps.openFolder(entry.key)))],
     ['Playlists…', () => appPlaylists([entry])],
     ['Tags…', () => editTags([entry])],
     ['Artwork…', () => artwork(entry.key)],
     ['Rename…', () => rename(entry)],
+    ['File filter…', !!entry.source && (() => fileFilter(entry))],
+    ['Set version…', (entry.kind === 'folder' || entry.kind === 'local') && (async () => {
+      const v = await askText('Which version is this?', 'Version', entry.installed?.version)
+      if (v !== undefined) await run(recomps.setVersion(entry.key, v))
+    })],
     ...extra,
     ['Hide', !entry.hidden && (() => hide([entry]))],
     ['Unhide', entry.hidden && (() => run(recomps.setMeta(entry.key, { hidden: false })))],
-    ['Uninstall…', !!entry.installed && (() => uninstall(entry))],
-    ['Remove from library…', !entry.installed && (() => remove(entry))],
+    ['Uninstall…', !!entry.installed && entry.kind !== 'local' && entry.kind !== 'folder' && (() => uninstall(entry))],
+    ['Remove from library…', (!entry.installed || entry.kind === 'local' || entry.kind === 'folder') && (() => remove(entry))],
   ])
 }
 
@@ -127,4 +133,45 @@ function InPlaylists({ keys, done }: { keys: string[]; done: (make?: boolean) =>
 export async function appPlaylists(entries: Entry[]) {
   const keys = entries.map(e => e.key)
   if (await ask<boolean>(done => <InPlaylists keys={keys} done={done} />)) setTimeout(() => newPlaylist('manual', keys))
+}
+
+async function openProject(entry: Entry) {
+  if (entry.source) return run(recomps.openLink(entry.source.web))
+  const slug = entry.app!.slug
+  try {
+    const { data } = await recomps.app(slug)
+    await recomps.openLink(projectUrl(data.project) ?? catalogUrl(slug))
+  } catch (e) { await showError(errorText(e)) }
+}
+export async function fileFilter(entry: Entry) {
+  const filter = await askText('Which files?', 'File name contains', entry.source!.assetFilter, 'Only files whose name contains this are installed. Leave empty for all.')
+  if (filter !== undefined) await run(recomps.setSource(entry.key, filter || null))
+}
+
+// Hiding from Discover is separate from hiding in the library; Settings has the list.
+export function hideApp(apps: Pick<CatalogApp, 'slug' | 'projectName'>[]) {
+  const before = getState().discover!.hiddenApps
+  setDiscover({ hiddenApps: [...before, ...apps.filter(a => !before.some(b => b.slug === a.slug)).map(a => ({ slug: a.slug, name: a.projectName }))] })
+  showToast({ text: apps.length === 1 ? `${apps[0].projectName} is hidden from Discover` : `${apps.length} apps are hidden from Discover`, undo: () => setDiscover({ hiddenApps: before }) })
+}
+export function hideDeveloper(dev: NonNullable<CatalogApp['developer']>) {
+  const before = getState().discover!.hiddenDevs
+  if (before.some(d => d.key === dev.key)) return
+  if (before.length >= 50) return void showError('50 developers can be hidden at most. Bring one back in Settings first.')
+  setDiscover({ hiddenDevs: [...before, dev] })
+  showToast({ text: `Apps by ${dev.name} are hidden from Discover`, undo: () => setDiscover({ hiddenDevs: before }) })
+}
+
+// The menu of a catalog card outside the library.
+export function catalogMenu(app: CatalogApp, entry: Entry | undefined, open: () => void, extra: MenuItem[] = []) {
+  const add = () => run(recomps.add(app.slug))
+  return menu(app.projectName, [
+    ['App page', open],
+    ['Get', !entry?.installed && canInstall(app) && (() => install(app.slug))],
+    ['Add to library', !entry && add],
+    ['Add to playlist…', async () => { try { await appPlaylists([entry ?? await recomps.add(app.slug)]) } catch (e) { await showError(errorText(e)) } }],
+    ...extra,
+    ['Hide from Discover', () => hideApp([app])],
+    [`Hide all by ${app.developer?.name.slice(0, 20)}`, !!app.developer && (() => hideDeveloper(app.developer!))],
+  ])
 }

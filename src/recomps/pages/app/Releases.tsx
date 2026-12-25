@@ -1,11 +1,14 @@
 import { useCallback } from 'react'
 import { recomps } from '../../api'
 import { confirm, install, run } from '../../actions'
-import { bytes, canInstall, date } from '../../format'
+import { bytes, canInstall, date, thisOs } from '../../format'
+import { setDiscover, useStore } from '../../store'
+import { discoverDefaults } from '../../discover'
+import { Toggle } from '../../components/menus'
 import { Markdown } from '../../components/Markdown'
-import { Button, Failed, Offline, Spinner } from '../../components/ui'
+import { Button, Failed, Link, Offline, Spinner } from '../../components/ui'
 import { usePaged } from './usePaged'
-import type { Entry, Release } from '../../types'
+import type { Asset, CatalogApp, Entry, Release, Scan } from '../../types'
 
 const badges = {
   verified: 'bg-emerald-500/20 text-emerald-300',
@@ -13,7 +16,14 @@ const badges = {
   blocked: 'bg-red-500/25 text-red-300',
 }
 
-export function Releases({ slug, entry }: { slug: string; entry?: Entry }) {
+const scanText: Record<Scan['verdict'], [string, string]> = {
+  clean: ['Virus scan: clean', 'text-emerald-400'], warning: ['Virus scan: warnings', 'text-amber-300'], flagged: ['Virus scan: flagged', 'text-red-400'],
+  pending: ['Virus scan: waiting', 'text-muted'], missing: ['Not scanned', 'text-muted'],
+}
+const fits = (a: Asset) => a.os === thisOs() || a.os === 'unknown' || (thisOs() === 'linux' && a.os === 'windows')
+
+export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; app: CatalogApp }) {
+  const show = useStore(s => s.discover?.releases) ?? discoverDefaults.releases
   const list = usePaged(useCallback((cursor?: string) => recomps.releases(slug, cursor), [slug]))
 
   const choose = async (r: Release) => {
@@ -23,10 +33,19 @@ export function Releases({ slug, entry }: { slug: string; entry?: Entry }) {
     await run(recomps.setEntry(entry!.key, { updateMode: pin ? 'pinned' : 'ask' }))
   }
 
+  const shown = list.items
+    .filter(r => (show.unverified || r.state !== 'unverified') && (show.blocked || r.state !== 'blocked'))
+    .map(r => (show.platform ? { ...r, assets: r.assets.filter(fits) } : r))
+    .filter(r => !show.platform || r.assets.length || r.state === 'blocked' || entry?.installed?.version === r.version)
+  const filters = [['platform', 'This computer only'], ['unverified', 'Show unverified'], ['blocked', 'Show blocked']] as const
+
   return (
     <div className="space-y-3">
       {list.stale && <Offline />}
-      {list.items.map(r => (
+      <div className="flex flex-wrap gap-1.5">
+        {filters.map(([k, label]) => <Toggle key={k} on={show[k]} onClick={() => setDiscover({ releases: { ...show, [k]: !show[k] } })}>{label}</Toggle>)}
+      </div>
+      {shown.map(r => (
         <article key={r.releaseId} className="rounded-xl bg-black/20 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-bold">{r.version}</h3>
@@ -35,8 +54,14 @@ export function Releases({ slug, entry }: { slug: string; entry?: Entry }) {
             <span className="text-xs text-muted">{date(r.releasedAt)}</span>
             <span className="flex-1" />
             {entry?.installed?.version === r.version ? <span className="text-xs text-accent">Installed</span>
-              : r.state !== 'blocked' && r.assets.length > 0 && canInstall(entry?.app) && <Button className="!py-1.5 !text-xs" onClick={() => choose(r)}>Install</Button>}
+              : r.state !== 'blocked' && r.assets.length > 0 && canInstall(app) && <Button className="!py-1.5 !text-xs" onClick={() => choose(r)}>Install</Button>}
           </div>
+          {(() => {
+            const scan = r.scan ?? r.assets.find(a => a.scan)?.scan
+            if (!scan) return null
+            const [text, color] = scanText[scan.verdict] ?? [scan.verdict, 'text-muted']
+            return <p className="mt-1 flex flex-wrap items-center gap-2 text-xs"><span className={color}>{text}</span>{scan.reason && <span className="text-muted">{scan.reason}</span>}{scan.url && <Link url={scan.url}>Scan report</Link>}</p>
+          })()}
           {!!r.reasons?.length && <ul className="mt-2 list-disc pl-5 text-xs text-amber-200">{r.reasons.map(x => <li key={x}>{x}</li>)}</ul>}
           {r.notes && (
             <details className="mt-2">
@@ -51,7 +76,7 @@ export function Releases({ slug, entry }: { slug: string; entry?: Entry }) {
       ))}
       {list.error ? <Failed message={list.error} retry={list.retry} /> : list.busy ? <Spinner />
         : list.next ? <Button onClick={list.more}>Show more</Button>
-        : !list.items.length && <p className="text-sm text-muted">No releases are listed.</p>}
+        : !shown.length && <p className="text-sm text-muted">{list.items.length ? 'The filters above hide every release.' : 'No releases are listed.'}</p>}
     </div>
   )
 }

@@ -28,7 +28,7 @@ const Check = ({ on }: { on: boolean }) =>
 const PadSelect = ({ toggle }: { toggle: () => void }) => <span data-fav hidden onClick={e => { e.stopPropagation(); toggle() }} />
 
 export const Card = memo(function Card({ ports, picture, act, selected, selecting, order }: Props) {
-  const entry = bestPort(ports), stacked = ports.length > 1, slug = entry.app?.slug
+  const entry = bestPort(ports), stacked = ports.length > 1, slug = entry.app?.slug ?? entry.key
   return (
     <div className="flex min-w-0 flex-col p-2 [content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
       {...(order && dragSort(entry.key, order.ids, order.save))} onContextMenu={e => { e.preventDefault(); act.menu(ports) }}>
@@ -37,6 +37,7 @@ export const Card = memo(function Card({ ports, picture, act, selected, selectin
         <div className={`relative overflow-hidden rounded-xl border ${selected ? 'border-accent ring-2 ring-accent' : 'border-white/10'} ${shapes[picture]}`}>
           <Picture entry={entry} kind={picture} name={portName(entry)} className={`h-full w-full ${entry.installed ? '' : 'opacity-60'}`} />
           {ports.some(hasUpdate) && <span className="absolute right-1.5 top-1.5 rounded bg-go px-1.5 text-[0.65rem] font-bold">Update</span>}
+          {entry.missing && <span className="absolute inset-x-0 bottom-0 bg-amber-500/90 px-1.5 py-0.5 text-center text-[0.65rem] font-bold text-black">Drive not connected</span>}
           {entry.withdrawn && <span className="absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 text-[0.65rem] font-bold">Withdrawn</span>}
           {stacked && <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 text-[0.65rem] font-bold">{ports.length} ports</span>}
           {selecting && <span className="absolute left-1.5 top-1.5"><Check on={selected} /></span>}
@@ -45,7 +46,7 @@ export const Card = memo(function Card({ ports, picture, act, selected, selectin
         <p className="truncate text-xs text-gray-400">{gameName(entry) || ' '}</p>
       </button>
       <div className="mt-2 flex gap-1.5">
-        <div className="min-w-0 flex-1">{slug && <AppState app={entry.app} entry={entry} slug={slug} />}</div>
+        <div className="min-w-0 flex-1"><AppState app={entry.app} entry={entry} slug={slug} /></div>
         <Button className="shrink-0 !px-2 !py-1.5" aria-label={`Menu for ${portName(entry)}`} onClick={() => act.menu(ports)}><MoreIcon /></Button>
       </div>
     </div>
