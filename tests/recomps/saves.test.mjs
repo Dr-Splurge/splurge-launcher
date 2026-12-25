@@ -1,0 +1,220 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import './ts-resolve.mjs'
+const { allowed, createSaves, places, suggest } = await import('../../electron/recomps/saves.ts')
+
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'recomps-'))
+const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); return file }
+const read = file => { try { return fs.readFileSync(file, 'utf8') } catch { return null } }
+const sha = data => createHash('sha256').update(data).digest('hex')
+
+// One fake computer: its own home, app folder and backup folder.
+function computer(sync = null, over = {}, limits) {
+  const root = temp()
+  const app = path.join(root, 'apps', 'game')
+  const documents = path.join(root, 'home', 'Documents')
+  fs.mkdirSync(app, { recursive: true })
+  fs.mkdirSync(documents, { recursive: true })
+  const ctx = {
+    key: 'k', version: '1.0', os: 'windows', roots: { app, documents, home: path.join(root, 'home') },
+    shared: [path.join(root, 'home'), documents, path.join(root, 'apps')], banned: [path.join(root, 'userdata')],
+    locations: [{ root: 'app', path: 'saves' }], user: [], release: {}, keep: 10, syncDir: sync, ...over,
+  }
+  const saves = createSaves(path.join(root, 'backups'), limits)
+  const save = (name, data) => write(path.join(app, 'saves', name), data)
+  const got = name => read(path.join(app, 'saves', name))
+  return { root, app, documents, ctx, saves, save, got }
+}
+const syncFolder = c => path.join(c.ctx.syncDir, 'Splurge Recomps', 'k')
+
+test('backs up, skips unchanged, restores, keeps newer files', async () => {
+  const c = computer()
+  c.save('one.sav', 'first')
+  c.save('deep/two.sav', 'x'.repeat(5000))
+  const first = (await c.saves.backup(c.ctx, 'manual')).made
+  assert.equal(first.files, 2)
+  assert.equal((await c.saves.backup(c.ctx, 'played')).made, null)
+  c.save('one.sav', 'changed')
+  c.save('three.sav', 'new')
+  const r = await c.saves.restore(c.ctx, first.id)
+  assert.equal(r.replaced, 1)
+  assert.match(r.warning, /1 newer file that isn't in this backup was left/)
+  assert.equal(c.got('one.sav'), 'first')
+  assert.equal(c.got('three.sav'), 'new')
+  assert.equal(c.saves.backups(c.ctx)[0].why, 'restore')
+  assert.deepEqual(fs.readdirSync(path.join(c.app, 'saves')).filter(n => n.includes('splurge')), [])
+})
+
+test('leaves out programs, secrets, release files and what is over the limits', async () => {
+  const c = computer(null, { locations: [{ root: 'app', path: '' }] }, { file: 100, place: 150, count: 2 })
+  for (const n of ['run.exe', 'a.DLL', 's.sh', '.ssh/id_rsa', 'wallets/w.dat']) write(path.join(c.app, n), 'x')
+  write(path.join(c.app, 'noext'), '#!/bin/sh')
+  write(path.join(c.app, 'data.bin'), 'shipped')
+  c.ctx.release = { 'data.bin': { size: 7, hash: sha('shipped') } }
+  write(path.join(c.app, 'big.sav'), 'x'.repeat(101))
+  for (const n of ['s1', 's2', 's3']) write(path.join(c.app, n), n)
+  const r = await c.saves.backup(c.ctx, 'manual')
+  assert.equal(r.made.files, 2)
+  assert.match(r.warning, /2 left out.*big\.sav \(too big\).*over the limit/)
+})
+
+test('shared folders are never a save place; a * matches names', () => {
+  const c = computer(null, { locations: [{ root: 'documents', path: '' }, { root: 'app', path: 'slot*' }, { root: 'documents', path: '../..' }] })
+  write(path.join(c.app, 'slot1', 'a'), '1')
+  write(path.join(c.app, 'other', 'a'), '1')
+  assert.deepEqual(places(c.ctx).map(p => p.label), ['app/slot1'])
+  for (const p of [c.documents, c.ctx.roots.home, path.parse(c.root).root, path.join(c.root, 'userdata', 'x'), path.join(c.root, 'home', '.ssh')]) assert.equal(allowed(c.ctx, p), false, p)
+  assert.equal(allowed(c.ctx, path.join(c.documents, 'Game')), true)
+})
+
+test('keeps only so many, manual ones longest, and never the only one', async () => {
+  const c = computer(null, { keep: 3 })
+  for (let i = 0; i < 6; i++) { c.save('a', `v${i}`); await c.saves.backup(c.ctx, i === 0 ? 'manual' : 'played') }
+  assert.deepEqual(c.saves.backups(c.ctx).map(b => b.why), ['played', 'played', 'manual'])
+  c.ctx.keep = 1
+  c.save('a', 'last')
+  await c.saves.backup(c.ctx, 'played')
+  assert.equal(c.saves.backups(c.ctx).length, 1)
+})
+
+test('a tampered manifest or zip writes nothing', async () => {
+  const c = computer()
+  c.save('a', 'good')
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  const dir = path.join(c.root, 'backups', 'k')
+  const file = path.join(dir, `${id}.json`)
+  const m = JSON.parse(read(file))
+  c.save('a', 'mine')
+  for (const name of ['../../x', '..\\x', '/etc/x', 'C:/x', 'a/../../x', 'con', 'x.']) {
+    fs.writeFileSync(file, JSON.stringify({ ...m, files: [{ ...m.files[0], name }] }))
+    await assert.rejects(c.saves.restore(c.ctx, id), /isn't there/, name)
+  }
+  // Another place label, a program name: refused per file.
+  fs.writeFileSync(file, JSON.stringify(m))
+  await assert.rejects(c.saves.restore(c.ctx, '../' + id), /isn't there/)
+  const zip = path.join(dir, `${id}.zip`)
+  const bytes = fs.readFileSync(zip)
+  bytes[35] ^= 0xff
+  fs.writeFileSync(zip, bytes)
+  await assert.rejects(c.saves.restore(c.ctx, id), /damaged/)
+  assert.equal(c.got('a'), 'mine')
+})
+
+test('restore only writes to places known here, and never programs', async () => {
+  const sync = temp()
+  const a = computer(sync, { locations: [{ root: 'app', path: 'saves' }, { root: 'app', path: 'extra' }] })
+  a.save('a', 'A')
+  write(path.join(a.app, 'extra', 'b'), 'B')
+  await a.saves.push(a.ctx)
+  const b = computer(sync)
+  const [backup] = b.saves.backups(b.ctx)
+  assert.equal(backup.from, 'sync')
+  const r = await b.saves.restore(b.ctx, backup.id)
+  assert.equal(r.replaced, 1)
+  assert.match(r.warning, /doesn't know these places: app\/extra/)
+  assert.equal(read(path.join(b.app, 'extra', 'b')), null)
+
+  const json = path.join(syncFolder(b), `${backup.id}.json`)
+  const m = JSON.parse(read(json))
+  // Renaming an entry breaks the zip match, so nothing at all is written.
+  m.files[0].name = 'evil.exe'
+  fs.writeFileSync(json, JSON.stringify(m))
+  await assert.rejects(b.saves.restore(b.ctx, backup.id), /damaged/)
+  assert.equal(b.got('evil.exe'), null)
+})
+
+test('a failed restore puts everything back', async t => {
+  const c = computer()
+  c.save('a', 'old a')
+  c.save('b', 'old b')
+  const { id } = (await c.saves.backup(c.ctx, 'manual')).made
+  c.save('a', 'new a')
+  c.save('b', 'new b')
+  const rename = fs.renameSync
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from.endsWith('.splurge-tmp') && path.basename(to) === 'b') throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    return rename(from, to)
+  })
+  await assert.rejects(c.saves.restore(c.ctx, id), /put back/)
+  assert.equal(c.got('a'), 'new a')
+  assert.equal(c.got('b'), 'new b')
+  assert.deepEqual(fs.readdirSync(path.join(c.app, 'saves')).sort(), ['a', 'b'])
+})
+
+test('two computers sync, and ask when both changed', async () => {
+  const sync = temp()
+  const a = computer(sync), b = computer(sync)
+  a.save('s', 'one')
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'ours-newer')
+  assert.equal((await a.saves.beforePlay(a.ctx)).differ, false)
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'same')
+  // b has nothing yet: it takes a's.
+  assert.equal((await b.saves.beforePlay(b.ctx)).differ, false)
+  assert.equal(b.got('s'), 'one')
+  b.save('s', 'two')
+  await b.saves.push(b.ctx)
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'theirs-newer')
+  await a.saves.beforePlay(a.ctx)
+  assert.equal(a.got('s'), 'two')
+  // Both change.
+  a.save('s', 'from a')
+  b.save('s', 'from b')
+  await b.saves.push(b.ctx)
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'conflict')
+  assert.equal((await a.saves.beforePlay(a.ctx)).differ, true)
+  assert.equal(a.got('s'), 'from a')
+  await a.saves.resolve(a.ctx, 'theirs')
+  assert.equal(a.got('s'), 'from b')
+  assert.ok(a.saves.backups(a.ctx).some(x => x.why === 'restore'))
+  a.save('s', 'a again')
+  b.save('s', 'b again')
+  await b.saves.push(b.ctx)
+  await a.saves.resolve(a.ctx, 'ours')
+  assert.equal((await a.saves.sync(a.ctx)).sync, 'same')
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'theirs-newer')
+})
+
+test('ignores half-copied and conflicted files, keeps five, survives a missing folder', async () => {
+  const sync = temp()
+  const a = computer(sync), b = computer(sync)
+  for (let i = 0; i < 7; i++) { a.save('s', `v${i}`); await a.saves.push(a.ctx) }
+  const dir = syncFolder(a)
+  assert.equal(fs.readdirSync(dir).length, 10)
+  const ids = fs.readdirSync(dir).filter(n => n.endsWith('.json')).map(n => n.slice(0, -5)).sort()
+  // The newest is still being copied; a sync tool left a conflicted copy.
+  fs.truncateSync(path.join(dir, `${ids[4]}.zip`), 10)
+  fs.copyFileSync(path.join(dir, `${ids[3]}.json`), path.join(dir, `${ids[3]} (conflicted copy).json`))
+  await b.saves.beforePlay(b.ctx)
+  assert.equal(b.got('s'), 'v5')
+  b.ctx.syncDir = path.join(sync, 'gone')
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'folder-missing')
+  assert.equal((await b.saves.beforePlay(b.ctx)).differ, false)
+  assert.equal(fs.existsSync(b.ctx.syncDir), false)
+})
+
+test('asks before taking saves from a newer version or another system', async () => {
+  const sync = temp()
+  const a = computer(sync, { version: 'v2.0', os: 'linux' }), b = computer(sync)
+  a.save('s', 'A')
+  await a.saves.push(a.ctx)
+  const r = await b.saves.beforePlay(b.ctx)
+  assert.equal(r.differ, true)
+  assert.match(r.warning, /newer version.*Linux/)
+  assert.equal(b.got('s'), null)
+})
+
+test('suggests folders written to while playing', () => {
+  const c = computer(null, { locations: [] })
+  const since = Date.now() - 1000
+  write(path.join(c.documents, 'Fake Quest', 'config.dat'), '1')
+  write(path.join(c.documents, 'Studio', 'slot.sav'), '1')
+  write(path.join(c.documents, 'Unrelated', 'notes.txt'), '1')
+  write(path.join(c.app, 'logs', 'x.sav'), '1')
+  write(path.join(c.app, 'SaveData', 'x'), '1')
+  const names = suggest(c.ctx, since, 'Fake Quest', [c.documents]).map(p => path.basename(p)).sort()
+  assert.deepEqual(names, ['Fake Quest', 'SaveData', 'Studio'])
+})
