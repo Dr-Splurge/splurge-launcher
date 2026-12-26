@@ -168,3 +168,12 @@ export function chooseRelease<T extends { prerelease: boolean; releasedAt: numbe
   if (!early || (best && early.releasedAt <= best.releasedAt)) return best
   return prereleases || !early.prerelease || !best || best.prerelease ? early : best
 }
+
+// The app's slug in a pasted https://quiverlauncher.com/apps/<slug> address; null for anything else.
+export function appFromLink(link: unknown): string | null {
+  if (typeof link !== 'string' || link.length > 500) return null
+  return /^\s*(?:https?:\/\/)?(?:www\.)?quiverlauncher\.com\/apps\/([a-z0-9][a-z0-9._-]{0,200})\/?(?:[?#]\S*)?\s*$/i.exec(link)?.[1] ?? null
+}
+
+// Which Proton or Wine: the app's own choice, else the default, else the first (best) one. Gone ones are passed over.
+export const pickRunner = (all: { path: string }[], own?: string, fallback?: string | null) => (all.find(r => r.path === own) ?? all.find(r => r.path === fallback) ?? all[0])?.path

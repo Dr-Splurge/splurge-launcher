@@ -3,7 +3,7 @@ import { recomps } from '../../api'
 import { confirm, install, run } from '../../actions'
 import { bytes, canInstall, date, thisOs } from '../../format'
 import { setDiscover, useStore } from '../../store'
-import { discoverDefaults } from '../../discover'
+import { discoverDefaults, latestOfEach } from '../../discover'
 import { Toggle } from '../../components/menus'
 import { Markdown } from '../../components/Markdown'
 import { Button, Failed, Link, Offline, Spinner } from '../../components/ui'
@@ -33,17 +33,18 @@ export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; ap
     await run(recomps.setEntry(entry!.key, { updateMode: pin ? 'pinned' : 'ask' }))
   }
 
-  const shown = list.items
+  const all = list.items
     .filter(r => (show.unverified || r.state !== 'unverified') && (show.blocked || r.state !== 'blocked'))
     .map(r => (show.platform ? { ...r, assets: r.assets.filter(fits) } : r))
     .filter(r => !show.platform || r.assets.length || r.state === 'blocked' || entry?.installed?.version === r.version)
-  const filters = [['platform', 'This computer only'], ['unverified', 'Show unverified'], ['blocked', 'Show blocked']] as const
+  const shown = show.latest ? latestOfEach(all, entry?.installed?.version) : all
+  const filters = [['platform', 'This computer only'], ['latest', 'Latest of each'], ['unverified', 'Show unverified'], ['blocked', 'Show blocked']] as const
 
   return (
     <div className="space-y-3">
       {list.stale && <Offline />}
       <div className="flex flex-wrap gap-1.5">
-        {filters.map(([k, label]) => <Toggle key={k} on={show[k]} onClick={() => setDiscover({ releases: { ...show, [k]: !show[k] } })}>{label}</Toggle>)}
+        {filters.map(([k, label]) => <Toggle key={k} on={!!show[k]} onClick={() => setDiscover({ releases: { ...show, [k]: !show[k] } })}>{label}</Toggle>)}
       </div>
       {shown.map(r => (
         <article key={r.releaseId} className="rounded-xl bg-black/20 p-4">

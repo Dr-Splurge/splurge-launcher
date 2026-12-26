@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { recomps } from '../api'
 
 const kinds = {
@@ -10,6 +10,22 @@ const kinds = {
 }
 export function Button({ kind = 'plain', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof kinds }) {
   return <button {...props} className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none ${kinds[kind]} ${className}`} />
+}
+
+// Ending a running app loses anything it hasn't saved, so it takes a second press.
+export function StopButton({ appKey, className = '' }: { appKey: string; className?: string }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 4000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <Button kind={armed ? 'danger' : 'plain'} className={className} title="Running. Stops the app." onBlur={() => setArmed(false)}
+      onClick={() => { if (!armed) return setArmed(true); setArmed(false); recomps.stopApp(appKey).catch(e => console.error(e)) }}>
+      {armed ? 'Press again' : 'Stop'}
+    </Button>
+  )
 }
 
 // Tries each picture in turn, then shows the name on a plain tile. The parent sets the size, so nothing jumps.

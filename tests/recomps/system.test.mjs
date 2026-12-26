@@ -16,10 +16,13 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'recomps-home-'))
 process.env.HOME = process.env.USERPROFILE = home
 const { syncSteam, writeVdf, parseVdf } = await import('../../electron/steam.ts')
 Object.defineProperty(process, 'platform', { value: platform })
-const { createSteamAdd, applyShortcuts, recentAccounts, RECOMP_TAG } = await import('../../electron/recomps/steam-add.ts')
+const { createSteamAdd, applyShortcuts, recentAccounts, quote, RECOMP_TAG } = await import('../../electron/recomps/steam-add.ts')
 const { createShortcuts, desktopFile, ico, recompArg } = await import('../../electron/recomps/shortcuts.ts')
 const { createMods, layoutFiles, parseSources } = await import('../../electron/recomps/mods.ts')
 const { createFiles } = await import('../../electron/recomps/files.ts')
+const { createTracker, waitForHandover, writeHandover } = await import('../../electron/recomps/handover.ts')
+const { createSaves } = await import('../../electron/recomps/saves.ts')
+const { pickRunner } = await import('../../electron/recomps/logic.ts')
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'recomps-'))
 const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); return file }
@@ -130,4 +133,154 @@ test('installs, switches and removes a mod, touching only its own files', async 
 
   write(path.join(app, 'mods', 'sd_v2.o2r'), 'taken')
   assert.match((await methods.installMod('k', 'gamebanana', '7', '1v2')).message, /already there/)
+})
+
+// One mod on a fake GameBanana; "extract" unpacks an archive into what `inside` says it holds.
+function modApp({ name = 'm.zip', files = { 'mods/cfg.ini': 'default', 'mods/sub/a.bin': 'v' }, inside } = {}) {
+  const dir = temp(), entry = { key: 'k', name: 'App', installed: { dir: temp() }, app: { launcher: { mods: { path: 'mods' }, modSources: [{ url: 'https://gamebanana.com/games/5' }] } } }
+  let version = 'v1', running = false, locked = 0
+  const fetcher = async url => String(url).includes('/dl/') ? new Response('zip') : Response.json({
+    _idRow: 7, _sName: 'Mod', _aGame: { _idRow: 5 }, _sVersion: version, _aFiles: [{ _idRow: 1, _sFile: name, _nFilesize: 3, _sDownloadUrl: 'https://gamebanana.com/dl/1' }],
+  })
+  const extract = async (archive, to) => {
+    for (const [rel, data] of Object.entries(inside?.(path.basename(archive)) ?? files)) write(path.join(to, rel), data === 'v' ? version : data)
+    return null
+  }
+  const { methods } = createMods({ dir, fs, files: createFiles(fs, path.join(dir, 'manifests'), () => false), headers: {}, need: () => entry, changed() {}, extract, fetcher,
+    idle() { if (running) throw new Error('Close the app first.') }, lock: () => { locked++; return () => { locked-- } } })
+  const file = rel => path.join(entry.installed.dir, rel)
+  const read = rel => { try { return fs.readFileSync(file(rel), 'utf8') } catch { return null } }
+  const install = async () => assert.deepEqual(await methods.installMod('k', 'gamebanana', '7'), { ok: true })
+  const toggle = on => methods.toggleMod('k', 'gamebanana', '7', on)
+  const remove = () => methods.removeMod('k', 'gamebanana', '7')
+  return { dir, entry, file, read, install, toggle, remove, newer: () => { version = 'v2' }, lockedNow: () => locked }
+}
+
+test('updating a switched-off mod keeps the settings the user changed', async () => {
+  const m = modApp()
+  await m.install()
+  write(m.file('mods/cfg.ini'), 'mine')
+  await m.toggle(false)
+  m.newer()
+  await m.install()
+  assert.equal(m.read('mods/sub/a.bin'), null)
+  await m.toggle(true)
+  assert.deepEqual([m.read('mods/cfg.ini'), m.read('mods/sub/a.bin')], ['mine', 'v2'])
+})
+
+test('a moved app: update and removal work in the new folder', async () => {
+  const m = modApp()
+  await m.install()
+  const to = path.join(temp(), 'moved')
+  fs.renameSync(m.entry.installed.dir, to)
+  m.entry.installed.dir = to
+  m.newer()
+  await m.install()
+  assert.equal(m.read('mods/sub/a.bin'), 'v2')
+  await m.remove()
+  assert.equal(m.read('mods/sub/a.bin'), null)
+  assert.equal(m.lockedNow(), 0)
+})
+
+test('removal keeps changed files, on or off, and a reinstall takes them back', async () => {
+  for (const off of [false, true]) {
+    const m = modApp()
+    await m.install()
+    write(m.file('mods/cfg.ini'), 'mine')
+    if (off) await m.toggle(false)
+    await m.remove()
+    assert.deepEqual(m.entry.mods, [])
+    assert.equal(m.read('mods/sub/a.bin'), null)
+    await m.install()
+    assert.deepEqual([m.read('mods/cfg.ini'), m.read('mods/sub/a.bin')], ['mine', 'v1'])
+  }
+})
+
+test('a cut-off switch-off loses nothing on the next one', async () => {
+  const m = modApp()
+  await m.install()
+  const aside = path.join(m.dir, 'mods-off', 'k', 'gamebanana-7', 'mods', 'cfg.ini')
+  write(aside, 'default')
+  fs.rmSync(m.file('mods/cfg.ini'))
+  await m.toggle(false)
+  assert.equal(fs.readFileSync(aside, 'utf8'), 'default')
+  await m.toggle(true)
+  assert.equal(m.read('mods/cfg.ini'), 'default')
+})
+
+test('switching off never follows a junction out of the app', async () => {
+  const m = modApp()
+  await m.install()
+  const outside = temp()
+  write(path.join(outside, 'a.bin'), 'not ours')
+  fs.rmSync(m.file('mods/sub'), { recursive: true })
+  fs.symlinkSync(outside, m.file('mods/sub'), 'junction')
+  await assert.rejects(m.toggle(false), /goes through a link/)
+  assert.equal(fs.readFileSync(path.join(outside, 'a.bin'), 'utf8'), 'not ours')
+})
+
+test('unpacks a .tar inside a .tar.gz mod', async () => {
+  const m = modApp({ name: 'm.tar.gz', inside: archive => archive === 'm.tar.gz' ? { 'm.tar': 'tar' } : { 'x.o2r': 'data' } })
+  await m.install()
+  assert.deepEqual([m.read('mods/x.o2r'), m.read('mods/m.tar')], ['data', null])
+})
+
+test('Steam removal reaches other accounts, and backups are pruned per account', async () => {
+  const root = temp(), dir = temp()
+  const file = id => path.join(root, 'userdata', id, 'config', 'shortcuts.vdf')
+  const login = id => write(path.join(root, 'config', 'loginusers.vdf'), `"users" { "${76561197960265728n + BigInt(id)}" { "MostRecent" "1" } }`)
+  write(file('999'), vdf([theirs]))
+  write(file('111'), 'not readable, and nothing of ours')
+  const backups = path.join(dir, 'backups', 'steam')
+  for (let i = 0; i < 10; i++) write(path.join(backups, `111-${i}.vdf`), 'x')
+  const entry = { key: 'k1', name: 'A', installed: {} }
+  const steam = createSteamAdd({ dir, linux: false, steamDir: () => root, running: async () => false, need: () => entry, changed() {}, program: () => '', launchArgs: () => ({ env: {}, args: [] }), command: () => ({ exe: 'C:\\s.exe', args: [] }), pictures: async () => ({}) })
+  login('999')
+  await steam.methods.steamAdd(['k1'], 'launcher')
+  assert.equal(fs.readdirSync(backups).filter(f => f.startsWith('999-')).length, 1) // not pruned away by the other account's
+  write(path.join(root, 'userdata', '222', 'config', 'shortcuts.vdf'), vdf([theirs]))
+  login('222')
+  await steam.methods.steamRemove(['k1'])
+  assert.deepEqual(fs.readFileSync(file('999')), vdf([theirs]))
+})
+
+test('Linux launch options are single-quoted', () => {
+  assert.equal(quote('/a/b-1.AppImage', true), '/a/b-1.AppImage')
+  assert.equal(quote("/My (x) & $HOME;/o'k", true), `'/My (x) & $HOME;/o'\\''k'`)
+  assert.equal(quote('C:\\a b', false), '"C:\\a b"')
+})
+
+test('a restore that cannot be undone yet stays pending', () => {
+  const dir = temp(), saves = createSaves(dir), gone = path.join(temp(), 'gone', 'save')
+  assert.equal(saves.settle('k'), true)
+  const journal = write(path.join(dir, 'k', 'restore.journal'), JSON.stringify({ target: gone, tmp: gone + '.tmp', old: gone + '.old', sha256: '' }) + '\n')
+  assert.equal(saves.settle('k'), false)
+  fs.mkdirSync(path.dirname(gone))
+  assert.equal(saves.settle('k'), true)
+  assert.ok(!fs.existsSync(journal))
+})
+
+test('a windowless copy waits for everything, and the second copy until the app closed', async () => {
+  const opens = createTracker()
+  let done = 0, later
+  opens.add(new Promise(r => setTimeout(r, 10)).then(() => { done++; later = opens.add(new Promise(r => setTimeout(r, 10)).then(() => done++)) }))
+  await opens.idle()
+  assert.equal(done, 2)
+
+  const dir = temp(), file = path.join(dir, '1-2')
+  writeHandover(dir, '../x', 1)
+  assert.deepEqual(fs.readdirSync(dir), [])
+  writeHandover(dir, '1-2', process.pid)
+  let over = false
+  const waiting = waitForHandover(file, 1000, 5).then(() => { over = true })
+  await new Promise(r => setTimeout(r, 30))
+  assert.equal(over, false)
+  writeHandover(dir, '1-2', 0)
+  await waiting
+  await waitForHandover(path.join(dir, '3-4'), 20, 5) // never answered
+})
+
+test('the default Proton or Wine applies when an app has none', () => {
+  const all = [{ path: 'a' }, { path: 'b' }, { path: 'c' }]
+  assert.deepEqual([pickRunner(all), pickRunner(all, 'c', 'b'), pickRunner(all, undefined, 'b'), pickRunner(all, 'gone', null)], ['a', 'c', 'b', 'a'])
 })

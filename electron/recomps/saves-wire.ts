@@ -183,6 +183,8 @@ export function createSavesWire(d: Deps) {
       const e = d.store.get(key)
       // Queued even without a sync folder, so the app never starts in the middle of a restore.
       return locked(key, async () => {
+        // Playing now and undoing later would put the older save over the new one.
+        if (!saves.settle(key)) throw new Error("An earlier restore of your saves couldn't be undone yet. Connect the save folder's drive, close anything using it, then try again.")
         if (!e || e.savesOff || !d.store.settings.syncDir) return true
         try {
           const r = await saves.beforePlay(context(e))

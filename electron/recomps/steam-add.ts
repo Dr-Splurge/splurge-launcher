@@ -72,7 +72,9 @@ export function applyShortcuts(before: Buffer | null, requests: Record<string, R
   return { after: before && after.equals(before) ? null : after, ids, removed }
 }
 
-const quote = (a: string) => /[\s"]/.test(a) || !a ? `"${a.replace(/"/g, '')}"` : a
+// Linux Steam runs the options through a shell, so only single quotes keep a path as it is.
+export const quote = (a: string, linux: boolean) => linux ? (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)
+  : /[\s"]/.test(a) || !a ? `"${a.replace(/"/g, '')}"` : a
 
 interface Deps {
   dir: string; linux: boolean
@@ -104,13 +106,15 @@ export function createSteamAdd(d: Deps) {
       const c = d.command(entry.key)
       // Through env on Linux: syncSteam takes an entry that starts Splurge's own script for Splurge itself.
       const [exe, args] = d.linux ? ['/usr/bin/env', [c.exe, ...c.args]] : [c.exe, c.args]
-      return { name, exe, dir: path.dirname(c.exe), options: args.map(quote).join(' ') }
+      return { name, exe, dir: path.dirname(c.exe), options: args.map(a => quote(a, d.linux)).join(' ') }
     }
     const exe = d.program(entry)
     if (d.linux && /\.exe$/i.test(exe)) throw new Error(`${entry.name} is a Windows program: add it "through the launcher" so it runs with Proton or Wine.`)
+    // Steam puts the program's path in double quotes, where a shell still reads these.
+    if (d.linux && /[$`"\\]/.test(exe)) throw new Error(`${entry.name}'s program has characters in its path that Steam can't start: add it "through the launcher".`)
     const { env, args } = d.launchArgs(entry)
-    const own = args.map(quote).join(' ')
-    const vars = Object.entries(env).map(([k, v]) => `${k}=${quote(v)}`)
+    const own = args.map(a => quote(a, d.linux)).join(' ')
+    const vars = Object.entries(env).map(([k, v]) => `${k}=${quote(v, d.linux)}`)
     return { name, exe, dir: path.dirname(exe), options: d.linux && vars.length ? [...vars, '%command%', own].join(' ').trim() : own }
   }
 
@@ -120,20 +124,28 @@ export function createSteamAdd(d: Deps) {
     if (!root) throw new Error("Steam wasn't found on this computer.")
     const accounts = recentAccounts(root)
     if (!accounts.length) throw new Error('Sign in to Steam once first, then try again.')
-    for (const config of accounts) {
+    // Removals reach every account: it may have been added while another one was signed in.
+    const removals = Object.fromEntries(Object.entries(q).filter(([, r]) => r.remove))
+    let others: string[] = []
+    if (Object.keys(removals).length) try { others = fs.readdirSync(path.join(root, 'userdata')).filter(u => /^\d+$/.test(u)).map(u => path.join(root, 'userdata', u, 'config')).filter(c => !accounts.includes(c)) } catch {}
+    for (const config of [...accounts, ...others]) {
+      const requests = accounts.includes(config) ? q : removals
       const file = path.join(config, 'shortcuts.vdf')
       const before = fs.existsSync(file) ? fs.readFileSync(file) : null
+      // Another account's list is only touched when it names one of these; an odd one then doesn't hold up the rest.
+      if (!accounts.includes(config) && !Object.keys(removals).some(key => before?.includes(mark(key)))) continue
       const grid = path.join(config, 'grid')
       const picture = (key: string, slot: Slot) => ['png', 'jpg'].map(ext => ({ ext, file: path.join(artDir(key), `${slot}.${ext}`) })).find(p => fs.existsSync(p.file))
       const gridName = (id: number, slot: Slot, ext: string) => path.join(grid, `${id}${GRID[slot]}.${ext}`)
-      const { after, ids, removed } = applyShortcuts(before, q, (key, id) => { const p = picture(key, 'icon'); return p ? gridName(id, 'icon', p.ext) : '' })
+      const { after, ids, removed } = applyShortcuts(before, requests, (key, id) => { const p = picture(key, 'icon'); return p ? gridName(id, 'icon', p.ext) : '' })
       if (after) {
         fs.mkdirSync(config, { recursive: true })
         if (before) {
           const backups = path.join(d.dir, 'backups', 'steam')
           fs.mkdirSync(backups, { recursive: true })
-          fs.writeFileSync(path.join(backups, `${path.basename(path.dirname(config))}-${Date.now()}.vdf`), before)
-          for (const old of fs.readdirSync(backups).sort().slice(0, -10)) fs.rmSync(path.join(backups, old))
+          const account = path.basename(path.dirname(config))
+          fs.writeFileSync(path.join(backups, `${account}-${Date.now()}.vdf`), before)
+          for (const old of fs.readdirSync(backups).filter(f => f.startsWith(`${account}-`)).sort().slice(0, -10)) fs.rmSync(path.join(backups, old))
         }
         fs.writeFileSync(file + '.splurge-tmp', after)
         fs.renameSync(file + '.splurge-tmp', file)

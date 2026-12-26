@@ -5,7 +5,7 @@ export interface DiscoverUi {
   order: string[]; off: string[] // shelves: the user's order, and the ones turned off
   hiddenApps: { slug: string; name: string }[]; hiddenDevs: { key: string; name: string }[]
   hideOwned: boolean; click: 'page' | 'get'; games: boolean
-  releases: { platform: boolean; unverified: boolean; blocked: boolean }
+  releases: { platform: boolean; unverified: boolean; blocked: boolean; latest?: boolean }
 }
 export const discoverDefaults: DiscoverUi = {
   order: [], off: [], hiddenApps: [], hiddenDevs: [], hideOwned: false, click: 'page', games: false,
@@ -31,6 +31,17 @@ export const orderShelves = (order: string[]) => {
 export function visible(apps: CatalogApp[], ui: Pick<DiscoverUi, 'hiddenApps' | 'hiddenDevs' | 'hideOwned'>, owned: (a: CatalogApp) => boolean) {
   const apart = new Set(ui.hiddenApps.map(a => a.slug)), devs = new Set(ui.hiddenDevs.map(d => d.key))
   return apps.filter(a => !apart.has(a.slug) && !devs.has(a.developer?.key ?? '') && !(ui.hideOwned && owned(a)))
+}
+
+// The newest release of each kind (verified, pre-release, unverified...), and the installed one. The list is newest first.
+export function latestOfEach<T extends { state: string; prerelease: boolean; version: string }>(releases: T[], installed?: string) {
+  const seen = new Set<string>()
+  return releases.filter(r => {
+    const kind = `${r.state} ${r.prerelease}`
+    const first = !seen.has(kind)
+    seen.add(kind)
+    return first || r.version === installed
+  })
 }
 
 // Ports of one game together, each group where its first port was. An app with no game stands alone.

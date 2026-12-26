@@ -56,6 +56,18 @@ export function createArt(d: Deps) {
     return { ext: 'png', data: Buffer.from(png, 'base64') }
   }
 
+  // A picture the user chose: a file from pickImage, or an address.
+  async function load(from: any) {
+    if (typeof from?.url === 'string') return fetchImage(from.url, MAX, { 'User-Agent': d.headers['User-Agent'] })
+    if (!picked.has(from?.file)) throw new Error('Pick the picture again.')
+    if (fs.statSync(from.file).size > MAX) throw new Error('That picture is too big (10 MB at most).')
+    return fs.readFileSync(from.file)
+  }
+
+  // The picture behind the library.
+  const behind = (ext: string) => path.join(d.dir, `background.${ext}`)
+  let behindUrl: string | null = null
+
   return {
     convert,
     drop: (key: string) => fs.rmSync(path.join(root, key), { recursive: true, force: true }),
@@ -67,13 +79,7 @@ export function createArt(d: Deps) {
           remove(entry.key, s)
           delete entry.art?.[s]
         } else {
-          let buf: Buffer
-          if (typeof from?.url === 'string') buf = await fetchImage(from.url, MAX, { 'User-Agent': d.headers['User-Agent'] })
-          else if (picked.has(from?.file)) {
-            if (fs.statSync(from.file).size > MAX) throw new Error('That picture is too big (10 MB at most).')
-            buf = fs.readFileSync(from.file)
-          } else throw new Error('Pick the picture again.')
-          const { ext, data } = await convert(buf, WIDTH[s])
+          const { ext, data } = await convert(await load(from), WIDTH[s])
           fs.mkdirSync(path.join(root, entry.key), { recursive: true })
           remove(entry.key, s)
           fs.writeFileSync(path.join(root, entry.key, `${s}.${ext}`), data)
@@ -102,6 +108,22 @@ export function createArt(d: Deps) {
           cache.set(id, url)
         }
         return url
+      },
+      async setBackground(from: any) {
+        const picture = from === null ? null : await convert(await load(from), WIDTH.hero)
+        for (const ext of ['png', 'jpg']) fs.rmSync(behind(ext), { force: true })
+        if (picture) {
+          fs.mkdirSync(d.dir, { recursive: true })
+          fs.writeFileSync(behind(picture.ext), picture.data)
+        }
+        behindUrl = null
+      },
+      async background() {
+        for (const [ext, type] of [['png', 'png'], ['jpg', 'jpeg']]) {
+          if (behindUrl) break
+          try { behindUrl = `data:image/${type};base64,` + fs.readFileSync(behind(ext), 'base64') } catch {}
+        }
+        return behindUrl
       },
       async artSearch(text: string, slot: ArtSlot) {
         const s = slotOf(slot)

@@ -17,8 +17,17 @@ const defaults: LibraryUi = {
   filter: {}, onePerGame: false, playlistsAt: 'side', released: {}, notNow: [],
 }
 
-interface State { library: Entry[]; jobs: Job[]; playlists: Playlist[]; loaded: boolean; total?: number; ui?: LibraryUi; discover?: DiscoverUi }
-let state: State = { library: [], jobs: [], playlists: [], loaded: false }
+// Choices that only the window cares about (settings.ui.window).
+export interface WindowUi {
+  scale: number; scroll: number; swapAB: boolean; sounds: boolean; holdStop: boolean
+  music: boolean; volume: number
+  bar: string[] // the top bar's icon buttons, in order
+  notNow: string[] // native build offers put away (key:version)
+}
+export const windowDefaults: WindowUi = { scale: 100, scroll: 100, swapAB: false, sounds: false, holdStop: false, music: false, volume: 50, bar: ['downloads', 'settings'], notNow: [] }
+
+interface State { library: Entry[]; jobs: Job[]; playlists: Playlist[]; loaded: boolean; total?: number; ui?: LibraryUi; discover?: DiscoverUi; window: WindowUi }
+let state: State = { library: [], jobs: [], playlists: [], loaded: false, window: windowDefaults }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach(l => l()) }
 
@@ -32,17 +41,25 @@ function start() {
   recomps.library().then(library => set({ library, loaded: true }), () => set({ loaded: true }))
   recomps.jobs().then(jobs => set({ jobs }), () => {})
   recomps.playlists().then(playlists => set({ playlists }), () => {})
-  recomps.settings().then(
-    s => set({ ui: { ...defaults, ...(s.ui?.library as Partial<LibraryUi>) }, discover: { ...discoverDefaults, ...(s.ui?.discover as Partial<DiscoverUi>) } }),
-    () => set({ ui: defaults, discover: discoverDefaults }))
+  reloadUi()
   recomps.facets().then(f => set({ total: f.data.total }), () => {})
 }
 
 let saving: ReturnType<typeof setTimeout>
+// Also after a settings reset: whatever was about to be saved is dropped.
+export function reloadUi() {
+  clearTimeout(saving)
+  return recomps.settings().then(
+    s => set({
+      ui: { ...defaults, ...(s.ui?.library as Partial<LibraryUi>) }, discover: { ...discoverDefaults, ...(s.ui?.discover as Partial<DiscoverUi>) },
+      window: { ...windowDefaults, ...(s.ui?.window as Partial<WindowUi>) },
+    }),
+    () => set({ ui: defaults, discover: discoverDefaults }))
+}
 function saveUi() {
   clearTimeout(saving)
   // Read first: other pages keep their own keys in ui.
-  saving = setTimeout(() => recomps.settings().then(s => recomps.setSettings({ ui: { ...s.ui, library: state.ui, discover: state.discover } })).catch(e => console.error(e)), 400)
+  saving = setTimeout(() => recomps.settings().then(s => recomps.setSettings({ ui: { ...s.ui, library: state.ui, discover: state.discover, window: state.window } })).catch(e => console.error(e)), 400)
 }
 export function setUi(patch: Partial<LibraryUi>) {
   if (!state.ui) return
@@ -52,6 +69,12 @@ export function setUi(patch: Partial<LibraryUi>) {
 export function setDiscover(patch: Partial<DiscoverUi>) {
   if (!state.discover) return
   set({ discover: { ...state.discover, ...patch } })
+  saveUi()
+}
+
+export function setWindow(patch: Partial<WindowUi>) {
+  if (!state.ui) return // not read yet
+  set({ window: { ...state.window, ...patch } })
   saveUi()
 }
 

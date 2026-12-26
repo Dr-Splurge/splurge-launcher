@@ -295,6 +295,7 @@ export interface SaveState {
 export interface RecompsSettings {
   backups: boolean; keepBackups: number // default on, 10
   syncDir: string | null // a folder Dropbox, OneDrive or Syncthing copies
+  runner: string | null // Linux: Proton or Wine for apps with no choice of their own; null: the best one
 }
 export interface ModItem {
   id: string; provider: 'thunderstore' | 'gamebanana'; name: string; author?: string; summary?: string; icon?: string
@@ -341,6 +342,10 @@ export interface PortSetting { // one switch, choice or slider a port offers in 
   kind: 'switch' | 'choice' | 'slider' | 'text'
   options?: { value: string; label: string }[]; min?: number; max?: number; step?: number
   value: string | number | boolean | null; initial?: string | number | boolean | null
+  disabled?: boolean // the port only uses it while another setting has a certain value
+}
+export interface Entry {
+  portArgs?: Record<string, string> // command line settings the user changed, by setting id
 }
 export interface RecompsSettings {
   keepDownloads: boolean; keepDownloadsGb: number // off, 50: keep checked downloads so reinstalling works offline
@@ -359,4 +364,5 @@ export interface RecompsApi {
   recovered(): Promise<string | null> // a plain message when damaged data was replaced by its backup copy at start
   shell(): Promise<{ gameMode: boolean; tv: boolean; fullscreen: boolean }> // tv: started with --tv-mode
   setFullscreen(on: boolean): Promise<void>
+  appFromLink(link: string): Promise<string | null> // the slug of a pasted quiverlauncher.com/apps/... address
 }

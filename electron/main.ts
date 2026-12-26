@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
 import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -17,7 +17,11 @@ import { launch, isLinux, onDeck, listProtons } from './launch'
 import { ModManager, type ModQuery } from './mod-manager'
 import { initUpdater } from './updater'
 import { registerRecomps } from './recomps'
+import { registerMediaScheme } from './recomps/media'
 import { recompArg } from './recomps/shortcuts'
+import { waitForHandover, writeHandover } from './recomps/handover'
+
+registerMediaScheme(protocol) // before the app is ready
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -87,12 +91,27 @@ const openModLink = (url: string) => {
 }
 // Recomps shortcuts start the app as `--recomp <key>`. The key is passed along separately, as Chromium reorders arguments.
 const recompKey = recompArg(process.argv)
-if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock({ recomp: recompKey })) app.exit(0)
+const handoverDir = path.join(app.getPath('userData'), 'recomps', 'handover')
+const token = `${process.pid}-${Date.now()}`
+const solo = !launchId && !process.argv.includes('--steam-sync')
+// false: another copy is running and has been told.
+const primary = !solo || app.requestSingleInstanceLock({ recomp: recompKey, token })
+if (!primary) {
+  // Steam counts this process as the running game, so it stays until the other copy says the app closed.
+  if (recompKey) waitForHandover(path.join(handoverDir, token)).then(() => app.exit(0))
+  else app.exit(0)
+} else if (solo) fs.rmSync(handoverDir, { recursive: true, force: true })
 let recomps: ReturnType<typeof registerRecomps> | undefined
 let startUi: (() => void) | undefined // opens the window, when this copy was started without one
+const early: [string, unknown][] = [] // handed over before recomps was ready
+function handedOver(key: string, from: unknown) {
+  if (!recomps) return void early.push([key, from])
+  writeHandover(handoverDir, from, process.pid)
+  playRecomp(key).finally(() => writeHandover(handoverDir, from, 0))
+}
 app.on('second-instance', (_, argv, _cwd, data) => {
-  const key = (data as { recomp?: string | null } | null)?.recomp
-  if (key && recomps) return void playRecomp(key)
+  const { recomp, token: from } = (data ?? {}) as { recomp?: string | null; token?: string }
+  if (recomp) return handedOver(recomp, from)
   const link = linkIn(argv)
   if (!mainWindow) startUi?.()
   if (link && modManager) openModLink(link)
@@ -122,6 +141,7 @@ function limitPermissions(ses: Electron.Session) {
 }
 
 app.whenReady().then(async () => {
+  if (!primary) return
   db = new Database()
   await db.waitReady()
   // install.sh runs `--steam-sync` once to add the app (and any games) to Steam, then it quits.
@@ -158,6 +178,7 @@ app.whenReady().then(async () => {
   initUpdater(mainWindow!, handle)
   if (recomps) recomps.startChecks()
   else recomps = registerRecomps({ handle, window: () => mainWindow })
+  for (const [key, from] of early.splice(0)) handedOver(key, from)
   refreshFmhy()
   catalog.refreshAll()
   features.refresh()
@@ -171,7 +192,10 @@ app.whenReady().then(async () => {
   }
   if (!recompKey) return startUi()
   recomps = registerRecomps({ handle, window: () => mainWindow, headless: true })
-  await playRecomp(recompKey)
+  const first = playRecomp(recompKey)
+  for (const [key, from] of early.splice(0)) handedOver(key, from)
+  await first
+  await recomps.allClosed() // others handed over meanwhile
   // Still without a window once it has closed: nothing is left to do.
   if (!mainWindow) app.quit()
 })

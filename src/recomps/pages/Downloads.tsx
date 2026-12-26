@@ -3,7 +3,7 @@ import { errorText, recomps } from '../api'
 import { install, play, run, showError } from '../actions'
 import { bytes, jobFraction, jobLabel, portName } from '../format'
 import { hasUpdate, isActive, useStore } from '../store'
-import { Art, Button, Empty, Progress, Spinner } from '../components/ui'
+import { Art, Button, Empty, Progress, Spinner, StopButton } from '../components/ui'
 import { Markdown } from '../components/Markdown'
 import { Picture } from '../components/Picture'
 import type { Entry, Job } from '../types'
@@ -112,7 +112,7 @@ export function Downloads() {
           const e = entryOf(j)
           return row(j, j.state === 'done' ? `${j.kind === 'update' ? 'Updated' : 'Installed'}${j.total ? ` · ${bytes(j.total)}` : ''}` : 'Cancelled',
             j.state === 'cancelled' ? <Button onClick={() => run(recomps.retryJob(j.id))}>Retry</Button>
-              : e?.installed && <Button kind="primary" disabled={e.running} onClick={() => play(e.key)}>{e.running ? 'Running' : 'Play'}</Button>)
+              : e?.installed && (e.running ? <StopButton appKey={e.key} /> : <Button kind="primary" onClick={() => play(e.key)}>Play</Button>))
         })}
       </Section>}
     </div>

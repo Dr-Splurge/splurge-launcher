@@ -5,6 +5,7 @@ import { getState } from './store'
 import { onRecomps, recomps } from './api'
 import { Button } from './components/ui'
 import { welcome } from './components/Welcome'
+import { useShell } from './useShell'
 import { GamePage } from './pages/GamePage'
 import { DeveloperPage } from './pages/DeveloperPage'
 import { Dialogs } from './actions'
@@ -37,6 +38,7 @@ function Notice() {
 }
 
 export default function RecompsApp() {
+  useShell()
   useEffect(() => {
     let live = true
     recomps.settings().then(s => { if (live && !s.setupDone) welcome() }, () => {})

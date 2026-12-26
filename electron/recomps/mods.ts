@@ -10,7 +10,8 @@ import { download } from './net'
 
 type Provider = ModItem['provider']
 export interface Sources { thunderstore?: string; gamebanana?: number }
-interface Record_ { dir: string; files: Record<string, FileInfo>; off?: boolean; file?: string; note?: string } // file keys: relative to the app, '/'
+// File keys: relative to the app, '/'. `removed`: only files the user changed are left, kept for a later reinstall.
+interface Record_ { dir: string; files: Record<string, FileInfo>; off?: boolean; removed?: boolean; file?: string; note?: string }
 interface Picked { version: string; url: string; size?: number; md5?: string; name: string; fileId?: string; note?: string }
 
 const TS = 'https://thunderstore.io'
@@ -101,11 +102,12 @@ export function createMods(d: Deps) {
       fs.rmSync(from)
     }
   }
-  function tidy(root: string, rels: string[]) {
+  // Empties folders left behind. In the app's folder never a top-level one: it may have shipped its mods folder empty.
+  function tidy(root: string, rels: string[], all = false) {
     const dirs = new Set<string>()
     for (const rel of rels) for (let p = path.posix.dirname(rel); p !== '.'; p = path.posix.dirname(p)) dirs.add(p)
-    // Never a top-level folder: the app may have shipped its mods folder empty.
-    for (const dir of [...dirs].filter(x => x.includes('/')).sort((a, b) => b.length - a.length)) if (lstat(at(root, dir))?.isDirectory()) try { fs.rmdirSync(at(root, dir)) } catch {}
+    for (const dir of [...dirs].filter(x => all || x.includes('/')).sort((a, b) => b.length - a.length)) if (lstat(at(root, dir))?.isDirectory()) try { fs.rmdirSync(at(root, dir)) } catch {}
+    if (all) try { fs.rmdirSync(root) } catch {}
   }
   function noLinks(root: string, rel: string) {
     const parts = rel.split('/')
@@ -207,11 +209,19 @@ export function createMods(d: Deps) {
     const archive = path.join(stage, picked.name)
     await download(picked.url, archive, { headers: { 'User-Agent': d.headers['User-Agent'] }, size: picked.size, fetcher: d.fetcher })
     if (picked.md5 && await hash(archive, 'md5') !== picked.md5.toLowerCase()) throw new Error("The downloaded file doesn't match its recorded checksum, so it was not installed.")
-    const out = path.join(stage, 'files')
+    let out = path.join(stage, 'files')
     fs.mkdirSync(out)
     if (!ARCHIVE.test(picked.name)) fs.renameSync(archive, path.join(out, picked.name))
     else if (await d.extract(archive, out)) throw new Error("Couldn't unpack the mod. It's damaged, password protected or packed in a way the launcher can't read.")
-    const { files, dirs } = d.files.tree(out)
+    let { files, dirs } = d.files.tree(out)
+    // tar.gz and friends unpack to one more archive.
+    for (let i = 0; i < 2 && files.length === 1 && ARCHIVE.test(files[0]); i++) {
+      const next = path.join(stage, `files${i}`)
+      fs.mkdirSync(next)
+      if (await d.extract(at(out, files[0]), next)) throw new Error("Couldn't unpack the mod. It's damaged or packed in a way the launcher can't read.")
+      out = next
+      ;({ files, dirs } = d.files.tree(out))
+    }
     if ([...files, ...dirs].some(f => lstat(at(out, f))!.isSymbolicLink())) throw new Error('The mod contains a link, so it was not installed.')
     if (!files.length) throw new Error('The download is empty.')
     return { out, files }
@@ -235,19 +245,21 @@ export function createMods(d: Deps) {
         const records = read(entry.key)
         const old = records[id]
         const low = (s: string) => process.platform === 'win32' ? s.toLowerCase() : s
-        const mine = new Map(old && !old.off && old.dir === dir ? Object.entries(old.files).map(([k, v]) => [low(k), v]) : [])
+        const mine = new Map(Object.entries(old?.files ?? {}).map(([k, v]) => [low(k), v]))
+        const off = offDir(entry.key, id)
         const app = new Set(Object.keys(d.files.manifest(entry.key)?.files ?? {}).map(low))
-        const others = new Set(Object.entries(records).filter(([k]) => k !== id).flatMap(([, r]) => Object.keys(r.files).map(low)))
-        const keep = new Set<string>() // settings of this mod the user changed
+        const others = new Set(Object.entries(records).filter(([k, r]) => k !== id && !r.removed).flatMap(([, r]) => Object.keys(r.files).map(low)))
+        const keep = new Map<string, string>() // settings of this mod the user changed -> where that copy is now
         for (const [, rel] of plan) {
           noLinks(dir, rel)
           if (app.has(low(rel))) throw new Error(`"${rel}" belongs to the app itself, so the mod was not installed.`)
           if (others.has(low(rel))) throw new Error(`"${rel}" belongs to another mod, so this one was not installed.`)
           const was = mine.get(low(rel))
-          if (lstat(at(dir, rel))) {
-            if (!was) throw new Error(`"${rel}" is already there and isn't this mod's, so nothing was changed.`)
-            if (SETTINGS.test(rel) && !await unchanged(at(dir, rel), was)) keep.add(low(rel))
-          }
+          const here = !!lstat(at(dir, rel))
+          // While switched off, only an untouched file in the app's folder can be ours (a switch that was cut off).
+          if (here && (!was || old!.off && !await unchanged(at(dir, rel), was))) throw new Error(`"${rel}" is already there and isn't this mod's, so nothing was changed.`)
+          const copy = here ? at(dir, rel) : at(off, rel)
+          if (was && SETTINGS.test(rel) && lstat(copy) && !await unchanged(copy, was)) keep.set(low(rel), copy)
         }
         const next: Record_ = { dir, files: {}, file: picked.name, note: picked.note }
         for (const [from, rel] of plan) next.files[rel] = keep.has(low(rel)) ? mine.get(low(rel))! : { size: fs.statSync(at(out, from)).size, hash: await hash(at(out, from)) }
@@ -255,14 +267,22 @@ export function createMods(d: Deps) {
         const backup = path.join(stage, 'old')
         const moved: string[] = [], added: string[] = []
         try {
-          for (const [rel, was] of Object.entries(old && !old.off && old.dir === dir ? old.files : {})) {
-            if (keep.has(low(rel)) || !lstat(at(dir, rel))) continue
-            // A changed file the new version drops stays where it is.
-            if (!incoming.has(low(rel)) && !await unchanged(at(dir, rel), was)) continue
+          for (const [rel, was] of Object.entries(old?.files ?? {})) {
+            if (keep.get(low(rel)) === at(dir, rel) || !lstat(at(dir, rel))) continue
+            // A changed file the new version drops stays where it is; while off, only untouched ones are ours.
+            if ((old!.off || !incoming.has(low(rel))) && !await unchanged(at(dir, rel), was)) continue
+            noLinks(dir, rel)
             move(at(dir, rel), at(backup, rel))
             moved.push(rel)
           }
-          for (const [from, rel] of plan) if (!keep.has(low(rel))) { move(at(out, from), at(dir, rel)); added.push(rel) }
+          for (const [from, rel] of plan) {
+            const mineNow = keep.get(low(rel))
+            if (mineNow === at(dir, rel)) continue
+            // Copied, so a failure below never loses the only copy.
+            if (mineNow) { fs.mkdirSync(path.dirname(at(dir, rel)), { recursive: true }); fs.copyFileSync(mineNow, at(dir, rel)) }
+            else move(at(out, from), at(dir, rel))
+            added.push(rel)
+          }
           records[id] = next
           write(entry.key, records)
         } catch (e) {
@@ -272,7 +292,12 @@ export function createMods(d: Deps) {
           throw e
         }
         tidy(dir, moved)
-        if (old?.off) fs.rmSync(offDir(entry.key, id), { recursive: true, force: true })
+        // The old switched-off copies: changed files the new version doesn't bring stay.
+        const gone: string[] = []
+        for (const [rel, was] of Object.entries(old?.files ?? {})) {
+          if (lstat(at(off, rel)) && (keep.has(low(rel)) || incoming.has(low(rel)) || await unchanged(at(off, rel), was))) { fs.rmSync(at(off, rel)); gone.push(rel) }
+        }
+        tidy(off, gone, true)
       } finally { unlock() }
     } finally {
       fs.rmSync(stage, { recursive: true, force: true })
@@ -286,7 +311,7 @@ export function createMods(d: Deps) {
     const old = read(entry.key)[full]
     const have = entry.mods?.find(m => m.provider === provider && m.id === id)
     if (!info.picks.length) throw new Error('This mod has no file that can be installed.')
-    const picked = pick(info.picks, fileId, old, have)
+    const picked = pick(info.picks, fileId, old?.removed ? undefined : old, have)
     if (!picked) {
       if (fileId !== undefined && fileId !== null) throw new Error("That file isn't offered any more.")
       return { ok: false, reason: 'choose', files: info.picks.map(p => ({ id: p.fileId!, name: p.name, size: p.size, note: p.note })) }
@@ -299,7 +324,7 @@ export function createMods(d: Deps) {
     await place(entry, full, picked, provider === 'thunderstore' ? id : info.item.name)
     const mod: InstalledMod = { id, provider, name: info.item.name, version: picked.version, icon: info.item.icon, web: info.item.web, fileId: picked.fileId, needs: info.deps.length ? info.deps : undefined, enabled: true }
     entry.mods = [...(entry.mods ?? []).filter(m => !(m.provider === provider && m.id === id)), mod]
-    if (old?.off) switchMod(entry, full, false)
+    if (old?.off && !old.removed) switchMod(entry, full, false)
     d.changed()
     return { ok: true }
   }
@@ -316,16 +341,16 @@ export function createMods(d: Deps) {
     const off = offDir(entry.key, full)
     const from = on ? off : dir, to = on ? dir : off
     const rels = Object.keys(r.files).filter(rel => lstat(at(from, rel)))
-    if (!rels.length) throw new Error("This mod's files are gone. Install it again.")
+    // Some may be over already, when an earlier switch was cut off.
+    if (!rels.length && !Object.keys(r.files).some(rel => lstat(at(to, rel)))) throw new Error("This mod's files are gone. Install it again.")
     for (const rel of rels) {
-      if (on) { noLinks(dir, rel); if (lstat(at(dir, rel))) throw new Error(`"${rel}" is in the way, so the mod stays off.`) }
+      noLinks(dir, rel) // a junction put in the mods folder must not lead the move elsewhere
+      if (on && lstat(at(dir, rel))) throw new Error(`"${rel}" is in the way, so the mod stays off.`)
     }
-    if (!on) fs.rmSync(off, { recursive: true, force: true })
     const done: string[] = []
     try { for (const rel of rels) { move(at(from, rel), at(to, rel)); done.push(rel) } }
     catch (e) { for (const rel of done) move(at(to, rel), at(from, rel)); throw e }
-    tidy(from, rels)
-    if (on) fs.rmSync(off, { recursive: true, force: true })
+    tidy(from, rels, on)
     r.off = !on || undefined
     r.dir = dir
     write(entry.key, records)
@@ -373,24 +398,34 @@ export function createMods(d: Deps) {
       const entry = d.need(key)
       return queued(entry.key, async () => {
         d.idle(entry)
-        const full = `${provider}:${id}`
-        const records = read(entry.key)
-        const r = Object.hasOwn(records, full) ? records[full] : undefined
-        if (r) {
-          if (r.off) fs.rmSync(offDir(entry.key, full), { recursive: true, force: true })
-          else {
-            const gone: string[] = []
+        const unlock = d.lock(entry.key)
+        try {
+          const full = `${provider}:${id}`
+          const records = read(entry.key)
+          const r = Object.hasOwn(records, full) ? records[full] : undefined
+          if (r) {
+            const dir = entry.installed?.dir ?? r.dir
+            const off = offDir(entry.key, full)
+            // Both places are looked at: a switch may have been cut off. Changed files stay, and stay on record.
+            const kept: Record<string, FileInfo> = {}
+            const inApp: string[] = [], aside: string[] = []
             for (const [rel, was] of Object.entries(r.files)) {
-              try { noLinks(r.dir, rel) } catch { continue }
-              if (await unchanged(at(r.dir, rel), was)) { fs.rmSync(at(r.dir, rel)); gone.push(rel) }
+              for (const [root, gone] of [[dir, inApp], [off, aside]] as const) {
+                try { noLinks(root, rel) } catch { continue }
+                if (!lstat(at(root, rel))) continue
+                if (await unchanged(at(root, rel), was)) { fs.rmSync(at(root, rel)); gone.push(rel) }
+                else if (root === off || !r.off) kept[rel] = was
+              }
             }
-            tidy(r.dir, gone)
+            tidy(dir, inApp)
+            tidy(off, aside, true)
+            if (Object.keys(kept).length) records[full] = { ...r, dir, files: kept, removed: true }
+            else delete records[full]
+            write(entry.key, records)
           }
-          delete records[full]
-          write(entry.key, records)
-        }
-        entry.mods = entry.mods?.filter(m => `${m.provider}:${m.id}` !== full)
-        d.changed()
+          entry.mods = entry.mods?.filter(m => `${m.provider}:${m.id}` !== full)
+          d.changed()
+        } finally { unlock() }
       })
     },
     async toggleMod(key, provider, id, on) {

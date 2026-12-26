@@ -12,6 +12,7 @@ import type { Asset, Entry, InstallOptions, InstallResult, Job, LauncherInfo, Re
 import type { Api } from './api'
 import type { Files } from './files'
 import { chooseRelease, confirmReasons, formatRank, osRank, pickAsset, platformChange, rankPrograms, safeName, sha256Of, sourceReasons, updateAvailable, type Computer } from './logic'
+import type { Kept } from './kept'
 import { download } from './net'
 import type { Store } from './store'
 
@@ -19,7 +20,7 @@ const ARCHIVE = /\.(zip|7z|rar|tar(\.(gz|xz|bz2|zst))?|tgz|txz|tbz2?|tar)$/i
 export const computer: Computer = { os: isLinux ? 'linux' : 'windows', arch: process.arch }
 
 interface Deps {
-  api: Api; store: Store; files: Files; sources: Sources
+  api: Api; store: Store; files: Files; sources: Sources; kept: Kept
   installed: (entry: Entry, previous?: string | null) => Promise<void> // previous: unset on a first install
   headers: Record<string, string>
   isRunning: (key: string) => boolean
@@ -216,15 +217,22 @@ export function createInstaller(d: Deps) {
       fs.mkdirSync(downloads, { recursive: true })
       // A rolling release's listed size and digest may be of an older build.
       const expected = release.rolling ? undefined : sha256Of(asset.checksum) ?? sha256Of(asset.unverifiedChecksum)
-      await download(asset.url, part, {
-        headers: { 'User-Agent': d.headers['User-Agent'] }, fetcher: entry.source && d.sources.fetcher(entry.source), size: release.rolling ? 0 : asset.size, sha256: expected, signal: abort.signal,
-        onProgress: (received, total) => {
-          job.received = received
-          job.total = total
-          if (total && received >= total) job.state = 'checking'
-          d.jobsChanged()
-        },
-      })
+      // A kept copy with the listed checksum saves the download (and works offline).
+      const have = expected ? await d.kept.take(expected, part) : null
+      if (have !== null) {
+        job.received = job.total = have
+      } else {
+        await download(asset.url, part, {
+          headers: { 'User-Agent': d.headers['User-Agent'] }, fetcher: entry.source && d.sources.fetcher(entry.source), size: release.rolling ? 0 : asset.size, sha256: expected, signal: abort.signal,
+          onProgress: (received, total) => {
+            job.received = received
+            job.total = total
+            if (total && received >= total) job.state = 'checking'
+            d.jobsChanged()
+          },
+        })
+        if (expected) await d.kept.keep(part, expected)
+      }
       set(job, 'unpacking')
       stop()
       let out = path.join(stage, 'files')

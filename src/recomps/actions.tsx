@@ -3,17 +3,17 @@ import { useLocation } from 'react-router-dom'
 import { errorText, recomps } from './api'
 import { entryFor, getState, hasUpdate, waitForJob } from './store'
 import { gameFiles } from './components/GameFiles'
-import { bytes, portName } from './format'
+import { bytes, computerName, portName } from './format'
 import { Button } from './components/ui'
-import type { Entry, InstallOptions } from './types'
+import type { Entry, InstallOptions, SaveBackup } from './types'
 
 // One question at a time, shown inside the app (never alert/confirm/prompt).
 type Render = (done: (value?: any) => void) => ReactNode
-let current: { render: Render; done: (value?: any) => void } | null = null
+let current: { render: Render; done: (value?: any) => void; wide?: boolean } | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach(l => l())
 
-let toast: { text: string; undo: () => void } | null = null
+let toast: { text: string; undo?: () => void } | null = null
 let toastTimer: ReturnType<typeof setTimeout>
 export function showToast(next: typeof toast) {
   clearTimeout(toastTimer)
@@ -22,11 +22,11 @@ export function showToast(next: typeof toast) {
   if (next) toastTimer = setTimeout(() => showToast(null), 8000)
 }
 
-export function ask<T>(render: Render): Promise<T | undefined> {
+export function ask<T>(render: Render, wide?: boolean): Promise<T | undefined> {
   current?.done()
   const from = document.activeElement as HTMLElement | null
   return new Promise(resolve => {
-    current = { render, done: value => { current = null; emit(); setTimeout(() => from?.focus()); resolve(value) } }
+    current = { render, wide, done: value => { current = null; emit(); setTimeout(() => from?.focus()); resolve(value) } }
     emit()
   })
 }
@@ -53,7 +53,7 @@ export function Dialogs() {
   const note = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => toast)
   const undo = note && (
     <div className="fixed bottom-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/15 bg-surface px-4 py-2 text-sm shadow-2xl" role="status">
-      {note.text}<Button onClick={() => { showToast(null); note.undo() }}>Undo</Button>
+      {note.text}{note.undo && <Button onClick={() => { showToast(null); note.undo!() }}>Undo</Button>}
     </div>
   )
   if (!dialog) return undo || null
@@ -68,7 +68,7 @@ export function Dialogs() {
         }
       }}
       onMouseDown={e => { if (e.target === e.currentTarget) dialog.done() }}>
-      <div ref={box} role="dialog" aria-modal="true" className="w-full max-w-xl max-h-full overflow-y-auto rounded-2xl border border-white/10 bg-surface p-6 shadow-2xl">
+      <div ref={box} role="dialog" aria-modal="true" className={`w-full ${dialog.wide ? 'max-w-4xl' : 'max-w-xl'} max-h-full overflow-y-auto rounded-2xl border border-white/10 bg-surface p-6 shadow-2xl`}>
         {dialog.render(dialog.done)}
       </div>
     </div>
@@ -169,15 +169,45 @@ async function offerUpdate(entry: Entry): Promise<boolean> {
   return !!await confirm('The update did not finish', <p>{job?.error ?? 'Something went wrong.'} Your installed version is still there.</p>, 'Play installed version')
 }
 
+// The saves here and the synced ones both changed: show both and let the user choose. False: don't start.
+async function resolveSaves(key: string): Promise<boolean> {
+  const state = await recomps.saves(key)
+  const side = (title: string, b?: SaveBackup) => (
+    <div className="min-w-0 flex-1 rounded-lg bg-black/30 p-3">
+      <p className="font-bold text-white">{title}</p>
+      {b ? <>
+        <p>{new Date(b.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+        <p>{computerName(b)}</p>
+        <p>{b.version ? `Version ${b.version}` : 'Version unknown'} · {bytes(b.bytes)} · {b.files} file{b.files === 1 ? '' : 's'}</p>
+      </> : <p>No details.</p>}
+    </div>
+  )
+  const take = await ask<'ours' | 'theirs'>(done => (
+    <Sheet title="Which saves do you want to keep?" actions={<>
+      <Button data-autofocus onClick={() => done()}>Cancel</Button>
+      <Button onClick={() => done('ours')}>Use the ones here</Button>
+      <Button kind="primary" onClick={() => done('theirs')}>Use the synced ones</Button>
+    </>}>
+      <p>The saves on this computer and in the sync folder have both changed. Both are kept as backups.</p>
+      <div className="flex gap-2">{side('Here', state.backups.find(b => b.from === 'here'))}{side('Synced', state.theirs)}</div>
+      {state.warning && <p className="text-amber-200">{state.warning}</p>}
+    </Sheet>
+  ))
+  return !!take && run(recomps.resolveSync(key, take))
+}
+
 export async function play(key: string, asked = false): Promise<void> {
   try {
     const entry = getState().library.find(e => e.key === key)
-    if (!asked && entry && hasUpdate(entry) && !await offerUpdate(entry)) return
+    // Asked only when the app's updates are "Ask me", or an automatic update of it failed.
+    if (!asked && entry && hasUpdate(entry) && (getState().jobs.some(j => j.key === key && j.state === 'error')
+      || (entry.updateMode ?? (await recomps.settings()).updateMode) === 'ask') && !await offerUpdate(entry)) return
     const r = await recomps.play(key)
     if (r.ok) return
     if (r.reason === 'choose-program') { if (await chooseProgram(key, r.programs)) await play(key, true) }
     else if (r.reason === 'needs-file') { if (await gameFiles(key)) await play(key, true) }
-    else await showError('message' in r ? r.message : 'Your saves differ from the ones in the sync folder.', 'Could not start')
+    else if (r.reason === 'saves-differ') { if (await resolveSaves(key)) await play(key, true) }
+    else await showError(r.message, 'Could not start')
   } catch (e) { await showError(errorText(e), 'Could not start') }
 }
 
@@ -190,6 +220,7 @@ export async function uninstall(entry: Entry) {
         <p>These files are kept:</p>
         <ul className="max-h-40 overflow-y-auto rounded-lg bg-black/30 px-3 py-2 text-xs">{info.saves.map(s => <li key={s} className="break-all">{s}</li>)}</ul>
       </> : <p>No save files were found in that folder.</p>}
+      {!!entry.mods?.length && <p>Its mods are kept too.</p>}
     </>, 'Uninstall', true)
     if (yes) await recomps.uninstall(entry.key)
   } catch (e) { await showError(errorText(e), 'Could not uninstall') }

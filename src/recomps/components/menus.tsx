@@ -1,12 +1,13 @@
 // Popups about library apps: the card menu, tags, playlists an app is in.
 import { useState } from 'react'
 import { errorText, recomps } from '../api'
-import { ask, askText, hide, install, play, remove, rename, run, Sheet, showError, showToast, uninstall } from '../actions'
+import { ask, askText, confirm, hide, install, play, remove, rename, run, Sheet, showError, showToast, uninstall } from '../actions'
 import { canInstall, catalogUrl, portName, projectUrl } from '../format'
 import { members } from '../match'
 import { getState, hasUpdate, setDiscover, useStore } from '../store'
 import { artwork } from './Artwork'
 import { newPlaylist } from './Playlists'
+import { pcItems } from '../pc'
 import { Button } from './ui'
 import type { CatalogApp, Entry, Playlist } from '../types'
 
@@ -31,9 +32,10 @@ export function appMenu(entry: Entry, extra: MenuItem[] = [], openPage?: () => v
   const slug = entry.app?.slug
   return menu(portName(entry), [
     ['Play', !!entry.installed && !entry.running && (() => play(entry.key))],
+    ['Stop', entry.running && (() => confirm(`Stop ${portName(entry)}?`, 'Anything it has not saved is lost.', 'Stop', true).then(yes => yes && run(recomps.stopApp(entry.key))))],
     ['Update', hasUpdate(entry) && !!slug && (() => install(slug, { releaseId: entry.update!.releaseId }))],
     ['App page', openPage],
-    ['Project page', (!!slug || !!entry.source) && (() => openProject(entry))],
+    ['Project page', (!!slug || !!entry.source) && (() => openProject(entry.source, slug))],
     ['Open folder', !!entry.installed && (() => run(recomps.openFolder(entry.key)))],
     ['Playlists…', () => appPlaylists([entry])],
     ['Tags…', () => editTags([entry])],
@@ -44,6 +46,7 @@ export function appMenu(entry: Entry, extra: MenuItem[] = [], openPage?: () => v
       const v = await askText('Which version is this?', 'Version', entry.installed?.version)
       if (v !== undefined) await run(recomps.setVersion(entry.key, v))
     })],
+    ...pcItems(entry),
     ...extra,
     ['Hide', !entry.hidden && (() => hide([entry]))],
     ['Unhide', entry.hidden && (() => run(recomps.setMeta(entry.key, { hidden: false })))],
@@ -135,12 +138,11 @@ export async function appPlaylists(entries: Entry[]) {
   if (await ask<boolean>(done => <InPlaylists keys={keys} done={done} />)) setTimeout(() => newPlaylist('manual', keys))
 }
 
-async function openProject(entry: Entry) {
-  if (entry.source) return run(recomps.openLink(entry.source.web))
-  const slug = entry.app!.slug
+async function openProject(source: Entry['source'], slug?: string) {
+  if (source) return run(recomps.openLink(source.web))
   try {
-    const { data } = await recomps.app(slug)
-    await recomps.openLink(projectUrl(data.project) ?? catalogUrl(slug))
+    const { data } = await recomps.app(slug!)
+    await recomps.openLink(projectUrl(data.project) ?? catalogUrl(slug!))
   } catch (e) { await showError(errorText(e)) }
 }
 export async function fileFilter(entry: Entry) {
@@ -167,11 +169,14 @@ export function catalogMenu(app: CatalogApp, entry: Entry | undefined, open: () 
   const add = () => run(recomps.add(app.slug))
   return menu(app.projectName, [
     ['App page', open],
+    ['Project page', () => openProject(entry?.source, app.slug)],
     ['Get', !entry?.installed && canInstall(app) && (() => install(app.slug))],
     ['Add to library', !entry && add],
     ['Add to playlist…', async () => { try { await appPlaylists([entry ?? await recomps.add(app.slug)]) } catch (e) { await showError(errorText(e)) } }],
     ...extra,
-    ['Hide from Discover', () => hideApp([app])],
+    getState().discover!.hiddenApps.some(a => a.slug === app.slug)
+      ? ['Show in Discover again', () => setDiscover({ hiddenApps: getState().discover!.hiddenApps.filter(a => a.slug !== app.slug) })]
+      : ['Hide from Discover', () => hideApp([app])],
     [`Hide all by ${app.developer?.name.slice(0, 20)}`, !!app.developer && (() => hideDeveloper(app.developer!))],
   ])
 }

@@ -5,7 +5,7 @@ import { aiName, osName, thisOs, typeName, words } from '../format'
 import { entryFor, setDiscover, useStore } from '../store'
 import { discoverDefaults, groupByGame, visible } from '../discover'
 import { appPlaylists, hideApp, Toggle } from '../components/menus'
-import { run } from '../actions'
+import { run, showError } from '../actions'
 import { Front } from './discover/Front'
 import { AppCard, gridClass, useOpenApp } from '../components/AppCard'
 import { useKeptPlace } from '../components/useKeptPlace'
@@ -34,6 +34,32 @@ function useKept<K extends keyof typeof kept>(name: K, initial: () => (typeof ke
   const [value, setValue] = useState<(typeof kept)[K]>(initial)
   useEffect(() => { kept[name] = value }, [name, value])
   return [value, setValue] as const
+}
+
+// What was hidden from Discover: apps as cards (their menu brings them back), developers as a list.
+function HiddenOnly() {
+  const library = useStore(s => s.library), saved = useStore(s => s.discover) ?? discoverDefaults
+  const [apps, setApps] = useState<Record<string, CatalogApp | null>>({})
+  const slugs = saved.hiddenApps.map(a => a.slug).join()
+  useEffect(() => {
+    for (const slug of slugs ? slugs.split(',') : []) recomps.app(slug).then(r => setApps(old => ({ ...old, [slug]: r.data.entry })), () => setApps(old => ({ ...old, [slug]: null })))
+  }, [slugs])
+  if (!saved.hiddenApps.length && !saved.hiddenDevs.length) return <Empty title="Nothing is hidden" />
+  return (
+    <div className="mt-2 space-y-3">
+      <div className={gridClass} data-list>
+        {saved.hiddenApps.map(({ slug, name }) => {
+          const app = apps[slug]
+          return app ? <AppCard key={slug} app={app} entry={entryFor(library, app)} />
+            : <div key={slug} className="p-2"><p className="text-sm font-bold">{name}</p><Button className="mt-2 !py-1 !text-xs" onClick={() => setDiscover({ hiddenApps: saved.hiddenApps.filter(x => x.slug !== slug) })}>Show again</Button></div>
+        })}
+      </div>
+      {saved.hiddenDevs.map(d => (
+        <p key={d.key} className="flex items-center gap-3 rounded-lg bg-white/5 px-4 py-2 text-sm"><span className="flex-1">All apps by {d.name}</span>
+          <Button className="!py-1 !text-xs" onClick={() => setDiscover({ hiddenDevs: saved.hiddenDevs.filter(x => x.key !== d.key) })}>Show again</Button></p>
+      ))}
+    </div>
+  )
 }
 
 const unique = (list: CatalogApp[]) => [...new Map(list.map(a => [a.catalogId || a.id, a])).values()]
@@ -121,7 +147,22 @@ export function Discover() {
     return () => seen.disconnect()
   }, [current, load, front])
 
-  useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 300); return () => clearTimeout(t) }, [text, setTerm])
+  const openApp = useOpenApp()
+  // A pasted app link opens that app instead of being searched for.
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      if (!/quiverlauncher\.com\/apps\//i.test(text)) return setTerm(text.trim())
+      setText(''); setTerm('')
+      try {
+        const slug = await recomps.appFromLink(text.trim())
+        if (!slug) return void await showError('That link is not an app page.', 'Could not open it')
+        await recomps.app(slug)
+        openApp(slug)
+      } catch (e) { await showError(`No app was found at that link. ${errorText(e)}`, 'Could not open it') }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [text, setTerm]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [onlyHidden, setOnlyHidden] = useState(false)
   useEffect(() => {
     setGames([])
     if (term.length < 2) return
@@ -215,6 +256,7 @@ export function Discover() {
           <div className="flex flex-wrap gap-1.5">
             {pill(f.easy, 'Easy setup only', () => set({ easy: !f.easy }))}
             <Toggle on={saved.hideOwned} onClick={() => setDiscover({ hideOwned: !saved.hideOwned })}>Hide apps in my library</Toggle>
+            <Toggle on={onlyHidden} onClick={() => { setOnlyHidden(!onlyHidden); setSelection(null) }}>Only hidden</Toggle>
           </div>
           {brands.map(brand => (
             <div key={brand}>
@@ -256,7 +298,7 @@ export function Discover() {
         </div>
       )}
 
-      {front ? (ready ? <Front seeAll={seeAll} /> : <Spinner />) : (
+      {onlyHidden ? <HiddenOnly /> : front ? (ready ? <Front seeAll={seeAll} /> : <Spinner />) : (
         <div className="mt-2">
           {current?.stale && <Offline />}
           {shown.length > 0 && (
@@ -270,7 +312,7 @@ export function Discover() {
           <div ref={sentinel} className="h-px" />
         </div>
       )}
-      {selection && !front && (
+      {selection && !front && !onlyHidden && (
         <div className="sticky bottom-0 z-20 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-surface p-2 shadow-2xl" role="toolbar" aria-label="Selected apps">
           <span className="flex-1 px-2 text-sm font-semibold tabular-nums">{chosen.length} selected</span>
           <Button disabled={!chosen.length} onClick={() => addChosen(false)}>Add to library</Button>

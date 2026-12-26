@@ -550,6 +550,8 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
       if (!ID.test(id) || !readManifest(local(ctx), id, ctx.key, limits)) throw new Error("Only backups made on this computer can be deleted.")
       drop(local(ctx), id)
     },
+    // Undoes this app's cut-off restore, if any. False: it still can't be.
+    settle: (key: string) => settle(path.join(dir, key, JOURNAL)),
     // On start: undoes restores that were cut off.
     recover() {
       let keys: string[] = []

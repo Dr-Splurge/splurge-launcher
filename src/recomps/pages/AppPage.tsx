@@ -18,7 +18,12 @@ import { BackIcon } from '../components/Icons'
 import { Releases } from './app/Releases'
 import { Reports } from './app/Reports'
 import { Manage } from './app/Manage'
-import type { AppDetail, CatalogApp, Facets, Fetched, Page, Release } from '../types'
+import { Saves } from './app/Saves'
+import { Mods } from './app/Mods'
+import { PortSettings } from './app/PortSettings'
+import { hasMods } from '../mods'
+import { NativeOffer } from '../pc'
+import type { AppDetail, CatalogApp, Facets, Fetched, Page, PortSetting, Release } from '../types'
 
 type Readme = Awaited<ReturnType<typeof recomps.readme>>
 // The open tab per app, so coming back keeps it.
@@ -100,6 +105,11 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
     if (installedKey) recomps.uninstallInfo(installedKey).then(i => setSize(i.bytes), () => {})
   }, [installedKey, entry?.installed?.version])
 
+  const [port, setPort] = useState<PortSetting[]>([])
+  const portKey = installedKey
+  const loadPort = useCallback(() => (portKey ? recomps.portSettings(portKey).then(setPort, () => setPort([])) : setPort([])), [portKey])
+  useEffect(() => { loadPort() }, [loadPort, entry?.running, entry?.installed?.version])
+
   const step = (by: number) => navigate(`/recomps/app/${list[(at + by + list.length) % list.length]}`, { replace: true, state: { list } })
   const back = !embedded && (
     <div className="mb-2 flex items-center gap-2">
@@ -125,7 +135,8 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
     ...(app.consoles ?? []).map(c => consoles.find(x => x.id === c)?.name ?? c.toUpperCase()),
     ...(app.games ?? []).map(g => g.title),
   ]
-  const names = ['About', 'Releases', 'Player reports', ...(entry ? ['Manage'] : [])]
+  const names = ['About', 'Releases', 'Player reports',
+    ...(hasMods(app.launcher) || entry?.mods?.length ? ['Mods'] : []), ...(entry ? ['Saves'] : []), ...(port.length ? ['Port settings'] : []), ...(entry ? ['Manage'] : [])]
   const open = names.includes(tab) ? tab : 'About'
   const show = (name: string) => { tabs.set(slug, name); setTab(name) }
   const facts: [string, ReactNode][] = [
@@ -185,6 +196,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
           <Button className="!py-1 !text-xs" onClick={() => setDiscover({ hiddenApps: hiddenApps!.filter(h => h.slug !== slug) })}>Show it again</Button></p>
       )}
       {entry && <Setup entry={entry} />}
+      {entry && <NativeOffer entry={entry} />}
 
       <div className="mt-4 flex gap-1 border-b border-white/10 pb-2" role="tablist">
         {names.map(n => (
@@ -198,6 +210,9 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
           {open === 'About' && <About slug={slug} />}
           {open === 'Releases' && <Releases slug={slug} entry={entry} app={app} />}
           {open === 'Player reports' && <Reports slug={slug} app={app} />}
+          {open === 'Mods' && <Mods slug={slug} entry={entry} launcher={app.launcher} />}
+          {open === 'Saves' && <Saves entry={entry!} />}
+          {open === 'Port settings' && <PortSettings appKey={entry!.key} list={port} running={!!entry!.running} reload={loadPort} />}
           {open === 'Manage' && <Manage entry={entry!} />}
         </div>
         <aside className={`${embedded ? 'grid w-full grid-cols-3 gap-3' : 'w-60 shrink-0 space-y-3'} rounded-2xl border border-white/10 bg-surface/70 p-4 text-sm`}>

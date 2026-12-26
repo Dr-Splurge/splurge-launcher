@@ -1,5 +1,5 @@
 // Recomps and Ports, main process: `recomps:<method>` calls and the `recomps:event` messages.
-import { app, dialog, safeStorage, shell, type BrowserWindow } from 'electron'
+import { app, dialog, protocol, safeStorage, shell, type BrowserWindow } from 'electron'
 import path from 'path'
 import originalFs from 'original-fs'
 import type { CatalogApp, Entry, RecompsApi, RecompsEvents, RecompsSettings } from '../../src/recomps/types'
@@ -10,16 +10,21 @@ import { createFiles } from './files'
 import { systemFolders, thisMachine } from './folders'
 import { runWindows } from './runners'
 import { createMods } from './mods'
+import { createTracker } from './handover'
+import { runners } from './runners'
 import { createSystem } from './system'
 import { computer, createInstaller } from './install'
-import { inSaveLocation, isHttpUrl, looksLikeUserData, offered, safeName, updateAvailable, type Offers } from './logic'
+import { createKept } from './kept'
+import { createMusic, SCHEME } from './media'
+import { createPortSettings } from './portsettings'
+import { appFromLink, inSaveLocation, isHttpUrl, looksLikeUserData, offered, pickAsset, safeName, updateAvailable, type Offers } from './logic'
 import { createMeta } from './meta'
 import { createPlayer } from './play'
 import { createPlaylists } from './playlists'
 import { createSavesWire } from './saves-wire'
 import { createStore } from './store'
 import { extract } from '../installer'
-import { isLinux } from '../launch'
+import { inGameMode, isLinux } from '../launch'
 import { createOwn } from './own'
 import { createSetupWire, type SetupWire } from './setup-wire'
 import { createSources } from './sources'
@@ -59,8 +64,10 @@ export function registerRecomps({ handle, window, headless }: Options) {
   const tokens = createTokens(path.join(dir, 'tokens.json'), safeStorage)
   const sources = createSources({ cacheDir: path.join(dir, 'cache', 'sources'), token: tokens.get })
   let setup: SetupWire
-  const player = createPlayer(files, store.get, changed, key => installer.changing(key), saves, () => setup, path.join(dir, 'logs'), n => send('notice', n))
-  const installer = createInstaller({ api, store, files, sources, headers, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged, beforeUpdate: key => saves.before(key, 'update'), installed: (e, previous) => setup.installed(e, previous) })
+  const player = createPlayer(files, store.get, changed, key => installer.changing(key), saves, // Starting also passes the port's command line settings the user changed.
+    () => ({ ...setup, launch: async e => { const x = await setup.launch(e); return x && { ...x, args: [...x.args, ...await ports.args(e)] } } }), path.join(dir, 'logs'), n => send('notice', n))
+  const kept = createKept(store.settings)
+  const installer = createInstaller({ api, store, files, sources, kept, headers, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged, beforeUpdate: key => saves.before(key, 'update'), installed: (e, previous) => setup.installed(e, previous) })
 
   // Tidying up after a cut-off run must never stop the app from starting.
   try {
@@ -103,7 +110,16 @@ export function registerRecomps({ handle, window, headless }: Options) {
   const art = createArt({ dir, api, extra, headers, window, need, changed })
 
   const mods = createMods({ dir, fs: originalFs, files, headers, need, idle, changed, lock: installer.lock, extract: (a, to) => extract(a, to, '') })
-  const system = createSystem({ dir, headers, need, changed, isRunning: player.isRunning, programs: player.programs, convert: art.convert })
+  const system = createSystem({ dir, defaultRunner: () => store.settings.runner, headers, need, changed, isRunning: player.isRunning, programs: player.programs, convert: art.convert })
+
+  const ports = createPortSettings({
+    need, idle, changed,
+    setupText: async slug => (await api.setupFile(slug)).data,
+    dirs: e => { const roots = systemFolders(thisMachine(app, isLinux), e).roots; return { install: e.installed!.dir, data: path.join(dir, 'portdata', e.key), config: roots.config, local: roots.localData } },
+    names: e => [e.app?.name, e.app?.projectName, e.app?.launcher?.folderName].filter(Boolean) as string[],
+  })
+  const music = createMusic(() => store.settings.musicDir)
+  protocol.handle(SCHEME, music.serve)
 
   async function checkUpdates() {
     await own.checkUpdates()
@@ -184,6 +200,29 @@ export function registerRecomps({ handle, window, headless }: Options) {
 
     ...own.methods,
     ...setup.methods,
+    ...ports.methods,
+
+    async nativeBuild(key) {
+      const entry = need(key)
+      if (!isLinux || entry.kind !== 'catalog' || !entry.app || entry.installed?.assetOs !== 'windows') return null
+      const { release } = await installer.findRelease(entry.app.slug, entry.app.launcher, installer.choices(entry))
+      if (!release) return null
+      const pick = pickAsset(release, entry.app.launcher, computer)
+      const assets = 'asset' in pick ? [pick.asset] : 'choose' in pick ? pick.choose : []
+      return assets.some(a => a.os === 'linux') ? { version: release.version } : null
+    },
+    async keptDownloads() { return kept.info() },
+    async clearKeptDownloads() { kept.clear() },
+    music: () => music.list(),
+    async resetSettings() {
+      store.reset()
+      store.save()
+      return { ...store.settings }
+    },
+    async recovered() { return store.recovered },
+    async shell() { return { gameMode: inGameMode, tv: process.argv.includes('--tv-mode'), fullscreen: !!window()?.isFullScreen() } },
+    async setFullscreen(on) { window()?.setFullScreen(on === true) },
+    async appFromLink(link) { return appFromLink(link) },
 
     library,
     async add(slug) {
@@ -296,12 +335,24 @@ export function registerRecomps({ handle, window, headless }: Options) {
         if (!json?.startsWith('{') || Buffer.byteLength(json) > 200 * 1024) throw new Error("Those window settings can't be saved (200 KB at most).")
         s.ui = JSON.parse(json)
       }
+      if (patch?.runner !== undefined) {
+        if (patch.runner !== null && !runners().some(r => r.path === patch.runner)) throw new Error("That Proton or Wine isn't installed.")
+        s.runner = patch.runner
+      }
       if (typeof patch?.backups === 'boolean') s.backups = patch.backups
       if (Number.isInteger(patch?.keepBackups)) s.keepBackups = Math.min(Math.max(patch.keepBackups!, 1), 100)
       if (patch?.syncDir !== undefined) {
         const to = patch.syncDir
         if (to !== null && (typeof to !== 'string' || !path.isAbsolute(to) || path.parse(to).root === path.resolve(to))) throw new Error('Pick a folder (not a whole drive).')
         s.syncDir = to && path.resolve(to)
+      }
+      if (typeof patch?.keepDownloads === 'boolean') s.keepDownloads = patch.keepDownloads
+      if (Number.isInteger(patch?.keepDownloadsGb)) { s.keepDownloadsGb = Math.min(Math.max(patch.keepDownloadsGb!, 1), 2000); kept.prune() }
+      if (patch?.musicDir !== undefined) {
+        const to = patch.musicDir
+        if (to !== null && (typeof to !== 'string' || !path.isAbsolute(to) || path.parse(to).root === path.resolve(to))) throw new Error('Pick a folder (not a whole drive).')
+        s.musicDir = to && path.resolve(to)
+        music.forget()
       }
       store.save()
       return { ...s }
@@ -338,15 +389,24 @@ export function registerRecomps({ handle, window, headless }: Options) {
     Promise.race([saves.drain(), new Promise(done => setTimeout(done, 5000))]).then(() => app.quit())
   })
 
+  const opens = createTracker()
+  async function openOne(key: string) {
+    const entry = store.get(key)
+    const result = entry ? await player.play(key) : null
+    if (result?.ok) return { ok: true as const, closed: player.closed(key).then(() => saves.settled(key)) }
+    if (result?.reason === 'error') setTimeout(() => send('notice', { key, message: result.message }), 2000)
+    return { ok: false as const, route: entry?.app ? `/recomps/app/${entry.app.slug}` : '/recomps/library' }
+  }
+
   return {
     startChecks,
+    // Resolves when every app opened this way has closed and had its saves dealt with.
+    allClosed: opens.idle,
     // For `--recomp <key>`. `route`: the page to show when it couldn't just start.
-    async open(key: string) {
-      const entry = store.get(key)
-      const result = entry ? await player.play(key) : null
-      if (result?.ok) return { ok: true as const, closed: player.closed(key).then(() => saves.settled(key)) }
-      if (result?.reason === 'error') setTimeout(() => send('notice', { key, message: result.message }), 2000)
-      return { ok: false as const, route: entry?.app ? `/recomps/app/${entry.app.slug}` : '/recomps/library' }
+    open(key: string) {
+      const result = openOne(key)
+      opens.add(result.then(r => r.ok ? r.closed : undefined))
+      return result
     },
   }
 }

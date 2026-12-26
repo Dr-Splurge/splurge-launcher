@@ -7,8 +7,8 @@ const resolve = (url: string, base?: string) => { try { return new URL(url, base
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-')
 
 // Catalog text is untrusted: only plain formatting survives, images are https only, links never move the window.
-function clean(markdown: string, rawBase?: string, htmlBase?: string) {
-  const html = marked.parse(markdown.replace(/\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/g, '**$1**'), { async: false }) as string
+function clean(markdown: string, rawBase?: string, htmlBase?: string, isHtml?: boolean) {
+  const html = isHtml ? markdown : marked.parse(markdown.replace(/\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/g, '**$1**'), { async: false }) as string
   const body = DOMPurify.sanitize(html, {
     RETURN_DOM: true,
     FORBID_TAGS: ['style', 'form', 'iframe', 'input', 'button', 'textarea', 'select', 'video', 'audio', 'source', 'picture', 'svg', 'math', 'link', 'meta', 'base', 'map', 'area'],
@@ -32,7 +32,7 @@ function clean(markdown: string, rawBase?: string, htmlBase?: string) {
   return body.innerHTML
 }
 
-function Viewer({ images, start, close }: { images: string[]; start: number; close: () => void }) {
+export function Viewer({ images, start, close }: { images: string[]; start: number; close: () => void }) {
   const [i, setI] = useState(start)
   const step = (by: number) => setI(n => (n + by + images.length) % images.length)
   return (
@@ -40,7 +40,7 @@ function Viewer({ images, start, close }: { images: string[]; start: number; clo
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-10"
       onClick={close}
       onKeyDown={e => {
-        if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close() }
+        if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close() }
         if (e.key === 'ArrowLeft') step(-1)
         if (e.key === 'ArrowRight') step(1)
       }}>
@@ -104,9 +104,10 @@ function Find({ body, html }: { body: RefObject<HTMLDivElement | null>; html: st
   )
 }
 
-export function Markdown({ text, rawBase, htmlBase, find }: { text: string; rawBase?: string; htmlBase?: string; find?: boolean }) {
+// `html`: the text is already HTML (GameBanana); it is cleaned the same way.
+export function Markdown({ text, rawBase, htmlBase, find, html: isHtml }: { text: string; rawBase?: string; htmlBase?: string; find?: boolean; html?: boolean }) {
   const body = useRef<HTMLDivElement>(null)
-  const html = useMemo(() => clean(text, rawBase, htmlBase), [text, rawBase, htmlBase])
+  const html = useMemo(() => clean(text, rawBase, htmlBase, isHtml), [text, rawBase, htmlBase, isHtml])
   const [viewer, setViewer] = useState<{ images: string[]; start: number; from: HTMLElement } | null>(null)
 
   const act = (e: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) => {

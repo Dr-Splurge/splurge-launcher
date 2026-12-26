@@ -8,7 +8,7 @@ import path from 'node:path'
 import { isLinux, parseLaunchOptions } from '../launch'
 import type { Entry } from '../../src/recomps/types'
 import { fetchImage } from './checks'
-import { runners } from './runners'
+import { runners, useDefaultRunner } from './runners'
 import { createShortcuts } from './shortcuts'
 import { createSteamAdd, type Command, type Pictures, type Slot } from './steam-add'
 
@@ -44,6 +44,7 @@ function command(key: string): Command {
 interface Deps {
   dir: string; headers: Record<string, string>
   need: (key: unknown) => Entry
+  defaultRunner: () => string | null
   changed: () => void
   isRunning: (key: string) => boolean
   programs: (key: string) => string[]
@@ -51,6 +52,7 @@ interface Deps {
 }
 
 export function createSystem(d: Deps) {
+  useDefaultRunner(d.defaultRunner)
   // The user's own picture, else the catalog's.
   async function picture(entry: Entry, own: string, url: string | undefined, width: number) {
     for (const ext of ['png', 'jpg'] as const) {

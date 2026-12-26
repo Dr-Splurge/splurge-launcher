@@ -1,41 +1,15 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorText, recomps } from '../api'
 import { locate, run, showError } from '../actions'
 import { portName } from '../format'
 import { setDiscover, useStore } from '../store'
 import { addRomFolder } from '../components/GameFiles'
 import { welcome, timings } from '../components/Welcome'
-import { field, Toggle } from '../components/menus'
+import { field } from '../components/menus'
+import { Item, Row, Search, Section, Switch } from './settingsParts'
+import { SettingsMore } from './SettingsMore'
 import { Button, Credit, Failed, Spinner } from '../components/ui'
 import type { RecompsSettings } from '../types'
-
-const Search = createContext('')
-
-// A setting; hidden when the search doesn't match its title or note.
-function Row({ title, note, children, below }: { title: string; note?: string; children?: ReactNode; below?: ReactNode }) {
-  const q = useContext(Search)
-  if (q && !`${title} ${note ?? ''}`.toLowerCase().includes(q)) return null
-  return (
-    <div data-row className="rounded-xl bg-surface/80 p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[12rem] flex-1">
-          <p className="font-semibold">{title}</p>
-          {note && <p className="break-words text-xs text-muted">{note}</p>}
-        </div>
-        {children}
-      </div>
-      {below}
-    </div>
-  )
-}
-const Section = ({ title, children }: { title: string; children: ReactNode }) =>
-  <section className="space-y-2 [&:not(:has([data-row]))]:hidden"><h2 className="pt-3 text-sm font-bold text-accent">{title}</h2>{children}</section>
-
-const Switch = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) =>
-  <Toggle on={on} aria-label={label} onClick={() => set(!on)}>{on ? 'On' : 'Off'}</Toggle>
-
-const Item = ({ label, children }: { label: string; children: ReactNode }) =>
-  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-black/25 px-3 py-2"><span className="min-w-0 flex-1 break-all text-sm">{label}</span>{children}</div>
 
 function Tokens() {
   const [hosts, setHosts] = useState<string[]>([])
@@ -156,6 +130,8 @@ export function Settings() {
         <Section title="Other sources">
           <Tokens />
         </Section>
+
+        <SettingsMore settings={s} save={save} reload={load} />
 
         <Section title="Setup">
           <Row title="Welcome questions" note="Apps folder, game file folders and update timing, one after another."><Button onClick={async () => { await welcome(); load() }}>Run again</Button></Row>

@@ -4,7 +4,7 @@ import { canInstall, jobFraction, jobLabel } from '../format'
 import { hasUpdate, jobFor, useStore } from '../store'
 import { install, locate, play, run } from '../actions'
 import { recomps } from '../api'
-import { Button, Progress } from './ui'
+import { Button, Progress, StopButton } from './ui'
 import type { CatalogApp, Entry } from '../types'
 
 // The one button that fits where this app is now: Get, progress, Play, Update or Running.
@@ -33,7 +33,9 @@ export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?:
     <Button className={size} title="Drive not connected. Choose where it is now." onClick={once(() => locate(entry))}>{full ? 'Drive not connected · Locate' : 'Locate'}</Button>
   )
   if (entry?.installed) {
-    if (entry.running) return <Button className={size} disabled>Running</Button>
+    if (entry.running) return full
+      ? <><span className="text-sm font-semibold text-emerald-400">Running</span><StopButton appKey={entry.key} className={size} /></>
+      : <StopButton appKey={entry.key} className={size} />
     if (hasUpdate(entry)) return <Button kind="go" className={size} onClick={once(() => install(slug, { releaseId: entry.update!.releaseId }))}>Update</Button>
     return <Button kind="primary" className={size} onClick={once(() => play(entry.key))}>Play</Button>
   }

@@ -1,0 +1,94 @@
+// What holds only while Recomps and Ports is open: interface size, controller choices, sounds and music.
+// Everything here is undone on leaving, so Games stays as it was.
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { recomps } from './api'
+import { confirm, run, showError } from './actions'
+import { portName } from './format'
+import { loadMusic, pause, play, stop } from './music'
+import { getState, useStore } from './store'
+
+let audio: AudioContext | null = null
+function blip(frequency: number, volume: number) {
+  audio ??= new AudioContext()
+  const tone = audio.createOscillator(), gain = audio.createGain()
+  tone.frequency.value = frequency
+  gain.gain.setValueAtTime(volume, audio.currentTime)
+  gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.08)
+  tone.connect(gain).connect(audio.destination)
+  tone.start()
+  tone.stop(audio.currentTime + 0.08)
+}
+
+// Told once, however often the mode is entered.
+let toldRecovered = false
+
+export function useShell() {
+  const ready = useStore(s => !!s.ui)
+  const { scale, scroll, swapAB, sounds, holdStop, music } = useStore(s => s.window)
+  const running = useStore(s => s.library.some(e => e.running))
+
+  // The app's sizes are all in rem, so the root size scales everything.
+  useLayoutEffect(() => {
+    document.documentElement.style.fontSize = scale === 100 ? '' : `${(17 * scale) / 100}px`
+    return () => { document.documentElement.style.fontSize = '' }
+  }, [scale])
+
+  // The shared controller code reads navigator.getGamepads: hand it the buttons swapped and the right stick scaled.
+  useEffect(() => {
+    if (!swapAB && scroll === 100) return
+    const real = navigator.getGamepads
+    navigator.getGamepads = () => real.call(navigator).map(p => {
+      if (!p) return p
+      const [a, b, ...rest] = p.buttons
+      const [x, y, rx, ry = 0] = p.axes
+      return { connected: p.connected, buttons: swapAB ? [b, a, ...rest] : p.buttons, axes: [x, y, rx, Math.abs(ry) > 0.2 ? (ry * scroll) / 100 : 0] } as unknown as Gamepad
+    })
+    return () => { navigator.getGamepads = real }
+  }, [swapAB, scroll])
+
+  // Start + Select held for two seconds asks to stop the running app. A window only hears the controller while it is in front.
+  useEffect(() => {
+    if (!holdStop || !running) return
+    let since = 0, asked = false
+    const timer = setInterval(async () => {
+      const pad = document.hasFocus() ? [...navigator.getGamepads()].find(p => p?.connected) : null
+      if (!pad?.buttons[8]?.pressed || !pad.buttons[9]?.pressed) { since = 0; asked = false; return }
+      since ||= Date.now()
+      if (asked || Date.now() - since < 2000) return
+      asked = true
+      const entry = getState().library.find(e => e.running)
+      if (entry && await confirm(`Stop ${portName(entry)}?`, 'Anything it has not saved is lost.', 'Stop', true)) await run(recomps.stopApp(entry.key))
+    }, 100)
+    return () => clearInterval(timer)
+  }, [holdStop, running])
+
+  useEffect(() => {
+    if (!sounds) return
+    const move = () => blip(520, 0.025)
+    const press = (e: Event) => { if ((e.target as Element).closest?.('button, a, select, input')) blip(760, 0.05) }
+    document.addEventListener('focusin', move)
+    document.addEventListener('click', press, true)
+    return () => { document.removeEventListener('focusin', move); document.removeEventListener('click', press, true) }
+  }, [sounds])
+
+  const appRuns = useRef(running)
+  appRuns.current = running
+  useEffect(() => {
+    if (!music || !ready) return
+    let live = true
+    loadMusic().then(found => { if (live && found && !appRuns.current) play() })
+    return () => { live = false; stop() }
+  }, [music, ready])
+  // Paused while an app runs; carries on afterwards only if it was playing.
+  const resume = useRef(false)
+  useEffect(() => {
+    if (running) resume.current = pause() || resume.current
+    else if (resume.current) { resume.current = false; play() }
+  }, [running])
+
+  useEffect(() => {
+    if (toldRecovered) return
+    toldRecovered = true
+    recomps.recovered().then(message => { if (message) showError(message, 'Your library was recovered') }, () => {})
+  }, [])
+}

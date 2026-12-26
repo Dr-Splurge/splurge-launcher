@@ -3,6 +3,9 @@ import { recomps } from '../../api'
 import { chooseProgram, pick, remove, rename, run, uninstall } from '../../actions'
 import { date, portName } from '../../format'
 import { hasUpdate } from '../../store'
+import { addToSteam, desktopShortcut, removeFromSteam, RunnerRows } from '../../pc'
+import { Toggle } from '../../components/menus'
+import { thisOs } from '../../format'
 import { Button } from '../../components/ui'
 import type { Entry } from '../../types'
 
@@ -26,6 +29,11 @@ export function Manage({ entry }: { entry: Entry }) {
     const dir = await pick('Move to which apps folder?', dirs.map(d => ({ id: d, label: d })), '')
     if (dir) await run(recomps.moveApp(entry.key, dir))
   }
+  // The catalog's marker files (portable.txt...). No choice of the user's own: they follow the setting.
+  const listed = entry.app?.launcher?.filesToAdd ?? []
+  const [byDefault, setByDefault] = useState(false)
+  useEffect(() => { if (listed.length) recomps.settings().then(s => setByDefault(s.portableMarkers), () => {}) }, [listed.length])
+  const markers = entry.markers ?? (byDefault ? listed : [])
   const pre = entry.prereleases === undefined ? '' : String(entry.prereleases)
 
   return (
@@ -61,7 +69,19 @@ export function Manage({ entry }: { entry: Entry }) {
           </select>
         </Row>
         <Row label="Program"><span className="min-w-0 flex-1 break-all">{i.exe || 'Asked on next Play'}</span><Button onClick={() => chooseProgram(entry.key)}>Change program</Button></Row>
+        {listed.length > 0 && entry.kind !== 'local' && <Row label="Marker files">
+          {listed.map(n => <Toggle key={n} on={markers.includes(n)} onClick={() => run(recomps.setMarkers(entry.key, markers.includes(n) ? markers.filter(x => x !== n) : [...markers, n]))}>{n}</Toggle>)}
+          <span className="min-w-[14rem] flex-1 text-xs text-muted">Empty files beside the program that change where it keeps its data.</span>
+        </Row>}
+        {thisOs() === 'linux' && <RunnerRows entry={entry} />}
+        <Row label="Steam">
+          <span className="flex-1">{entry.inSteam ? `Added, ${entry.inSteam === 'launcher' ? 'starting through Splurge' : 'starting directly'}` : 'Not added'}</span>
+          <Button onClick={() => addToSteam([entry])}>Add to Steam…</Button>
+          {entry.inSteam && <Button onClick={() => removeFromSteam([entry])}>Remove from Steam</Button>}
+          <Button onClick={() => desktopShortcut(entry)}>Desktop shortcut</Button>
+        </Row>
       </>}
+      {!i && entry.inSteam && <Row label="Steam"><span className="flex-1">Added</span><Button onClick={() => removeFromSteam([entry])}>Remove from Steam</Button></Row>}
       <Row label="Launch options">
         <input value={options} onChange={e => setOptions(e.target.value)} onBlur={saveOptions} onKeyDown={e => { if (e.key === 'Enter') saveOptions() }}
           placeholder="VAR=1 -flag" aria-label="Launch options" className={`${field} min-w-0 flex-1`} />

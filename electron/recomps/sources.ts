@@ -10,6 +10,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import type { Asset, Provider, Release, Source } from '../../src/recomps/types'
 import { isPublicAddress } from './checks'
+import { pruneCache } from './net'
 
 const REFUSED = 'Only public https addresses can be used.'
 const MAX_BYTES = 8 * 1024 * 1024
@@ -200,6 +201,7 @@ function identityOf(info: any) {
 
 export function createSources(d: SourceDeps) {
   const hold = new Map<string, number>()
+  let writes = 0
   const tokenFor = (s: Pick<Source, 'host'>) => checkToken(d.token?.(s.host))
 
   async function read(res: Response) {
@@ -269,6 +271,7 @@ export function createSources(d: SourceDeps) {
     try {
       await fs.promises.mkdir(d.cacheDir, { recursive: true })
       await fs.promises.writeFile(file, JSON.stringify(next))
+      if (writes++ % 20 === 0) pruneCache(d.cacheDir)
     } catch {}
     return next
   }

@@ -6,6 +6,10 @@ import os from 'os'
 import path from 'path'
 import { isLinux, listProtons, PROTON_MISSING, runWithProton } from '../launch'
 import type { Entry } from '../../src/recomps/types'
+import { pickRunner } from './logic'
+
+let fallback = (): string | null => null
+export const useDefaultRunner = (get: typeof fallback) => { fallback = get }
 
 const wine = () => (process.env.PATH ?? '').split(':').concat('/usr/bin', '/usr/local/bin').map(d => path.join(d, 'wine')).find(f => fs.existsSync(f))
 
@@ -17,8 +21,7 @@ export function runners(): { path: string; name: string }[] {
 
 // `prefix` is always a STEAM_COMPAT_DATA_PATH-style folder with pfx/ inside, where saves.ts looks.
 export function runWindows(entry: Entry, file: string, args: string[], env: Record<string, string>): ChildProcess {
-  const all = runners()
-  const runner = (all.find(r => r.path === entry.proton) ?? all[0])?.path
+  const runner = pickRunner(runners(), entry.proton, fallback())
   if (!runner) throw new Error(`${PROTON_MISSING} Or install Wine.`)
   const prefix = entry.prefix || path.join(app.getPath('userData'), 'prefixes', `recomps-${entry.key}`)
   if (fs.statSync(runner).isDirectory()) return runWithProton(file, `recomps-${entry.key}`, args, env, runner, { prefix, detached: true })

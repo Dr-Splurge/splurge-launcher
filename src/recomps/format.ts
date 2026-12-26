@@ -27,6 +27,8 @@ export function ago(ms?: number) {
   return `${Math.floor(days / 365)} years ago`
 }
 export const date = (ms?: number) => (ms ? new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '')
+export const computerName = (b: { from: 'here' | 'sync'; computer?: string }) =>
+  b.from === 'here' ? 'This computer' : `Another computer${b.computer ? ` (${b.computer})` : ''}`
 export const playtime = (ms?: number) => {
   if (!ms) return 'Not played yet'
   const min = Math.round(ms / 60000)
