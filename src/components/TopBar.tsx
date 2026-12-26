@@ -109,10 +109,11 @@ export function TopBar() {
       </div>
 
       {/* The other mode, set apart from the tabs. Not in `links`, so LB / RB never lands on it. */}
-      <div className="flex shrink-0 items-center gap-2" style={noDrag}>
-        <span className="h-5 w-px bg-white/20" />
+      {/* From 1280px wide there is room beside the tabs, so it takes no space of its own and they stay where they were. */}
+      <div className="flex shrink-0 items-center justify-end gap-2 min-[1280px]:w-0 min-[1280px]:-ml-3" style={noDrag}>
+        <span className="h-5 w-px shrink-0 bg-white/20 min-[1280px]:hidden min-[1400px]:block" />
         <button onClick={() => navigate('/recomps')}
-          className="rounded-full border border-accent/50 bg-accent/10 px-2.5 py-0.5 text-[0.65rem] min-[1400px]:py-1 min-[1400px]:text-xs font-bold leading-tight text-white hover:bg-accent/30 transition-colors">
+          className="shrink-0 whitespace-nowrap rounded-full border border-accent/50 bg-accent/10 px-2.5 py-0.5 text-[0.65rem] min-[1400px]:py-1 min-[1400px]:text-xs font-bold leading-tight text-white hover:bg-accent/30 transition-colors">
           Recomps <br className="min-[1400px]:hidden" />and Ports
         </button>
       </div>
