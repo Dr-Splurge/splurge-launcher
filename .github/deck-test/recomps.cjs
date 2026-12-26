@@ -2,7 +2,7 @@
 const { execSync } = require('child_process'), fs = require('fs')
 const [what] = process.argv.slice(2), R = '/tmp/results', SLUG = 'aaaaxy-divverent-aaaaxy'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const sh = c => { try { return execSync(c, { encoding: 'utf8' }).trim() } catch { return '' } }
+const sh = c => { try { return execSync(c, { encoding: 'utf8', shell: '/bin/bash' }).trim() } catch { return '' } }
 const shot = n => sh(`import -window root ${R}/${n}.png`)
 const playing = () => sh('ps -eo pid,args').split('\n').filter(l => /aaaaxy/i.test(l) && /Splurge Recomps|appimage/i.test(l) && !/splurge-launcher|recomps\.cjs/.test(l))
 let fails = 0
@@ -38,7 +38,7 @@ const say = (name, ok, more = '') => { console.log(ok ? 'PASS ' : 'FAIL ', name,
   await sleep(2000); shot('recomps-library')
   await step('Discover lists apps', async () => {
     await run(`location.hash = '#/recomps/discover'`)
-    return until(async () => ((await text()).match(/[\d,.]{4,} apps/) || [])[0], 40)
+    return until(async () => ((await text()).match(/Runs well[\s\S]*EASY SETUP/i) || []).length && 'shelves shown', 40)
   })
   await sleep(4000); shot('recomps-discover')
 
@@ -59,7 +59,13 @@ const say = (name, ok, more = '') => { console.log(ok ? 'PASS ' : 'FAIL ', name,
       let r = await call('play', key)
       if (!r.ok) throw new Error(JSON.stringify(r).slice(0, 300))
       await sleep(10000); shot(`recomps-play-${kind}`)
-      return playing()[0]?.slice(0, 150) && (await entry()).running
+      const on = playing()[0]?.slice(0, 150) && (await entry()).running
+      if (!on) {
+        const e = await entry(), f = `${e.installed.dir}/${e.installed.exe || 'aaaaxy-linux-amd64'}`
+        console.log('      game said:', sh(`tail -n 15 "$(find ~/.config -name '${key}.log' | head -1)"`))
+        console.log('      by itself, without the launcher:\n' + sh(`cd "${e.installed.dir}"; env -u LD_LIBRARY_PATH timeout 8 "${f}" 2>&1 | tail -n 15; echo "code \${PIPESTATUS[0]} (124 = kept running)"`))
+      }
+      return on
     })
     await step(`${kind}: stops`, async () => { await call('stopApp', key); return until(async () => !playing().length && !(await entry()).running, 15) })
     return key
