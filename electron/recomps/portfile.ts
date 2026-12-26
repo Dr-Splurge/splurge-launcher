@@ -1,4 +1,5 @@
 // The port's own setup file (format 1). Data only: nothing in it is ever run from here.
+import path from 'path'
 import { BLOCKED_ENV, safeJoin } from './logic'
 
 export interface PortInput {
@@ -115,6 +116,11 @@ export function outputTail(fs: typeof import('node:fs'), file: string, lines = 1
     return buffer.toString('utf8').trim().split(/\r?\n/).slice(-lines).join('\n')
   } catch { return '' }
 }
+
+// Linux: the launcher's start script points LD_LIBRARY_PATH at its own libraries (libvulkan and others), which are not for the apps it starts.
+// Empty counts as unset.
+export const ownLibrariesOff = (program = process.execPath, set = process.env.LD_LIBRARY_PATH): Record<string, string> =>
+  set && set === path.dirname(program) ? { LD_LIBRARY_PATH: '' } : {}
 
 // What to tell the user when an app closes; null for a normal close.
 export function exitNotice(name: string, code: number | null, ms: number, exits: Record<string, string>, signal?: string | null) {

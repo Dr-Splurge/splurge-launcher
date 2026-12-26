@@ -6,7 +6,7 @@ import type { Entry, LauncherInfo, RecompsApi, SetupStatus } from '../../src/rec
 import type { Api } from './api'
 import type { Files } from './files'
 import { rankPrograms, safeJoin } from './logic'
-import { fillPlaceholders, outputTail, parsePortFile, type PortFile } from './portfile'
+import { fillPlaceholders, outputTail, ownLibrariesOff, parsePortFile, type PortFile } from './portfile'
 import { checkFile, createHashCache, findRoms, scoreName } from './roms'
 import { applySetup, setupStatus, withPortInputs, type Root } from './setup'
 import type { Store } from './store'
@@ -147,7 +147,7 @@ export function createSetupWire(d: SetupDeps) {
       const where = dirs(e)
       const args = fillPlaceholders(step.args, where, applied.inputs)
       if (args.length !== step.args.length) throw new Error('Choose the files it asks for first.')
-      const env = Object.fromEntries(Object.entries(step.env).flatMap(([k, v]) => fillPlaceholders([v], where, applied.inputs).map(x => [k, x])))
+      const env = { ...ownLibrariesOff(), ...Object.fromEntries(Object.entries(step.env).flatMap(([k, v]) => fillPlaceholders([v], where, applied.inputs).map(x => [k, x]))) }
       fs.mkdirSync(where.data, { recursive: true })
       const log = path.join(d.dir, 'logs', `${e.key}-setup.log`)
       fs.mkdirSync(path.dirname(log), { recursive: true })

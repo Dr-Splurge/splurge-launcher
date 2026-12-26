@@ -7,7 +7,7 @@ import type { Entry, PlayResult } from '../../src/recomps/types'
 import { batchCommand, runElevated } from './elevate'
 import type { Files } from './files'
 import { rankPrograms, soleProgram } from './logic'
-import { exitNotice, outputTail } from './portfile'
+import { exitNotice, outputTail, ownLibrariesOff } from './portfile'
 import { runWindows, stopTree } from './runners'
 import type { SetupWire } from './setup-wire'
 
@@ -81,7 +81,7 @@ export function createPlayer(files: Files, get: (key: string) => Entry | undefin
     const dir = entry.installed!.dir
     const file = path.join(dir, ...exe.split('/'))
     const own = parseLaunchOptions(entry.launchOptions)
-    const env = { ...extra.env, ...own.env }, args = [...extra.args, ...own.args]
+    const env = { ...ownLibrariesOff(), ...extra.env, ...own.env }, args = [...extra.args, ...own.args]
     if (admin) {
       // The arguments are only quoted safely for a program: never for a batch file.
       if (!/\.exe$/i.test(file)) throw new Error('Only a .exe file can be started as administrator.')
