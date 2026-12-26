@@ -171,3 +171,10 @@ test('music folders are playlists; new settings start off', async () => {
   const s = createStore(temp(), 'x').settings
   assert.deepEqual([s.consoleFolders, s.ignoredOrphans], ['off', []])
 })
+
+test('a cropped picture: only PNG or JPEG data, within the limit', async () => {
+  const { pictureData } = await import('../../electron/recomps/checks.ts')
+  assert.equal(pictureData('data:image/png;base64,aGk=', 10).toString(), 'hi')
+  for (const bad of ['data:image/svg+xml;base64,aGk=', 'https://x/a.png', 'data:image/jpeg;base64,a b']) assert.throws(() => pictureData(bad, 100), /can't be used/, bad)
+  assert.throws(() => pictureData('data:image/png;base64,' + 'A'.repeat(40), 20), /too big/)
+})

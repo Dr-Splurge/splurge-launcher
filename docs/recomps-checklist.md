@@ -76,7 +76,7 @@ Verdicts: BUILD, HAVE (reuse what Splurge has), CANT (with the reason). P = phas
 - [x] Tags (P2, BUILD): own tags (20 per app, 50 characters), rename/delete everywhere; hide catalog tags globally, per app, or new ones automatically (console tags never hidden).
 - [x] Rename (P2, BUILD).
 - [x] Installed but not in library (P3, BUILD): listed with add or forget, without deleting files. - Note: "forget" is Ignore, and can be undone.
-- [ ] Custom artwork (P2, HAVE): extend to apps: cover, banner, logo, icon; file or https URL with crop; SteamGridDB (own key) and LaunchBox sources; reuse another game's art. - Missing: saving a crop, or another app's own picture, needs the engine to accept picture data in setArt. Reusing catalog art works.
+- [x] Custom artwork (P2, HAVE): extend to apps: cover, banner, logo, icon; file or https URL with crop; SteamGridDB (own key) and LaunchBox sources; reuse another game's art. - Note: SteamGridDB and LaunchBox sources decided not built.
 - [x] Library background picture or animation (P5, BUILD). - Note: animated GIF or WebP, 10 MB at most.
 
 ### Playlists

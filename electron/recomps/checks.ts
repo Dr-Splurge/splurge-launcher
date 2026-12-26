@@ -66,6 +66,18 @@ export function imageSize(b: Buffer): { type: 'png' | 'jpg' | 'gif' | 'webp'; wi
   return null
 }
 
+// The bytes of a PNG or JPEG data: URL (a crop made in the window).
+export function pictureData(url: string, max: number): Buffer {
+  const big = () => new Error(`That picture is too big (${max / 1024 / 1024} MB at most).`)
+  if (url.length > max * 2 + 100) throw big() // before anything is matched or decoded
+  const head = /^data:image\/(png|jpeg);base64,/.exec(url)?.[0]
+  const body = head ? url.slice(head.length) : ''
+  if (!head || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new Error("That picture can't be used.")
+  const data = Buffer.from(body, 'base64')
+  if (data.length > max) throw big()
+  return data
+}
+
 const local = new BlockList()
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
   ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]] as const) local.addSubnet(net, bits)

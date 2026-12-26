@@ -5,7 +5,7 @@ import path from 'node:path'
 import { findSteamAppId } from '../metadata'
 import type { ArtSlot, Entry } from '../../src/recomps/types'
 import type { Api } from './api'
-import { fetchImage, imageSize } from './checks'
+import { fetchImage, imageSize, pictureData } from './checks'
 import type { Extra } from './extra'
 
 interface Deps {
@@ -59,6 +59,7 @@ export function createArt(d: Deps) {
 
   // A picture the user chose: a file from pickImage, or an address.
   async function load(from: any) {
+    if (typeof from?.data === 'string') return pictureData(from.data, MAX)
     if (typeof from?.url === 'string') return fetchImage(from.url, MAX, { 'User-Agent': d.headers['User-Agent'] })
     if (!picked.has(from?.file)) throw new Error('Pick the picture again.')
     if (fs.statSync(from.file).size > MAX) throw new Error('That picture is too big (10 MB at most).')
