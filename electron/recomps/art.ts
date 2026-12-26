@@ -11,6 +11,7 @@ import type { Extra } from './extra'
 interface Deps {
   dir: string; api: Api; extra: Extra; headers: Record<string, string>
   window: () => BrowserWindow | null
+  taken?: import('./browse').Browse['taken']
   need: (key: unknown) => Entry
   changed: () => void
 }
@@ -88,7 +89,7 @@ export function createArt(d: Deps) {
         d.changed()
       },
       async pickImage() {
-        const r = await dialog.showOpenDialog(d.window()!, { properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] })
+        const r = d.taken?.('file') ?? await dialog.showOpenDialog(d.window()!, { properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] })
         const file = r.canceled ? undefined : r.filePaths[0]
         if (file) picked.add(file)
         return file ?? null

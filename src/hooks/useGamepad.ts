@@ -42,7 +42,7 @@ function focusEl(el: HTMLElement | undefined) {
     el.readOnly = true
   }
   el.focus({ preventScroll: true })
-  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth' })
 }
 
 const region = (el: Element) => el.closest('nav, main, [data-gamepad-trap]')
@@ -175,6 +175,8 @@ export function useGamepad() {
     }
 
     const press = (b: number) => {
+      // A screen with its own use for a button (TV mode) takes it here.
+      if (!window.dispatchEvent(new CustomEvent('gamepad-button', { detail: b, cancelable: true }))) return
       const el = document.activeElement as HTMLElement | null
       const inPopup = !!el?.closest('[data-gamepad-trap]')
       if (b === A && el && el !== document.body) {

@@ -9,8 +9,15 @@ declare global {
   }
 }
 
+// Calls that open a system chooser: tv/Browser.tsx can answer them with its own instead. False: cancelled.
+const choosers = ['pickFolder', 'pickImage', 'pickProgram', 'setupPick', 'pickSavePlace', 'relocate']
+let choose: (method: string, args: unknown[]) => Promise<boolean> = async () => true
+export const setChooser = (fn: typeof choose) => { choose = fn }
+
 export const recomps = new Proxy({} as RecompsApi, {
-  get: (_, method: string) => (...args: unknown[]) => window.recomps.call(method, ...args),
+  get: (_, method: string) => choosers.includes(method)
+    ? async (...args: unknown[]) => (await choose(method, args)) ? window.recomps.call(method, ...args) : method === 'relocate' ? false : null
+    : (...args: unknown[]) => window.recomps.call(method, ...args),
 })
 
 export const onRecomps = <K extends keyof RecompsEvents>(event: K, cb: (data: RecompsEvents[K]) => void) => window.recomps.on(event, cb)

@@ -5,6 +5,7 @@ import { recomps } from './api'
 import { confirm, run, showError } from './actions'
 import { portName } from './format'
 import { loadMusic, pause, play, stop } from './music'
+import { tvDefaults, tvScale } from './tv/logic'
 import { getState, useStore } from './store'
 
 let audio: AudioContext | null = null
@@ -22,16 +23,32 @@ function blip(frequency: number, volume: number) {
 // Told once, however often the mode is entered.
 let toldRecovered = false
 
-export function useShell() {
+// tv: TV mode is showing, with its own size.
+export function useShell(tv = false) {
   const ready = useStore(s => !!s.ui)
   const { scale, scroll, swapAB, sounds, holdStop, music } = useStore(s => s.window)
   const running = useStore(s => s.library.some(e => e.running))
+  const { size, reduceMotion } = useStore(s => s.window.tv) ?? tvDefaults
 
   // The app's sizes are all in rem, so the root size scales everything.
   useLayoutEffect(() => {
-    document.documentElement.style.fontSize = scale === 100 ? '' : `${(17 * scale) / 100}px`
-    return () => { document.documentElement.style.fontSize = '' }
-  }, [scale])
+    const root = document.documentElement
+    const apply = () => {
+      const percent = tv ? tvScale(window.innerWidth, window.innerHeight, size) : scale
+      root.style.fontSize = percent === 100 ? '' : `${(17 * percent) / 100}px`
+    }
+    apply()
+    if (tv) {
+      root.classList.add('tv')
+      root.classList.toggle('reduce-motion', !!reduceMotion)
+      window.addEventListener('resize', apply)
+    }
+    return () => {
+      window.removeEventListener('resize', apply)
+      root.classList.remove('tv', 'reduce-motion')
+      root.style.fontSize = ''
+    }
+  }, [scale, tv, size, reduceMotion])
 
   // The shared controller code reads navigator.getGamepads: hand it the buttons swapped and the right stick scaled.
   useEffect(() => {
@@ -41,7 +58,7 @@ export function useShell() {
       if (!p) return p
       const [a, b, ...rest] = p.buttons
       const [x, y, rx, ry = 0] = p.axes
-      return { connected: p.connected, buttons: swapAB ? [b, a, ...rest] : p.buttons, axes: [x, y, rx, Math.abs(ry) > 0.2 ? (ry * scroll) / 100 : 0] } as unknown as Gamepad
+      return { id: p.id, connected: p.connected, buttons: swapAB ? [b, a, ...rest] : p.buttons, axes: [x, y, rx, Math.abs(ry) > 0.2 ? (ry * scroll) / 100 : 0] } as unknown as Gamepad
     })
     return () => { navigator.getGamepads = real }
   }, [swapAB, scroll])

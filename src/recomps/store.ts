@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { onRecomps, recomps } from './api'
 import type { GroupId, SortId } from './match'
 import { discoverDefaults, type DiscoverUi } from './discover'
+import type { TvUi } from './tv/logic'
 import type { CatalogApp, Entry, Job, LibraryFilter, Playlist } from './types'
 
 // The library page's saved choices (settings.ui.library).
@@ -23,6 +24,7 @@ export interface WindowUi {
   music: boolean; volume: number
   bar: string[] // the top bar's icon buttons, in order
   notNow: string[] // native build offers put away (key:version)
+  tv?: TvUi
 }
 export const windowDefaults: WindowUi = { scale: 100, scroll: 100, swapAB: false, sounds: false, holdStop: false, music: false, volume: 50, bar: ['downloads', 'settings'], notNow: [] }
 

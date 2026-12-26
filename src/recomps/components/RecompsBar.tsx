@@ -6,6 +6,7 @@ import { hasUpdate, isActive, useStore } from '../store'
 import { BackIcon } from './Icons'
 import { barButtons, barIds } from './bar'
 import { MusicControls } from './MusicControls'
+import { enterTv } from '../tv/entry'
 
 export function RecompsBar() {
   const navigate = useNavigate()
@@ -42,6 +43,8 @@ export function RecompsBar() {
         <button tabIndex={-1} onClick={() => step(1)} className="ml-1 shrink-0 opacity-70 hover:opacity-100" title="Next page"><Glyph k="RB" /></button>
       </div>
       <MusicControls />
+      <button onClick={enterTv} style={noDrag} title="TV mode (F11)"
+        className="shrink-0 rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white hover:bg-white/10">TV</button>
       <button onClick={() => navigate('/')} style={noDrag}
         className="flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 px-3 py-1 text-xs font-semibold text-white hover:bg-accent/25 whitespace-nowrap">
         <BackIcon className="h-3.5 w-3.5" />Back to Games

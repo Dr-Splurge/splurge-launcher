@@ -33,7 +33,7 @@ export function Setup({ entry }: { entry: Entry }) {
             <p>{s.label}{!s.required && <span className="text-muted"> · optional</span>}</p>
             {s.using && <p className="break-all text-xs text-muted">{s.using}</p>}
           </div>
-          <Button className="!py-1 !text-xs" onClick={() => gameFiles(entry.key, s.id)}>{s.state === 'ready' ? 'Change…' : 'Choose…'}</Button>
+          <Button data-autofocus className="!py-1 !text-xs" onClick={() => gameFiles(entry.key, s.id)}>{s.state === 'ready' ? 'Change…' : 'Choose…'}</Button>
         </div>
       ))}
       {status.step && (

@@ -365,4 +365,7 @@ export interface RecompsApi {
   shell(): Promise<{ gameMode: boolean; tv: boolean; fullscreen: boolean }> // tv: started with --tv-mode
   setFullscreen(on: boolean): Promise<void>
   appFromLink(link: string): Promise<string | null> // the slug of a pasted quiverlauncher.com/apps/... address
+  // Folder names for the controller browser. null: drives, home, removable drives. files: only those with these extensions.
+  browse(path: string | null, extensions?: string[]): Promise<{ path: string; parent: string | null; dirs: string[]; files: string[] }>
+  browsePick(path: string): Promise<void> // the next chooser call answers with this instead of opening a system dialog
 }

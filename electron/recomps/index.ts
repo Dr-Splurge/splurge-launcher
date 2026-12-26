@@ -5,6 +5,7 @@ import originalFs from 'original-fs'
 import type { CatalogApp, Entry, RecompsApi, RecompsEvents, RecompsSettings } from '../../src/recomps/types'
 import { createApi } from './api'
 import { createArt } from './art'
+import { createBrowse } from './browse'
 import { createExtra } from './extra'
 import { createFiles } from './files'
 import { systemFolders, thisMachine } from './folders'
@@ -47,6 +48,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
     const w = window()
     if (w && !w.isDestroyed()) w.webContents.send('recomps:event', name, data)
   }
+  const browser = createBrowse(originalFs, { win: !isLinux, home: app.getPath('home') })
   const view = (e: Entry): Entry => ({ ...e, running: player.isRunning(e.key), missing: own.missing(e) })
   const library = () => store.entries.map(view)
   function changed() {
@@ -60,7 +62,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
     jobsTimer ??= setTimeout(() => { jobsTimer = null; send('jobs', installer.jobs()) }, 250)
   }
 
-  const saves = createSavesWire({ dir, store, files, window, changed, need: key => need(key), idle: entry => idle(entry), isRunning: key => player.isRunning(key) })
+  const saves = createSavesWire({ dir, store, files, window, taken: browser.taken, changed, need: key => need(key), idle: entry => idle(entry), isRunning: key => player.isRunning(key) })
   const tokens = createTokens(path.join(dir, 'tokens.json'), safeStorage)
   const sources = createSources({ cacheDir: path.join(dir, 'cache', 'sources'), token: tokens.get })
   let setup: SetupWire
@@ -87,7 +89,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
 
   // The system's chooser.
   async function choose(kind: 'file' | 'folder' | 'program') {
-    const r = await dialog.showOpenDialog(window()!, {
+    const r = browser.taken(kind === 'folder' ? 'folder' : 'file') ?? await dialog.showOpenDialog(window()!, {
       properties: kind === 'folder' ? ['openDirectory', 'createDirectory'] : ['openFile'],
       filters: kind === 'program' && !isLinux ? [{ name: 'Programs', extensions: ['exe'] }] : undefined,
     })
@@ -107,7 +109,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
     dir, store, extra, libraryChanged: changed, send: list => send('playlists', list),
     add: async slug => installer.newEntry((await api.app(slug)).data.entry).key,
   })
-  const art = createArt({ dir, api, extra, headers, window, need, changed })
+  const art = createArt({ dir, api, extra, headers, window, taken: browser.taken, need, changed })
 
   const mods = createMods({ dir, fs: originalFs, files, headers, need, idle, changed, lock: installer.lock, extract: (a, to) => extract(a, to, '') })
   const system = createSystem({ dir, defaultRunner: () => store.settings.runner, headers, need, changed, isRunning: player.isRunning, programs: player.programs, convert: art.convert })
@@ -358,9 +360,11 @@ export function registerRecomps({ handle, window, headless }: Options) {
       return { ...s }
     },
     async pickFolder() {
-      const r = await dialog.showOpenDialog(window()!, { properties: ['openDirectory', 'createDirectory'] })
+      const r = browser.taken('folder') ?? await dialog.showOpenDialog(window()!, { properties: ['openDirectory', 'createDirectory'] })
       return r.canceled ? null : r.filePaths[0] ?? null
     },
+    async browse(at, extensions) { return browser.browse(at, extensions) },
+    async browsePick(chosen) { browser.pick(chosen) },
     async openLink(url) {
       if (!isHttpUrl(url)) throw new Error('Only web links can be opened.')
       await shell.openExternal(url)

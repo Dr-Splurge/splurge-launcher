@@ -17,6 +17,7 @@ interface Deps {
   idle: (entry: Entry) => void // throws while the app is running or downloading
   isRunning: (key: string) => boolean
   window: () => BrowserWindow | null
+  taken?: import('./browse').Browse['taken']
   changed: () => void
 }
 
@@ -140,7 +141,7 @@ export function createSavesWire(d: Deps) {
     deleteBackup: (key, id) => { const e = d.need(key); return locked(e.key, async () => saves.remove(context(e), String(id))) },
     async pickSavePlace(key) {
       const e = d.need(key)
-      const r = await dialog.showOpenDialog(d.window()!, { properties: ['openDirectory'], defaultPath: e.installed?.dir })
+      const r = d.taken?.('folder') ?? await dialog.showOpenDialog(d.window()!, { properties: ['openDirectory'], defaultPath: e.installed?.dir })
       if (r.canceled || !r.filePaths[0]) return null
       addPlace(e, path.resolve(r.filePaths[0]))
       return r.filePaths[0]

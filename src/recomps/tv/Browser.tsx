@@ -1,0 +1,91 @@
+// Choosing a file or folder with a controller, where the system's chooser can't be used.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { errorText, recomps, setChooser } from '../api'
+import { Button } from '../components/ui'
+import { getState } from '../store'
+import { isTv } from './entry'
+
+interface Want { folder: boolean; extensions?: string[]; title: string; done: (path: string | null) => void }
+let want: Want | null = null
+const listeners = new Set<() => void>()
+const set = (next: Want | null) => { want = next; listeners.forEach(l => l()) }
+
+const browseFor = (folder: boolean, title: string, extensions?: string[]) => new Promise<string | null>(resolve => {
+  const from = document.activeElement as HTMLElement | null
+  want?.done(null)
+  set({ folder, title, extensions, done: path => { set(null); setTimeout(() => from?.focus()); resolve(path) } })
+})
+
+// TV mode, a controller in use, or the Deck: our own browser instead of the system's.
+setChooser(async (method, args) => {
+  if (!isTv(location.hash.slice(1)) && !document.documentElement.dataset.gamepad && !window.api?.deck) return true
+  let folder = method === 'pickFolder' || method === 'pickSavePlace', title = 'Choose a folder', extensions: string[] | undefined
+  if (method === 'pickImage') { title = 'Choose a picture'; extensions = ['png', 'jpg', 'jpeg', 'webp', 'gif'] }
+  if (method === 'pickProgram') { title = 'Choose a program'; extensions = /Linux/.test(navigator.userAgent) ? undefined : ['exe'] }
+  if (method === 'setupPick') {
+    const slot = (await recomps.setup(args[0] as string)).slots.find(s => s.id === args[1])
+    folder = slot?.kind === 'folder'
+    title = slot?.label ?? title
+    extensions = folder ? undefined : slot?.extensions
+  }
+  if (method === 'relocate') {
+    folder = getState().library.find(e => e.key === args[0])?.kind !== 'local'
+    title = folder ? "Where is the app's folder now?" : 'Where is the program now?'
+  }
+  const path = await browseFor(folder, title, extensions)
+  if (path === null) return false
+  await recomps.browsePick(path)
+  return true
+})
+
+let lastFolder: string | null = null // where the last choice was made
+type Listing = Awaited<ReturnType<typeof recomps.browse>>
+
+function Browser({ folder, title, extensions, done }: Want) {
+  const [at, setAt] = useState(lastFolder)
+  const [list, setList] = useState<Listing>()
+  const [error, setError] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let live = true
+    recomps.browse(at, extensions).then(l => { if (live) { setList(l); setError('') } }, e => { if (live) { if (at !== null && at === lastFolder) { lastFolder = null; setAt(null) } else setError(errorText(e)) } })
+    return () => { live = false }
+  }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { box.current?.querySelector<HTMLElement>('[data-row], button')?.focus() }, [list, error])
+
+  const top = at === null
+  const full = (name: string) => top ? name : `${list!.path.replace(/[\\/]$/, '')}${list!.path.includes('\\') ? '\\' : '/'}${name}`
+  const up = () => (top ? done(null) : setAt(error ? null : list?.parent ?? null))
+  const choose = (path: string) => { lastFolder = at; done(path) }
+  const row = (key: string, label: string, mark: string, onClick: () => void) => (
+    <button key={key} data-row onClick={onClick} className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-4 py-2 text-left [scroll-margin:1rem] hover:bg-accent/25">
+      <span className="w-16 shrink-0 text-xs uppercase text-muted">{mark}</span><span className="min-w-0 flex-1 break-all">{label}</span>
+    </button>
+  )
+
+  return (
+    <div data-gamepad-trap className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-6"
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); up() } }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-full w-full flex-col rounded-2xl border border-white/10 bg-surface p-5 shadow-2xl">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <p className="mb-3 break-all text-sm text-muted">{top ? 'Places' : list?.path}</p>
+        {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1">
+          {!top && row('..', 'Up one folder', 'Back', up)}
+          {!error && list?.dirs.map(name => row(name, name, top ? 'Place' : 'Folder', () => setAt(full(name))))}
+          {!error && !folder && list?.files.map(name => row(name, name, 'File', () => choose(full(name))))}
+          {!error && list && !top && !list.dirs.length && (folder || !list.files.length) && <p className="px-4 py-2 text-sm text-muted">{folder ? 'No folders in here.' : 'Nothing fitting in here.'}</p>}
+        </div>
+        <div className="mt-3 flex justify-end gap-2">
+          <Button onClick={() => done(null)}>Cancel</Button>
+          {folder && !top && !error && list && <Button kind="primary" onClick={() => choose(list.path)}>Use this folder</Button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function BrowserHost() {
+  const open = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => want)
+  return open && <Browser {...open} />
+}

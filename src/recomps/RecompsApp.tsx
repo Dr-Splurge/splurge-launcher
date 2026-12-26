@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { TvApp } from './tv/TvApp'
+import { BrowserHost } from './tv/Browser'
+import { enterTv, isTv, leaveTv, useTvOffer } from './tv/entry'
 import { heroFor } from './format'
 import { getState } from './store'
 import { onRecomps, recomps } from './api'
@@ -38,7 +41,18 @@ function Notice() {
 }
 
 export default function RecompsApp() {
-  useShell()
+  const tv = isTv(useLocation().pathname)
+  useShell(tv)
+  useTvOffer(!tv)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'F11' || e.repeat) return
+      e.preventDefault()
+      if (tv) leaveTv(); else enterTv()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [tv])
   useEffect(() => {
     let live = true
     recomps.settings().then(s => { if (live && !s.setupDone) welcome() }, () => {})
@@ -55,8 +69,9 @@ export default function RecompsApp() {
   }, [])
   return (
     <>
-      <Notice />
+      {!tv && <Notice />}
       <Routes>
+        <Route path="/recomps/tv/*" element={<TvApp notice={<Notice />} />} />
         <Route path="/recomps/library" element={<Library />} />
         <Route path="/recomps/discover" element={<Discover />} />
         <Route path="/recomps/app/:slug" element={<AppPage />} />
@@ -67,6 +82,7 @@ export default function RecompsApp() {
         <Route path="*" element={<Navigate to="/recomps/library" replace />} />
       </Routes>
       <Dialogs />
+      <BrowserHost />
     </>
   )
 }
