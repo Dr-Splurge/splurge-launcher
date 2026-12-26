@@ -61,7 +61,10 @@ const say = (name, ok, more = '') => { console.log(ok ? 'PASS ' : 'FAIL ', name,
       await sleep(10000); shot(`recomps-play-${kind}`)
       const on = playing()[0]?.slice(0, 150) && (await entry()).running
       const pid = playing()[0]?.trim().split(' ')[0]
-      if (pid) console.log('      launcher libraries in the game:', sh(`grep -ho '/[^ ]*Applications/SplurgeLauncher.*' /proc/${pid}/maps | sort -u`) || 'none', '|', sh(`tr '\\0' '\\n' </proc/${pid}/environ | grep LD_`) || 'no LD_ settings')
+      if (pid) {
+        const own = sh(`grep -ho '/[^ ]*Applications/SplurgeLauncher.*' /proc/${pid}/maps | sort -u; tr '\\0' '\\n' </proc/${pid}/environ | grep LD_LIBRARY_PATH=.`)
+        say(`${kind}: doesn't get the launcher's own libraries`, !own, own)
+      }
       if (!on) {
         const e = await entry(), f = `${e.installed.dir}/${e.installed.exe || 'aaaaxy-linux-amd64'}`
         console.log('      game said:', sh(`tail -n 15 "$(find ~/.config -name '${key}.log' | head -1)"`))
