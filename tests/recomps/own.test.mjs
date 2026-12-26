@@ -9,7 +9,7 @@ const { createFiles } = await import('../../electron/recomps/files.ts')
 const { openInstaller, soleInstaller } = await import('../../electron/recomps/installers.ts')
 const { pickAsset, sourceReasons } = await import('../../electron/recomps/logic.ts')
 const { createOwn } = await import('../../electron/recomps/own.ts')
-const { exitNotice } = await import('../../electron/recomps/portfile.ts')
+const { exitNotice, ownLibrariesOff } = await import('../../electron/recomps/portfile.ts')
 const { createSetupWire } = await import('../../electron/recomps/setup-wire.ts')
 const { createStore } = await import('../../electron/recomps/store.ts')
 
@@ -45,6 +45,12 @@ test('exit notices', () => {
   assert.equal(exitNotice('A', null, 60_000, {}, 'SIGTERM'), null)
   assert.equal(exitNotice('A', 5, 60_000, { 5: 'Update your driver.' }), 'Update your driver.')
   assert.equal(exitNotice('A', 1, 10, { 1: 'ok' }), null)
+})
+
+test('the launcher\'s own libraries are kept from the apps it starts', () => {
+  assert.deepEqual(ownLibrariesOff('/a/launcher-bin', '/a'), { LD_LIBRARY_PATH: '' })
+  assert.deepEqual(ownLibrariesOff('/a/launcher-bin', '/b'), {})
+  assert.deepEqual(ownLibrariesOff('/a/launcher-bin', ''), {})
 })
 
 test('installers: a plain build is preferred, and only a real program is accepted', async () => {
