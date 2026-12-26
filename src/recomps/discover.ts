@@ -4,7 +4,8 @@ import type { AppQuery, CatalogApp } from './types'
 export interface DiscoverUi {
   order: string[]; off: string[] // shelves: the user's order, and the ones turned off
   hiddenApps: { slug: string; name: string }[]; hiddenDevs: { key: string; name: string }[]
-  hideOwned: boolean; click: 'page' | 'get'; games: boolean
+  hideOwned: boolean; click: 'page' | 'get' | 'none'; games: boolean
+  card?: { wide?: boolean; off?: string[]; wrap?: boolean } // how a card looks
   releases: { platform: boolean; unverified: boolean; blocked: boolean; latest?: boolean }
 }
 export const discoverDefaults: DiscoverUi = {

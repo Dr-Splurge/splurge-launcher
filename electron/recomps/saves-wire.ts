@@ -7,7 +7,7 @@ import { isLinux } from '../launch'
 import type { Entry, RecompsApi, SaveState } from '../../src/recomps/types'
 import type { Files } from './files'
 import { systemFolders, thisMachine } from './folders'
-import { allowed, createSaves, places, suggest, within, type Ctx } from './saves'
+import { allowed, createSaves, placeName, places, suggest, within, type Ctx } from './saves'
 import type { Store } from './store'
 
 interface Deps {
@@ -25,6 +25,7 @@ export function createSavesWire(d: Deps) {
   const backupDir = path.join(d.dir, 'backups')
   const saves = createSaves(backupDir)
   const notes = new Map<string, string>() // the last thing worth telling about an app's saves
+  const skip = new Set<string>() // the next start goes ahead without the synced saves
   try { saves.recover() } catch (e) { console.error('recomps restore recovery', e) }
 
   // One thing at a time per app.
@@ -69,7 +70,9 @@ export function createSavesWire(d: Deps) {
       shared: [...shared, userData, d.store.settings.appsDir, ...d.store.settings.extraAppsDirs],
       banned: [d.dir, ...banned, ...(isLinux ? ['/etc', '/usr'] : [process.env.SystemRoot || 'C:\\Windows'])],
       locations: Array.isArray(info?.locations) ? info.locations : [],
-      user: entry.savePlaces ?? [],
+      user: [...entry.savePlaces ?? []],
+      labels: entry.savePlaceLabels,
+      adopt: p => { try { addPlace(entry, p) } catch (e) { console.error('recomps saves', entry.key, e) } },
       release: manifest?.files ?? {},
       keep: d.store.settings.keepBackups,
       syncDir: entry.savesOff ? null : d.store.settings.syncDir,
@@ -104,10 +107,10 @@ export function createSavesWire(d: Deps) {
   async function state(entry: Entry): Promise<SaveState> {
     const ctx = context(entry)
     const found = readFound(entry.key)
-    const list = places(ctx)
     let sync: Awaited<ReturnType<typeof saves.sync>> = { sync: 'off' }
     try { if (entry.installed) sync = await saves.sync(ctx) } catch (e) { problem(entry.key, "The sync folder couldn't be read.", e) }
-    const warning = [sync.warning, notes.get(entry.key)].filter(Boolean).join(' ')
+    const list = places(ctx) // after the sync, which may have taken on a place
+    const warning = [...new Set([sync.warning, notes.get(entry.key)].filter(Boolean))].join(' ')
     return {
       known: list.length > 0,
       places: list.map(p => ({ path: p.path, exists: p.exists, from: p.from === 'user' && found.approved.includes(p.path) ? 'found' as const : p.from })),
@@ -116,16 +119,26 @@ export function createSavesWire(d: Deps) {
       sync: sync.sync,
       theirs: sync.theirs && sync.theirs.computer !== saves.computer() ? saves.view(sync.theirs, 'sync') : undefined,
       warning: warning || undefined,
+      asks: sync.sync === 'theirs-newer' && !!sync.warning || undefined,
+      unknown: sync.unknown?.length ? sync.unknown.map(label => ({ label, name: placeName(label) })) : undefined,
     }
   }
 
-  const methods: { [K in 'saves' | 'backupNow' | 'restoreBackup' | 'deleteBackup' | 'pickSavePlace' | 'approveSavePlace' | 'removeSavePlace' | 'setSavesOff' | 'resolveSync']: (...args: any[]) => ReturnType<RecompsApi[K]> } = {
+  const methods: { [K in 'saves' | 'backupNow' | 'restoreBackup' | 'deleteBackup' | 'pickSavePlace' | 'pickSyncPlace' | 'approveSavePlace' | 'removeSavePlace' | 'setSavesOff' | 'resolveSync']: (...args: any[]) => ReturnType<RecompsApi[K]> } = {
     saves: key => { const e = d.need(key); return locked(e.key, () => state(e)) },
     backupNow: key => {
       const e = d.need(key)
       return locked(e.key, async () => {
-        const r = await saves.backup(context(e), 'manual')
+        const ctx = context(e)
+        const r = await saves.backup(ctx, 'manual')
         note(e.key, r.warning)
+        // The sync folder is behind (just turned on, say): send these now too.
+        try {
+          if (!e.savesOff && (await saves.sync(ctx)).sync === 'ours-newer') {
+            await saves.push(ctx)
+            return r.made ?? (r.copy ? saves.view(r.copy, 'here') : null)
+          }
+        } catch (err) { problem(e.key, "Your saves couldn't be copied to the sync folder.", err) }
         return r.made
       })
     },
@@ -146,6 +159,29 @@ export function createSavesWire(d: Deps) {
       addPlace(e, path.resolve(r.filePaths[0]))
       return r.filePaths[0]
     },
+    async pickSyncPlace(key, label) {
+      const e = d.need(key)
+      const look = () => locked(e.key, () => saves.sync(context(e)))
+      const before = await look()
+      if (typeof label !== 'string' || !before.unknown?.includes(label)) throw new Error("The synced saves don't need that folder.")
+      const r = d.taken?.('folder') ?? await dialog.showOpenDialog(d.window()!, { title: `Where do the saves from ${placeName(label)} go?`, properties: ['openDirectory', 'createDirectory'], defaultPath: e.installed?.dir })
+      if (r.canceled || !r.filePaths[0]) return null
+      const folder = path.resolve(r.filePaths[0])
+      // A single file on the other computer goes into the chosen folder.
+      const single = before.theirs!.files.every(f => f.place !== label || !f.name)
+      const place = single ? path.join(folder, path.posix.basename(label)) : folder
+      const was = { places: e.savePlaces, labels: e.savePlaceLabels }
+      addPlace(e, place)
+      e.savePlaceLabels = { ...e.savePlaceLabels, [place]: label }
+      if ((await look()).unknown?.includes(label)) {
+        e.savePlaces = was.places
+        e.savePlaceLabels = was.labels
+        d.changed()
+        throw new Error("That folder already holds other saves of this app. Pick another one.")
+      }
+      d.changed()
+      return place
+    },
     async approveSavePlace(key, place) {
       const e = d.need(key)
       const found = readFound(e.key)
@@ -156,6 +192,7 @@ export function createSavesWire(d: Deps) {
     async removeSavePlace(key, place) {
       const e = d.need(key)
       e.savePlaces = e.savePlaces?.filter(p => p !== place)
+      delete e.savePlaceLabels?.[place]
       d.changed()
     },
     async setSavesOff(key, off) {
@@ -164,10 +201,13 @@ export function createSavesWire(d: Deps) {
     },
     resolveSync: (key, take) => {
       const e = d.need(key)
-      if (take !== 'ours' && take !== 'theirs') throw new Error('Pick which saves to keep.')
+      if (take !== 'ours' && take !== 'theirs' && take !== 'later') throw new Error('Pick which saves to keep.')
       return locked(e.key, async () => {
         d.idle(e)
-        note(e.key, await saves.resolve(context(e), take) || undefined)
+        if (take === 'later') { skip.add(e.key); return null }
+        const warning = await saves.resolve(context(e), take) || undefined
+        note(e.key, warning)
+        return warning ?? null
       })
     },
   }
@@ -186,7 +226,7 @@ export function createSavesWire(d: Deps) {
       return locked(key, async () => {
         // Playing now and undoing later would put the older save over the new one.
         if (!saves.settle(key)) throw new Error("An earlier restore of your saves couldn't be undone yet. Connect the save folder's drive, close anything using it, then try again.")
-        if (!e || e.savesOff || !d.store.settings.syncDir) return true
+        if (skip.delete(key) || !e || e.savesOff || !d.store.settings.syncDir) return true
         try {
           const r = await saves.beforePlay(context(e))
           note(key, r.warning)

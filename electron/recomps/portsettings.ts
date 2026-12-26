@@ -7,7 +7,7 @@ import { safeJoin } from './logic'
 
 export type Format = 'json' | 'toml' | 'ini'
 type Values = Record<string, string> // key ("Section/Key", "nested/keys") -> the text as the file has it
-interface Config { id: string; format: Format; files: { path: string; if?: string }[]; fresh: Values }
+interface Config { id: string; format: Format; files: { path: string; if?: string }[]; fresh: Values; ensure: Values; always: Values }
 interface Item {
   id: string; label: string; help?: string; group?: string; advanced: boolean; in: string
   choices?: { label: string; set: Values; args: string[] }[]
@@ -34,7 +34,7 @@ export function parsePortSettings(source: string): PortConfig {
   const configs = list(file.config, 32).flatMap((c): Config[] => {
     const format = c?.format
     const files = list(c?.file, 16).flatMap(f => str(f?.path) ? [{ path: f.path as string, ...(str(f.if) ? { if: f.if as string } : {}) }] : [])
-    return ['json', 'toml', 'ini'].includes(format) && files.length ? [{ id: str(c.id) ?? 'main', format, files, fresh: values(c.new) }] : []
+    return ['json', 'toml', 'ini'].includes(format) && files.length ? [{ id: str(c.id) ?? 'main', format, files, fresh: values(c.new), ensure: values(c.ensure), always: values(c.always) }] : []
   })
   const hidden = new Set(list(file.groups).filter(g => g?.advanced === true).map(g => g.id))
   const items = list(file.settings).flatMap((s): Item[] => {
@@ -141,6 +141,7 @@ function scanLines(text: string, format: 'toml' | 'ini') {
   const entries: { path: string; start: number; end: number }[] = []
   const tables = new Map<string, number>([['', -1]]) // name -> where a new key would go
   const lineAfter = (i: number) => { const n = text.indexOf('\n', i); return n < 0 ? text.length : n + 1 }
+  const arrays = new Set<string>()
   let table: string | null = '', spaced = true
   for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length;) {
     const next = lineAfter(i)
@@ -151,6 +152,8 @@ function scanLines(text: string, format: 'toml' | 'ini') {
       const name = /^\s*\[([^\]]*)\]/.exec(line)?.[1]
       // [[lists of tables]] are left alone.
       table = name === undefined || line.trimStart().startsWith('[[') ? null : format === 'toml' ? name.split('.').map(unquoteKey).join('/') : name.trim()
+      const listed = /^\s*\[\[([^\]]*)\]/.exec(line)?.[1]
+      if (listed !== undefined) arrays.add(listed.split('.').map(unquoteKey).join('/'))
       if (table !== null) tables.set(table, next)
       i = next
       continue
@@ -169,7 +172,7 @@ function scanLines(text: string, format: 'toml' | 'ini') {
     }
     i = after
   }
-  return { entries, tables, spaced }
+  return { entries, tables, spaced, arrays }
 }
 
 const same = (format: Format, a: string, b: string) => format === 'ini' ? a.toLowerCase() === b.toLowerCase() : a === b
@@ -208,12 +211,14 @@ export function writeValue(text: string, format: Format, key: string, raw: strin
     const value = parts.slice(i + 1).reduceRight((v, k) => `{ ${JSON.stringify(k)}: ${v} }`, raw)
     const member = `${JSON.stringify(parts[i])}: ${value}`
     const last = node.members!.at(-1)
-    if (!last) return put(node.start + 1, node.end - 1, text.slice(node.start, node.end).includes('\n') || node.end - node.start === 2 ? `${nl}  ${member}${nl}` : ` ${member} `)
+    // Inserted, not replacing: an object holding only comments keeps them.
+    if (!last) return node.end - node.start === 2 ? put(node.start + 1, node.start + 1, `${nl}  ${member}${nl}`)
+      : put(node.start + 1, node.start + 1, text.slice(node.start, node.end).includes('\n') ? `${nl}  ${member}` : ` ${member} `)
     const indent = /(?:^|\n)([ \t]*)$/.exec(text.slice(0, last.at))?.[1]
     return put(last.value.end, last.value.end, indent === undefined ? `, ${member}` : `,${nl}${indent}${member}`)
   }
 
-  const { entries, tables, spaced } = scanLines(text, format)
+  const { entries, tables, spaced, arrays } = scanLines(text, format)
   const found = entries.filter(e => same(format, e.path, key)).at(-1)
   if (found) return put(found.start, found.end, raw)
   // The key is inside an inline table or array, where a new line would break the file.
@@ -222,6 +227,8 @@ export function writeValue(text: string, format: Format, key: string, raw: strin
   const section = cut < 0 ? '' : key.slice(0, cut)
   const line = `${key.slice(cut + 1)}${spaced ? ' = ' : '='}${raw}${nl}`
   const table = [...tables.keys()].find(t => same(format, t, section))
+  // TOML: a table already made by a dotted key or an [[array]] can't be opened again.
+  if (table === undefined && format === 'toml' && section && (entries.some(e => e.path.startsWith(section + '/')) || arrays.has(section))) throw unfit()
   if (table === undefined) return `${text}${text && !text.endsWith('\n') ? nl : ''}[${format === 'toml' ? section.replaceAll('/', '.') : section}]${nl}${line}`
   let at = tables.get(table)!
   if (at < 0) { // no root keys yet: before the first section
@@ -281,12 +288,27 @@ export function accept(item: Item, value: unknown): { set: Values; chosen: strin
   return { set: choice.set, chosen: choice.label }
 }
 
+// A setting that says whether the port shows its own launcher window first: which value skips it.
+export function launcherChoice(item: Item): { skip: unknown; show: unknown } | undefined {
+  if (item.choices?.length !== 2 || ![item.id, item.label].some(t => /own.?launcher|launcher window|start.?screen|^start(s)? with$|^launcher$|^startup$/i.test(t))) return
+  const i = item.choices.findIndex(c => /^(skip|off|game|no)$/i.test(c.label))
+  const other = item.choices[1 - i]
+  if (i < 0 || !/^(show|on|yes)$|launcher/i.test(other.label)) return
+  const sw = switchOf(item)
+  const value = (n: number) => sw ? n === sw[1] : item.choices![n].label
+  return { skip: value(i), show: value(1 - i) }
+}
+
 // ---- The files ----
 
 const NOT_A_PORTS = /^(microsoft|windows|temp|programs|packages|google|mozilla|autostart|systemd|applications)$/i
 const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export interface PortDirs { install: string; data: string; config: string; local: string }
+
+// The same name, or one starting with the other (four letters at least): never just a few letters found inside.
+const alike = (a: string, b: string) => a.length >= 3 && (a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a))))
+const SETTINGS_FILE = /\.(ini|toml|json|cfg|conf|txt)$/i
 
 // A port file's place as a real path: under the app's folder, its portdata, or a folder of config/local
 // that carries the port's own name. Anything else is null.
@@ -299,7 +321,7 @@ export function portPath(template: string, dirs: PortDirs, names: string[]): str
   if (m[1] === 'config' || m[1] === 'local') {
     const [folder, ...rest] = m[2].split(/[\\/]/)
     const own = flat(folder)
-    if (!rest.length || own.length < 3 || NOT_A_PORTS.test(folder) || !names.map(flat).some(n => n.length >= 3 && (n.includes(own) || own.includes(n)))) return null
+    if (!rest.length || own.length < 3 || NOT_A_PORTS.test(folder) || !names.map(flat).some(n => alike(n, own))) return null
   }
   return file
 }
@@ -355,20 +377,49 @@ export function createPortSettings(d: Deps) {
   // The first of the config's places whose condition holds.
   function fileOf(e: Entry, port: PortConfig, config: Config) {
     const dirs = d.dirs(e)
-    const names = [...port.names, ...d.names(e)]
+    // Only the catalog's names count: the setup file's own names are as untrusted as its paths.
+    const names = d.names(e)
     for (const f of config.files) {
       if (f.if) {
         const must = portPath(f.if, dirs, names)
         if (!must || !fs.existsSync(must)) continue
       }
       const file = portPath(f.path, dirs, names)
-      return file && noLinks(file, dirs) ? file : null
+      return file && SETTINGS_FILE.test(file) && noLinks(file, dirs) ? file : null
     }
     return null
   }
 
-  return {
-    methods: {
+  // The file's text, or a new one with the port's own starting values.
+  function textOf(file: string, config: Config) {
+    const text = load(file)
+    if (text?.trim()) return text
+    return Object.entries(config.fresh).reduce((t, [k, v]) => writeValue(t, config.format, k, v), config.format === 'json' ? '{}\n' : '')
+  }
+
+  async function launcherItem(e: Entry) {
+    const port = await read(e)
+    for (const item of port.items) {
+      const choice = launcherChoice(item)
+      if (choice) return { item, ...choice }
+    }
+  }
+
+  const methods = {
+      async launcherSkip(key: string): Promise<boolean | null> {
+        const found = await launcherItem(d.need(key))
+        if (!found) return null
+        const shown = (await methods.portSettings(key)).find(x => x.id === found.item.id)
+        if (!shown) return null
+        // Never chosen: a command line setting adds nothing, as its choice without arguments.
+        const value = shown.value ?? (found.item.in === 'args' ? found.item.choices!.find(c => !c.args.length)?.label : undefined)
+        return value === found.skip
+      },
+      async setLauncherSkip(key: string, skip: boolean): Promise<void> {
+        const found = await launcherItem(d.need(key))
+        if (!found) throw new Error("This app's launcher window can't be skipped.")
+        await methods.setPortSetting(key, found.item.id, (skip === true ? found.skip : found.show) as string | boolean)
+      },
       async portSettings(key: string): Promise<PortSetting[]> {
         const e = d.need(key)
         const port = await read(e)
@@ -407,15 +458,32 @@ export function createPortSettings(d: Deps) {
         const config = port.configs.find(c => c.id === item.in)!
         const file = fileOf(e, port, config)
         if (!file) throw new Error("The port's settings file isn't somewhere this app may write.")
-        let text = load(file)
-        if (text === undefined) { // not made yet: the port's own starting values go in too
-          text = config.format === 'json' ? '{}\n' : ''
-          for (const [k, v] of Object.entries(config.fresh)) text = writeValue(text, config.format, k, v)
-        }
+        let text = textOf(file, config)
         for (const [k, v] of Object.entries(set)) text = writeValue(text, config.format, k, v)
         save(file, text)
       },
+  }
+
+  return {
+    // Before a start: what the port file sets every time ("always"), or when missing or empty ("ensure").
+    async prepare(e: Entry) {
+      const port = await read(e)
+      for (const config of port.configs) {
+        const set = [...Object.entries(config.ensure).map(x => [...x, false] as const), ...Object.entries(config.always).map(x => [...x, true] as const)]
+        if (!set.length) continue
+        try {
+          const file = fileOf(e, port, config)
+          if (!file) continue
+          let text = textOf(file, config)
+          for (const [k, v, always] of set) {
+            const now = text.trim() ? readValue(text, config.format, k) : undefined
+            if (always ? now !== v : now === undefined || ['', 'null'].includes(plain(now))) text = writeValue(text, config.format, k, v)
+          }
+          if (text !== load(file)) save(file, text)
+        } catch (err) { console.error('recomps port settings', config.id, err) }
+      }
     },
+    methods,
     // The command line settings the user changed, for starting the app.
     async args(e: Entry): Promise<string[]> {
       if (!e.portArgs) return []

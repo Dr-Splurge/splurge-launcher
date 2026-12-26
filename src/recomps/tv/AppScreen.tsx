@@ -1,5 +1,5 @@
 // One app in TV mode: the big button, and a column of options. Some options open their part of the app page here.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { errorText, recomps } from '../api'
 import { chooseProgram, hide, remove, run, showError } from '../actions'
@@ -55,9 +55,10 @@ function Hold({ onDone, label }: { onDone: () => void; label: string }) {
 function Uninstall({ entry, done }: { entry: Entry; done: () => void }) {
   const [info, setInfo] = useState<Awaited<ReturnType<typeof recomps.uninstallInfo>>>()
   const [error, setError] = useState('')
+  const [going, setGoing] = useState(false)
   useEffect(() => { recomps.uninstallInfo(entry.key).then(setInfo, e => setError(errorText(e))) }, [entry.key])
   if (error) return <p role="alert">{error}</p>
-  if (!info) return <Spinner />
+  if (!info || going) return <Spinner />
   return (
     <div className="space-y-3 text-base">
       <h2 className="text-2xl font-black">Uninstall {portName(entry)}?</h2>
@@ -69,7 +70,7 @@ function Uninstall({ entry, done }: { entry: Entry; done: () => void }) {
       {!!entry.mods?.length && <p>Its mods are kept too.</p>}
       <div className="flex gap-3">
         <Button data-autofocus className="py-3 text-base" onClick={done}>Cancel</Button>
-        <Hold label="Hold to uninstall" onDone={async () => { await run(recomps.uninstall(entry.key)); done() }} />
+        <Hold label="Hold to uninstall" onDone={async () => { setGoing(true); await run(recomps.uninstall(entry.key)); done() }} />
       </div>
     </div>
   )
@@ -123,6 +124,20 @@ export function AppScreen() {
     x: entry && view === 'main' ? [pinned.includes(entry.key) ? 'Unpin' : 'Pin', () => togglePin(entry.key)] : undefined,
   })
 
+  // Arrows between the big buttons and the options: they aren't level, so the usual moving can't cross over.
+  const arrows = (e: KeyboardEvent) => {
+    if (!e.key.startsWith('Arrow')) return
+    const all = (area: string) => [...box.current!.querySelectorAll<HTMLElement>(`${area} button:not([disabled])`)]
+    const main = all('[data-tv-main]'), side = all('[data-tv-options]'), here = e.target as HTMLElement
+    const i = main.indexOf(here), j = side.indexOf(here)
+    const to = e.key === 'ArrowRight' ? (i >= 0 ? main[i + 1] ?? side[0] : undefined)
+      : e.key === 'ArrowLeft' ? (i >= 0 ? main[i - 1] : main[0])
+      : e.key === 'ArrowDown' ? side[j + 1]
+      : j > 0 ? side[j - 1] : document.querySelector<HTMLElement>('[data-tab][aria-current]')
+    e.preventDefault()
+    to?.focus()
+  }
+
   if (!app && !entry) return error ? <div className="p-10"><Failed message={error} retry={load} /></div> : <Spinner />
   const name = entry ? portName(entry) : app!.projectName
   const theirs = entry && (entry.kind === 'local' || entry.kind === 'folder')
@@ -147,11 +162,11 @@ export function AppScreen() {
             <p className="text-sm text-gray-300">{[app && verdict(app).text, entry?.installed?.version && `Installed ${entry.installed.version}`, entry && playtime(entry.playMs), entry?.lastPlayed && `Played ${ago(entry.lastPlayed)}`].filter(Boolean).join(' · ')}</p>
             {entry?.withdrawn && <p role="alert" className="text-sm text-red-300">The installed version was withdrawn: {entry.withdrawn}</p>}
             {app?.description && <p className="mt-2 line-clamp-3 max-w-2xl text-base text-gray-200">{app.description}</p>}
-            <div data-tv-main className="mt-4 flex items-center gap-3 [&_button]:!py-3 [&_button]:!text-lg">
+            <div data-tv-main data-gamepad-keys onKeyDown={arrows} className="mt-4 flex flex-wrap items-center gap-3 [&_button]:!py-3 [&_button]:!text-lg">
               <AppState app={app} entry={entry} slug={slug} full />
             </div>
           </div>
-          <div className="flex max-h-full w-64 shrink-0 flex-col gap-1.5 overflow-y-auto p-2">
+          <div data-tv-options data-gamepad-keys onKeyDown={arrows} className="flex max-h-full w-64 shrink-0 flex-col gap-1.5 overflow-y-auto p-2">
             {option('versions', 'Choose version', () => open('versions'), app || entry?.source)}
             {option('playlists', 'Playlists', () => withEntry(e => appPlaylists([e])))}
             {option('saves', 'Saves', () => open('saves'), entry)}

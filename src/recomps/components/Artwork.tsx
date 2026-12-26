@@ -4,6 +4,7 @@ import { errorText, recomps } from '../api'
 import { ask, Sheet } from '../actions'
 import { portName } from '../format'
 import { useStore } from '../store'
+import { CropPicture, OtherArt } from './ArtTools'
 import { field, Toggle } from './menus'
 import { Logo, Picture, useHero } from './Picture'
 import { Button, Spinner } from './ui'
@@ -31,6 +32,7 @@ function Artwork({ entryKey, done }: { entryKey: string; done: () => void }) {
   const [found, setFound] = useState<{ url: string; from: string }[]>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [tool, setTool] = useState<'crop' | 'other'>()
   if (!entry) return null
   const work = async (job: () => Promise<unknown>) => {
     setBusy(true); setError('')
@@ -45,7 +47,7 @@ function Artwork({ entryKey, done }: { entryKey: string; done: () => void }) {
   return (
     <Sheet title={`Artwork for ${portName(entry)}`} actions={<Button kind="primary" onClick={done}>Done</Button>}>
       <div className="flex gap-1.5">
-        {(Object.keys(slots) as ArtSlot[]).map(s => <Toggle key={s} on={slot === s} onClick={() => { setSlot(s); setPreview(''); setFound(undefined); setError('') }}>{slots[s].label}</Toggle>)}
+        {(Object.keys(slots) as ArtSlot[]).map(s => <Toggle key={s} on={slot === s} onClick={() => { setSlot(s); setTool(undefined); setPreview(''); setFound(undefined); setError('') }}>{slots[s].label}</Toggle>)}
       </div>
       <div className="flex min-h-[13rem] flex-wrap items-start gap-4">
         <figure><Current entry={entry} slot={slot} /><figcaption className="mt-1 text-xs text-muted">Now{entry.art?.[slot] ? ' (your picture)' : ''}</figcaption></figure>
@@ -56,8 +58,12 @@ function Artwork({ entryKey, done }: { entryKey: string; done: () => void }) {
       </div>
       <div className="flex gap-2">
         <Button onClick={choose}>Choose a file…</Button>
+        <Button disabled={!entry.art?.[slot]} title={entry.art?.[slot] ? undefined : 'Choose a picture of your own first'} aria-expanded={tool === 'crop'} onClick={() => setTool(tool === 'crop' ? undefined : 'crop')}>Crop…</Button>
+        <Button aria-expanded={tool === 'other'} onClick={() => setTool(tool === 'other' ? undefined : 'other')}>From another app…</Button>
         <Button disabled={!entry.art?.[slot]} onClick={() => use(null)}>Reset</Button>
       </div>
+      {tool === 'crop' && entry.art?.[slot] && <CropPicture entry={entry} slot={slot} use={data => use({ data }).then(() => setTool(undefined))} />}
+      {tool === 'other' && <OtherArt entry={entry} slot={slot} use={from => use(from).then(() => setTool(undefined))} />}
       <div className="flex gap-2">
         <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={onEnter(show)} placeholder="https://… picture address" aria-label="Picture address" className={`${field} min-w-0 flex-1`} />
         <Button onClick={show}>Preview</Button>

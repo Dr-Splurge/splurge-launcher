@@ -1,6 +1,7 @@
 // The building blocks of a Settings page, shared by its sections.
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Toggle } from '../components/menus'
+import { Button } from '../components/ui'
 
 export const Search = createContext('')
 
@@ -29,3 +30,20 @@ export const Switch = ({ label, on, set }: { label: string; on: boolean; set: (v
 
 export const Item = ({ label, children }: { label: string; children: ReactNode }) =>
   <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-black/25 px-3 py-2"><span className="min-w-0 flex-1 break-all text-sm">{label}</span>{children}</div>
+
+export function Slider({ label, value, min, max, step, unit = '%', set }: { label: string; value: number; min: number; max: number; step: number; unit?: string; set: (v: number) => void }) {
+  // Set on release: changing the interface size under the pointer would move the slider away from it.
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  const to = (v: number) => set(Math.min(max, Math.max(min, v)))
+  return (
+    <div className="flex items-center gap-2">
+      <Button className="!px-3 !py-1" aria-label={`${label}: lower`} onClick={() => to(value - step)}>−</Button>
+      <input type="range" min={min} max={max} step={step} value={draft} aria-label={label} className="w-36 accent-accent"
+        onChange={e => setDraft(+e.target.value)} onPointerUp={() => to(draft)}
+        onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); to(value + (e.key === 'ArrowRight' ? step : -step)) } }} />
+      <Button className="!px-3 !py-1" aria-label={`${label}: higher`} onClick={() => to(value + step)}>+</Button>
+      <span className="w-12 text-right text-sm tabular-nums">{draft}{unit}</span>
+    </div>
+  )
+}

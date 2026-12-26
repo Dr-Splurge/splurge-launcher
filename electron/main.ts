@@ -115,6 +115,12 @@ app.on('second-instance', (_, argv, _cwd, data) => {
   const link = linkIn(argv)
   if (!mainWindow) startUi?.()
   if (link && modManager) openModLink(link)
+  const web = mainWindow?.webContents
+  if (web && argv.includes('--tv-mode')) {
+    const tv = () => web.send('recomps:event', 'tv', null)
+    if (web.isLoading()) web.once('did-finish-load', tv)
+    else tv()
+  }
   mainWindow?.show()
   mainWindow?.focus()
 })

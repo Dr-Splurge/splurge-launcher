@@ -82,7 +82,7 @@ export interface AppQuery {
   verdicts?: string; setup?: 'easy'; ai?: 'no-generated' | 'no-ai'; developer?: string; hideDevelopers?: string
 }
 // Everything read from the catalog says whether it is an old copy shown because the site couldn't be reached.
-export interface Fetched<T> { data: T; stale: boolean }
+export interface Fetched<T> { data: T; stale: boolean; old?: boolean } // old: a saved copy shown at once; ask again for the fresh one
 
 // ---- Our own library ----
 export interface Installed {
@@ -129,12 +129,13 @@ export type InstallResult =
   | { ok: true; jobId: string }
   | { ok: false; reason: 'choose'; assets: Asset[] } // several files fit: ask, then call again with assetId
   | { ok: false; reason: 'confirm'; message: string; releaseId: string; assetId: string } // ask, then call again with these two and confirmed: true
+  | { ok: false; reason: 'installer'; canRun: boolean; file: string } // downloaded, only an installer: ask, then runInstaller or keepInstaller
   | { ok: false; reason: 'error'; message: string }
-export type PlayResult = { ok: true } | { ok: false; reason: 'saves-differ' } /* see saves(key), then resolveSync */ | { ok: false; reason: 'needs-file' } /* see setup(key) */ | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
+export type PlayResult = { ok: true } | { ok: false; reason: 'needs-admin'; note?: string } /* ask, then play(key, true) */ | { ok: false; reason: 'saves-differ' } /* see saves(key), then resolveSync */ | { ok: false; reason: 'needs-file' } /* see setup(key) */ | { ok: false; reason: 'choose-program'; programs: string[] } | { ok: false; reason: 'error'; message: string }
 
 export interface RecompsApi {
   // Catalog
-  apps(q: AppQuery): Promise<Fetched<Page<CatalogApp>>>
+  apps(q: AppQuery, old?: boolean): Promise<Fetched<Page<CatalogApp>>> // old: a saved copy at once if there is one
   games(search: string): Promise<Fetched<Page<Game & { appCount?: number }>>>
   facets(): Promise<Fetched<Facets>>
   app(slug: string): Promise<Fetched<AppDetail>>
@@ -149,8 +150,9 @@ export interface RecompsApi {
   setEntry(key: string, patch: Pick<Partial<Entry>, 'updateMode' | 'skipVersion' | 'launchOptions'>): Promise<void>
   install(slug: string, opts?: InstallOptions): Promise<InstallResult> // also updates; adds to the library
   uninstallInfo(key: string): Promise<{ dir: string; bytes: number; saves: string[] }> // saves: files that will be kept
-  uninstall(key: string): Promise<void>
-  play(key: string): Promise<PlayResult>
+  uninstall(key: string, keepFiles?: boolean): Promise<void>
+  play(key: string, admin?: boolean): Promise<PlayResult> // admin: only after 'needs-admin', on the user's click
+  appFiles(key: string): Promise<string[]> // files of its own folder that setProgram also takes
   programs(key: string): Promise<string[]>
   setProgram(key: string, exe: string | null): Promise<void>
   openFolder(key: string): Promise<void>
@@ -211,7 +213,7 @@ export interface RecompsApi {
   refreshLists(): Promise<void> // followed lists older than an hour
   sharePlaylist(id: string): Promise<string> // a text code the user can paste to a friend
   importPlaylist(code: string): Promise<{ playlist: Playlist; missing: number }> // adds the catalog apps to the library
-  setArt(key: string, slot: ArtSlot, from: { file: string } | { url: string } | null): Promise<void> // null: back to normal
+  setArt(key: string, slot: ArtSlot, from: { file: string } | { url: string } | { data: string } | null): Promise<void> // data: a PNG or JPEG data: URL (a crop). null: back to normal
   pickImage(): Promise<string | null>
   artData(key: string, slot: ArtSlot): Promise<string | null> // data: URL
   artSearch(text: string, slot: ArtSlot): Promise<{ url: string; from: string }[]>
@@ -269,13 +271,17 @@ export interface RecompsApi {
   setSetupOff(key: string, off: boolean): Promise<void>
   setMarkers(key: string, names: string[]): Promise<void>
   setVersion(key: string, version: string): Promise<void> // a copy the user added by hand
-  orphans(): Promise<{ dir: string; name: string }[]> // app folders not in the library
+  orphans(): Promise<{ dir: string; name: string; ignored?: boolean }[]> // app folders not in the library
+  ignoreOrphan(dir: string, ignored: boolean): Promise<void>
+  runInstaller(key: string): Promise<{ declined: boolean; programs: { label: string; path: string }[] }> // on the user's click only; resolves when it closes
+  keepInstaller(key: string): Promise<void> // opens its folder
+  finishInstaller(key: string, program: string): Promise<void> // one of runInstaller's programs, or one from pickProgram
   adoptOrphan(dir: string, name: string): Promise<Entry>
   moveApp(key: string, dir: string): Promise<void> // to another apps folder
   relocate(key: string): Promise<boolean> // the user points at a folder that was moved
   runSetupStep(key: string): Promise<void> // on the user's click only
 }
-export interface RecompsEvents { notice: { key: string; message: string; detail?: string } } // detail: the app's last output
+export interface RecompsEvents { notice: { key: string; message: string; detail?: string }; tv: null } // detail: the app's last output
 
 // ================= Phase 4 =================
 export interface SaveBackup {
@@ -291,6 +297,8 @@ export interface SaveState {
   backups: SaveBackup[] // newest first
   sync: 'off' | 'same' | 'ours-newer' | 'theirs-newer' | 'conflict' | 'folder-missing'
   theirs?: SaveBackup; warning?: string
+  asks?: boolean // Play asks before taking the synced saves
+  unknown?: { label: string; name: string }[] // places the synced saves name that this computer has none for
 }
 export interface RecompsSettings {
   backups: boolean; keepBackups: number // default on, 10
@@ -307,6 +315,7 @@ export type ModInstallResult = { ok: true } | { ok: false; reason: 'choose'; fil
 export interface Entry {
   savePlaces?: string[] // folders or files the user approved, outside the catalog's own list
   savesOff?: boolean
+  savePlaceLabels?: Record<string, string> // savePlaces picked for a place another computer named: path -> that name
   mods?: InstalledMod[]
   proton?: string // Linux: which Proton or Wine to use; unset: the best one
   prefix?: string // Linux: the user's own prefix folder
@@ -321,7 +330,8 @@ export interface RecompsApi {
   approveSavePlace(key: string, path: string): Promise<void> // one of suggestions
   removeSavePlace(key: string, path: string): Promise<void>
   setSavesOff(key: string, off: boolean): Promise<void>
-  resolveSync(key: string, take: 'ours' | 'theirs'): Promise<void>
+  resolveSync(key: string, take: 'ours' | 'theirs' | 'later'): Promise<string | null> // later: play once without the synced saves. Answers what was left out
+  pickSyncPlace(key: string, label: string): Promise<string | null> // asks for the folder of one of saves().unknown
   mods(key: string, q: ModQuery): Promise<{ items: ModItem[]; more: boolean }>
   modInfo(key: string, provider: string, id: string): Promise<{ item: ModItem; body: string; images: string[]; needs: string[] }>
   installMod(key: string, provider: string, id: string, fileId?: string): Promise<ModInstallResult>
@@ -346,6 +356,12 @@ export interface PortSetting { // one switch, choice or slider a port offers in 
 }
 export interface Entry {
   portArgs?: Record<string, string> // command line settings the user changed, by setting id
+  assetKind?: 'appimage' | 'archive' | 'other' // of the file installed last
+  installer?: { dir: string; file: string; sha256: string; version: string; releaseId: string; releasedAt: number; assetName: string; checked: boolean } // downloaded, waiting for the user
+}
+export interface RecompsSettings {
+  consoleFolders: 'off' | 'short' | 'full' // new installs go in a folder per console
+  ignoredOrphans: string[] // set with ignoreOrphan
 }
 export interface RecompsSettings {
   keepDownloads: boolean; keepDownloadsGb: number // off, 50: keep checked downloads so reinstalling works offline
@@ -357,7 +373,9 @@ export interface RecompsApi {
   nativeBuild(key: string): Promise<{ version: string } | null> // Linux: a Linux build now exists for an app installed as its Windows build
   keptDownloads(): Promise<{ bytes: number; files: number }>
   clearKeptDownloads(): Promise<void>
-  music(): Promise<{ name: string; url: string }[]> // recomps-media: addresses the window can play
+  music(): Promise<{ name: string; url: string; folder?: string }[]> // recomps-media: addresses the window can play; folder: its playlist
+  launcherSkip(key: string): Promise<boolean | null> // null: the port offers no way past its own launcher window
+  setLauncherSkip(key: string, skip: boolean): Promise<void>
   setBackground(from: { file: string } | { url: string } | null): Promise<void> // picture behind the library
   background(): Promise<string | null> // data: URL
   resetSettings(): Promise<RecompsSettings> // choices only; library, saves and apps stay
@@ -366,6 +384,6 @@ export interface RecompsApi {
   setFullscreen(on: boolean): Promise<void>
   appFromLink(link: string): Promise<string | null> // the slug of a pasted quiverlauncher.com/apps/... address
   // Folder names for the controller browser. null: drives, home, removable drives. files: only those with these extensions.
-  browse(path: string | null, extensions?: string[]): Promise<{ path: string; parent: string | null; dirs: string[]; files: string[] }>
+  browse(path: string | null, extensions?: string[], hidden?: boolean): Promise<{ path: string; parent: string | null; dirs: string[]; files: string[] }>
   browsePick(path: string): Promise<void> // the next chooser call answers with this instead of opening a system dialog
 }

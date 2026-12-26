@@ -8,6 +8,7 @@ import path from 'node:path'
 import { isLinux, parseLaunchOptions } from '../launch'
 import type { Entry } from '../../src/recomps/types'
 import { fetchImage } from './checks'
+import { soleProgram } from './logic'
 import { runners, useDefaultRunner } from './runners'
 import { createShortcuts } from './shortcuts'
 import { createSteamAdd, type Command, type Pictures, type Slot } from './steam-add'
@@ -48,6 +49,7 @@ interface Deps {
   changed: () => void
   isRunning: (key: string) => boolean
   programs: (key: string) => string[]
+  portArgs: (entry: Entry) => Promise<string[]>
   convert: (buf: Buffer, width: number) => Promise<{ ext: 'png' | 'jpg'; data: Buffer }>
 }
 
@@ -91,11 +93,16 @@ export function createSystem(d: Deps) {
 
   const steam = createSteamAdd({
     dir: d.dir, linux: isLinux, steamDir, running: steamRunning, command, pictures, need: d.need, changed: d.changed,
-    launchArgs: entry => parseLaunchOptions(entry.launchOptions),
+    // The port's command line settings the user changed, as when Play starts it.
+    async launchArgs(entry) {
+      const own = parseLaunchOptions(entry.launchOptions)
+      return { env: own.env, args: [...await d.portArgs(entry), ...own.args] }
+    },
     program(entry) {
       if (entry.program) return entry.program
       const found = d.programs(entry.key)
-      const exe = entry.installed!.exe && found.includes(entry.installed!.exe) ? entry.installed!.exe : found.length === 1 ? found[0] : null
+      const exe = entry.installed!.exe && found.includes(entry.installed!.exe) ? entry.installed!.exe : soleProgram(found)
+      if (exe && /\.(bat|cmd)$/i.test(exe)) throw new Error(`${entry.name} starts with a script: add it "through the launcher".`)
       if (!exe) throw new Error(`Choose which program starts ${entry.name} first (press Play once).`)
       return path.join(entry.installed!.dir, ...exe.split('/'))
     },

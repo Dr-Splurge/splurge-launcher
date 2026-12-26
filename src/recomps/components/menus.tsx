@@ -8,6 +8,7 @@ import { getState, hasUpdate, setDiscover, useStore } from '../store'
 import { artwork } from './Artwork'
 import { newPlaylist } from './Playlists'
 import { pcItems } from '../pc'
+import { appTabs } from '../nav'
 import { Button } from './ui'
 import type { CatalogApp, Entry, Playlist } from '../types'
 
@@ -35,6 +36,8 @@ export function appMenu(entry: Entry, extra: MenuItem[] = [], openPage?: () => v
     ['Stop', entry.running && (() => confirm(`Stop ${portName(entry)}?`, 'Anything it has not saved is lost.', 'Stop', true).then(yes => yes && run(recomps.stopApp(entry.key))))],
     ['Update', hasUpdate(entry) && !!slug && (() => install(slug, { releaseId: entry.update!.releaseId }))],
     ['App page', openPage],
+    ['README', !!slug && openPage && (() => { appTabs.set(slug, 'About'); openPage() })],
+    ['Player reports', !!slug && openPage && (() => { appTabs.set(slug, 'Player reports'); openPage() })],
     ['Project page', (!!slug || !!entry.source) && (() => openProject(entry.source, slug))],
     ['Open folder', !!entry.installed && (() => run(recomps.openFolder(entry.key)))],
     ['Playlists…', () => appPlaylists([entry])],
@@ -169,6 +172,8 @@ export function catalogMenu(app: CatalogApp, entry: Entry | undefined, open: () 
   const add = () => run(recomps.add(app.slug))
   return menu(app.projectName, [
     ['App page', open],
+    ['README', () => { appTabs.set(app.slug, 'About'); open() }],
+    ['Player reports', () => { appTabs.set(app.slug, 'Player reports'); open() }],
     ['Project page', () => openProject(entry?.source, app.slug)],
     ['Get', !entry?.installed && canInstall(app) && (() => install(app.slug))],
     ['Add to library', !entry && add],

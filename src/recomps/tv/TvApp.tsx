@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { recomps } from '../api'
 import { menu } from '../components/menus'
+import { pick } from '../actions'
+import { buttonNames, padSource, type Binds } from '../pure'
 import { useConsoleName } from '../components/Filters'
 import { isActive, useStore } from '../store'
 import { actions, useLabels } from './actions'
@@ -27,9 +29,14 @@ function useFullscreen() {
 
 const padNow = () => [...navigator.getGamepads()].find(p => p?.connected)
 
-function Key({ button, style, swap }: { button: Button; style: PadStyle; swap: boolean }) {
-  const face = 'ABXY'.includes(button)
-  return <span className={`inline-flex h-6 items-center justify-center border border-white/40 bg-white/10 text-xs font-bold leading-none ${face ? 'w-6 rounded-full' : 'min-w-[2rem] rounded-md px-1.5'}`}>{buttonName(button, style, swap)}</span>
+function Key({ button, style, binds = {}, swap }: { button: Button; style: PadStyle; binds?: Binds; swap: boolean }) {
+  const slot = button === 'Start' ? 9 : buttonNames.indexOf(button)
+  const at = padSource(slot, binds, swap)
+  // A moved button shows the one to press now; otherwise the pad's own print (which covers swapped A and B).
+  const moved = at !== padSource(slot, {}, swap)
+  const name = !moved ? buttonName(button, style, swap) : at < 8 ? buttonName(buttonNames[at] as Button, style) : buttonNames[at]
+  const face = name.length === 1
+  return <span className={`inline-flex h-6 items-center justify-center border border-white/40 bg-white/10 text-xs font-bold leading-none ${face ? 'w-6 rounded-full' : 'min-w-[2rem] rounded-md px-1.5'}`}>{name}</span>
 }
 
 export function TvApp({ notice }: { notice: ReactNode }) {
@@ -44,9 +51,13 @@ export function TvApp({ notice }: { notice: ReactNode }) {
   const [labelX, labelY] = useLabels()
 
   const present = [...new Set(library.filter(e => !e.hidden).flatMap(e => e.app?.consoles ?? []))].map(id => ({ id, name: consoleName(id) }))
+  const consoles = [
+    ...consoleTabs(present, tvUi().tabs),
+    ...(tvUi().other && library.some(e => !e.hidden && !e.app?.consoles?.length) ? [{ id: 'none', name: 'Other' }] : []),
+  ]
   const tabs = [
     { to: BASE, label: 'Home' }, { to: `${BASE}/all`, label: 'All' },
-    ...consoleTabs(present, tvUi().tabs).map(c => ({ to: `${BASE}/console/${c.id}`, label: c.name })),
+    ...consoles.map(c => ({ to: `${BASE}/console/${c.id}`, label: c.name })),
     { to: `${BASE}/playlists`, label: 'Playlists' }, { to: `${BASE}/discover`, label: 'Discover' },
     { to: `${BASE}/downloads`, label: 'Downloads' }, { to: `${BASE}/settings`, label: 'Settings' },
   ]
@@ -56,7 +67,12 @@ export function TvApp({ notice }: { notice: ReactNode }) {
 
   const go = (to: string) => navigate(to, { replace: true })
   const step = (by: number) => go(tabs[(Math.max(0, tabs.findIndex(t => t.to === lastTab)) + by + tabs.length) % tabs.length].to)
+  const jumpToConsole = async () => {
+    const id = await pick('Jump to console', consoles.map(c => ({ id: c.id, label: c.name })), 'No app in your library has a console yet.')
+    if (id) go(`${BASE}/console/${id}`)
+  }
   const openMenu = () => menu('TV mode', [
+    ['Jump to console…', jumpToConsole],
     ['Leave TV mode', () => leaveTv()],
     ['Back to Games', () => leaveTv('/')],
     ['TV settings', () => go(`${BASE}/settings`)],
@@ -78,8 +94,10 @@ export function TvApp({ notice }: { notice: ReactNode }) {
   useEffect(() => {
     const popup = () => !!document.querySelector('[data-gamepad-trap]')
     const button = (e: Event) => {
-      if (popup()) return // the popup gets its usual A, B and X
-      const h = handlers.current, b = (e as CustomEvent<number>).detail
+      const b = (e as CustomEvent<number>).detail
+      // The popup gets its usual A, B and X; the shoulders must not leave TV mode from under it.
+      if (popup()) { if (b === 4 || b === 5) e.preventDefault(); return }
+      const h = handlers.current
       if (b === 1) h.back()
       else if (b === 2) actions().x?.[1]()
       else if (b === 3) h.search()
@@ -135,21 +153,21 @@ export function TvApp({ notice }: { notice: ReactNode }) {
 
   const hint = (keys: Button[], label: string, onClick?: () => void) => (
     <button key={label} tabIndex={-1} onClick={onClick} disabled={!onClick} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-gray-200 enabled:hover:bg-white/10">
-      {keys.map(k => <Key key={k} button={k} style={shell.style} swap={prefs.swapAB} />)}{label}
+      {keys.map(k => <Key key={k} button={k} style={shell.style} binds={prefs.binds} swap={prefs.swapAB} />)}{label}
     </button>
   )
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-surface-dark">
       <nav className="flex h-16 shrink-0 items-center gap-2 px-6">
-        <Key button="LB" style={shell.style} swap={false} />
+        <Key button="LB" style={shell.style} binds={prefs.binds} swap={false} />
         <div className="shelf flex min-w-0 flex-1 gap-1 overflow-x-auto p-1.5">
           {tabs.map(t => (
             <button key={t.to} data-tab={t.to} aria-current={lastTab === t.to ? 'page' : undefined} onClick={() => go(t.to)}
               className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-base font-bold ${lastTab === t.to ? 'bg-accent text-white' : 'text-gray-400 hover:text-white'}`}>{t.label}</button>
           ))}
         </div>
-        <Key button="RB" style={shell.style} swap={false} />
+        <Key button="RB" style={shell.style} binds={prefs.binds} swap={false} />
         {active.length > 0 && <button onClick={() => go(`${BASE}/downloads`)} className="shrink-0 rounded-full bg-go px-3 py-1 text-sm font-bold">{active.length} downloading</button>}
         <span className="shrink-0 pl-2 text-base font-semibold tabular-nums">{shell.time}</span>
       </nav>

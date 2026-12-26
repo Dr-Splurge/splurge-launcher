@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { recomps } from '../../api'
 import { confirm, install, run } from '../../actions'
 import { bytes, canInstall, date, thisOs } from '../../format'
@@ -8,6 +8,7 @@ import { Toggle } from '../../components/menus'
 import { Markdown } from '../../components/Markdown'
 import { Button, Failed, Link, Offline, Spinner } from '../../components/ui'
 import { usePaged } from './usePaged'
+import { releaseShown } from '../../pure'
 import type { Asset, CatalogApp, Entry, Release, Scan } from '../../types'
 
 const badges = {
@@ -26,6 +27,14 @@ export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; ap
   const show = useStore(s => s.discover?.releases) ?? discoverDefaults.releases
   const list = usePaged(useCallback((cursor?: string) => recomps.releases(slug, cursor), [slug]))
 
+  const [filtering, setFiltering] = useState(false)
+  const [allFiles, setAllFiles] = useState<string[]>([]) // releases showing every file
+  // Any other file than the one picked by itself takes a yes first; the engine still asks its own questions.
+  const chooseFile = async (r: Release, a: Asset, other: boolean) => {
+    if (other && !await confirm('Install this file?', <p><span className="break-all text-white">{a.filename}</span> is not one Splurge would pick for this computer. It may not start.</p>, 'Install it')) return
+    await install(slug, { releaseId: r.releaseId, assetId: a.id })
+  }
+
   const choose = async (r: Release) => {
     const older = r.releasedAt < (entry?.installed?.releasedAt ?? 0)
     if (!await install(slug, { releaseId: r.releaseId }) || !older) return
@@ -34,7 +43,7 @@ export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; ap
   }
 
   const all = list.items
-    .filter(r => (show.unverified || r.state !== 'unverified') && (show.blocked || r.state !== 'blocked'))
+    .filter(r => releaseShown(r, show, entry?.installed?.version))
     .map(r => (show.platform ? { ...r, assets: r.assets.filter(fits) } : r))
     .filter(r => !show.platform || r.assets.length || r.state === 'blocked' || entry?.installed?.version === r.version)
   const shown = show.latest ? latestOfEach(all, entry?.installed?.version) : all
@@ -43,8 +52,9 @@ export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; ap
   return (
     <div className="space-y-3">
       {list.stale && <Offline />}
-      <div className="flex flex-wrap gap-1.5">
-        {filters.map(([k, label]) => <Toggle key={k} on={!!show[k]} onClick={() => setDiscover({ releases: { ...show, [k]: !show[k] } })}>{label}</Toggle>)}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button className="!py-1 !text-xs" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>Filters {filtering ? '▾' : '▸'}</Button>
+        {filtering && filters.map(([k, label]) => <Toggle key={k} on={!!show[k]} onClick={() => setDiscover({ releases: { ...show, [k]: !show[k] } })}>{label}</Toggle>)}
       </div>
       {shown.map(r => (
         <article key={r.releaseId} className="rounded-xl bg-black/20 p-4">
@@ -70,9 +80,19 @@ export function Releases({ slug, entry, app }: { slug: string; entry?: Entry; ap
               <div className="mt-2"><Markdown text={r.notes} /></div>
             </details>
           )}
-          <ul className="mt-2 space-y-0.5 text-xs text-muted">
-            {r.assets.map(a => <li key={a.id} className="flex gap-2"><span className="min-w-0 flex-1 break-all">{a.filename}</span><span className="shrink-0">{a.os} · {bytes(a.size)}</span></li>)}
-          </ul>
+          {(() => {
+            const raw = list.items.find(x => x.releaseId === r.releaseId)!
+            const every = allFiles.includes(r.releaseId)
+            const files = every ? [...raw.assets, ...raw.otherAssets ?? []] : r.assets
+            return <>
+              <ul className="mt-2 space-y-0.5 text-xs text-muted">
+                {files.map(a => <li key={a.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 break-all">{a.filename}</span><span className="shrink-0">{a.os} · {bytes(a.size)}</span>
+                  {every && r.state !== 'blocked' && canInstall(app) && <Button className="shrink-0 !px-2 !py-0.5 !text-xs" aria-label={`Install ${a.filename}`} onClick={() => chooseFile(r, a, !fits(a) || !raw.assets.includes(a))}>Install</Button>}</li>)}
+              </ul>
+              {raw.assets.length + (raw.otherAssets?.length ?? 0) > 0 && <Button kind="quiet" className="mt-1 !px-2 !py-0.5 !text-xs" aria-expanded={every}
+                onClick={() => setAllFiles(every ? allFiles.filter(x => x !== r.releaseId) : [...allFiles, r.releaseId])}>{every ? 'Show fewer files' : 'Show all files'}</Button>}
+            </>
+          })()}
         </article>
       ))}
       {list.error ? <Failed message={list.error} retry={list.retry} /> : list.busy ? <Spinner />

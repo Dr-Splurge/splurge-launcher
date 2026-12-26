@@ -40,7 +40,9 @@ test('a source needs a yes unless it was confirmed and the host gives a checksum
 test('exit notices', () => {
   assert.equal(exitNotice('A', 0, 10, {}), null)
   assert.match(exitNotice('A', 5, 10, {}), /stopped right after starting \(code 5\)/)
-  assert.equal(exitNotice('A', 5, 60_000, {}), null)
+  assert.match(exitNotice('A', 5, 60_000, {}), /closed with an error \(code 5\)/)
+  assert.match(exitNotice('A', null, 60_000, {}, 'SIGSEGV'), /SIGSEGV/)
+  assert.equal(exitNotice('A', null, 60_000, {}, 'SIGTERM'), null)
   assert.equal(exitNotice('A', 5, 60_000, { 5: 'Update your driver.' }), 'Update your driver.')
   assert.equal(exitNotice('A', 1, 10, { 1: 'ok' }), null)
 })
@@ -208,4 +210,18 @@ test('port inputs are offered; setup step: .exe through Proton, never during an 
   w.store.settings.romFolders = [{ path: path.dirname(rom) }]
   changing = true
   assert.match((await wire.methods.setupUse('p', 'iso', rom)).message, /Close the app/)
+})
+
+test('orphans: a console subfolder is looked into; one can be ignored and brought back', async () => {
+  const w = world(async () => null)
+  write(path.join(w.apps, 'N64', 'Mine', 'a.exe'))
+  write(path.join(w.apps, 'N64', 'Loose', 'a.exe'))
+  w.store.entries.push({ key: 'k', kind: 'folder', name: 'Mine', addedAt: 0, folder: path.join(w.apps, 'N64', 'Mine') })
+  const [o] = await w.m.orphans()
+  assert.equal(o.name, 'Loose')
+  await w.m.ignoreOrphan(o.dir, true)
+  assert.equal((await w.m.orphans())[0].ignored, true)
+  await w.m.ignoreOrphan(o.dir, false)
+  assert.equal((await w.m.orphans())[0].ignored, undefined)
+  await assert.rejects(w.m.ignoreOrphan(temp(), true), /unlisted/)
 })

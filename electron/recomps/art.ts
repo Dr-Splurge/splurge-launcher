@@ -111,8 +111,14 @@ export function createArt(d: Deps) {
         return url
       },
       async setBackground(from: any) {
-        const picture = from === null ? null : await convert(await load(from), WIDTH.hero)
-        for (const ext of ['png', 'jpg']) fs.rmSync(behind(ext), { force: true })
+        let picture: { ext: string; data: Buffer } | null = null
+        if (from !== null) {
+          const data = await load(from), size = imageSize(data)
+          // GIF and WebP are kept as they are, so an animated one keeps moving (load() holds them to 10 MB).
+          picture = (size?.type === 'gif' || size?.type === 'webp') && data.length <= MAX && size.width * size.height <= 40_000_000
+            ? { ext: size.type, data } : await convert(data, WIDTH.hero)
+        }
+        for (const ext of ['png', 'jpg', 'gif', 'webp']) fs.rmSync(behind(ext), { force: true })
         if (picture) {
           fs.mkdirSync(d.dir, { recursive: true })
           fs.writeFileSync(behind(picture.ext), picture.data)
@@ -120,7 +126,7 @@ export function createArt(d: Deps) {
         behindUrl = null
       },
       async background() {
-        for (const [ext, type] of [['png', 'png'], ['jpg', 'jpeg']]) {
+        for (const [ext, type] of [['png', 'png'], ['jpg', 'jpeg'], ['gif', 'gif'], ['webp', 'webp']]) {
           if (behindUrl) break
           try { behindUrl = `data:image/${type};base64,` + fs.readFileSync(behind(ext), 'base64') } catch {}
         }

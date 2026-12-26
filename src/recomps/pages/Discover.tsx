@@ -21,8 +21,9 @@ const verdicts: Record<string, string> = { runs: 'Runs well', minor: 'Minor prob
 interface Filters {
   consoles: string[]; platforms: string; projectTypes: string; genres: string[]; formats: string; verdicts: string
   easy: boolean; ai: '' | 'no-generated' | 'no-ai'; developer: string; developerName: string
+  makers: string[]; mine: '' | 'in' | 'out' // mine is checked here, not by the catalog
 }
-const noFilters: Filters = { consoles: [], platforms: '', projectTypes: '', genres: [], formats: '', verdicts: '', easy: false, ai: '', developer: '', developerName: '' }
+const noFilters: Filters = { consoles: [], platforms: '', projectTypes: '', genres: [], formats: '', verdicts: '', easy: false, ai: '', developer: '', developerName: '', makers: [], mine: '' }
 interface Results { key: string; items: CatalogApp[]; cursor?: string | null; done: boolean; stale: boolean; error?: string }
 
 // Kept while the app is open, so leaving Discover and coming back changes nothing.
@@ -103,6 +104,7 @@ export function Discover() {
 
   const query: AppQuery = {
     search: term || undefined, sort: term ? undefined : sort, limit: 24,
+    makers: f.makers.join() || undefined,
     consoles: f.consoles.join() || undefined, platforms: f.platforms || undefined, projectTypes: f.projectTypes || undefined,
     genres: f.genres.join() || undefined, formats: f.formats || undefined, verdicts: f.verdicts || undefined,
     setup: f.easy ? 'easy' : undefined, ai: f.ai || undefined, developer: f.developer || undefined,
@@ -141,11 +143,11 @@ export function Discover() {
   }, [key, !current, front, load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!current || current.done || current.error || !sentinel.current) return
+    if (f.mine === 'in' || !current || current.done || current.error || !sentinel.current) return
     const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) load(current.cursor!) }, { root: document.querySelector('main'), rootMargin: '1500px' })
     seen.observe(sentinel.current)
     return () => seen.disconnect()
-  }, [current, load, front])
+  }, [current, load, front, f.mine])
 
   const openApp = useOpenApp()
   // A pasted app link opens that app instead of being searched for.
@@ -190,7 +192,8 @@ export function Discover() {
     setSelection(null)
     if (playlists) await appPlaylists(entries)
   }
-  const shown = visible(current?.items ?? [], saved, a => !!entryFor(library, a))
+  const owned = (a: CatalogApp) => !!entryFor(library, a)
+  const shown = visible(current?.items ?? [], { ...saved, hideOwned: saved.hideOwned && f.mine !== 'in' }, owned).filter(a => !f.mine || owned(a) === (f.mine === 'in'))
   const card = (a: CatalogApp) => <AppCard key={a.catalogId || a.id} app={a} entry={entryFor(library, a)}
     selecting={!!selection} selected={selection?.has(a.slug)} onToggle={toggle1} />
 
@@ -203,6 +206,8 @@ export function Discover() {
 
   const chips: [string, Partial<Filters>][] = [
     ...f.consoles.map(c => [facets?.consoles.find(x => x.id === c)?.name ?? c, { consoles: toggle(f.consoles, c) }] as [string, Partial<Filters>]),
+    ...f.makers.map(m => [m === 'OtherPlatforms' ? 'Other makers' : m, { makers: toggle(f.makers, m) }] as [string, Partial<Filters>]),
+    ...(f.mine ? [[f.mine === 'in' ? 'In my library only' : 'Not in my library', { mine: '' }] as [string, Partial<Filters>]] : []),
     ...(f.platforms ? [[osName[f.platforms as keyof typeof osName], { platforms: '' }] as [string, Partial<Filters>]] : []),
     ...(f.projectTypes ? [[typeName[f.projectTypes], { projectTypes: '' }] as [string, Partial<Filters>]] : []),
     ...f.genres.map(g => [words(g), { genres: toggle(f.genres, g) }] as [string, Partial<Filters>]),
@@ -252,6 +257,11 @@ export function Discover() {
             {select('Player verdict', f.verdicts, any(verdicts), v => set({ verdicts: v }))}
             {select('AI use', f.ai, [['', 'Any'], ['no-generated', 'Hide AI generated'], ['no-ai', 'Hide all AI use']], v => set({ ai: v as Filters['ai'] }))}
             {select('Developer', f.developer, [['', 'Any'], ...developers], v => set({ developer: v, developerName: developers.find(d => d[0] === v)?.[1] ?? '' }))}
+            {select('My library', f.mine, [['', 'Any'], ['in', 'In my library only'], ['out', 'Not in my library']], v => set({ mine: v as Filters['mine'] }))}
+          </div>
+          <div>
+            <p className="mb-1 text-xs text-muted">Maker</p>
+            <div className="flex flex-wrap gap-1.5">{brands.map(m => pill(f.makers.includes(m), m === 'OtherPlatforms' ? 'Other' : m, () => set({ makers: toggle(f.makers, m) })))}</div>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {pill(f.easy, 'Easy setup only', () => set({ easy: !f.easy }))}
@@ -307,6 +317,7 @@ export function Discover() {
             </div>
           )}
           {current?.error ? <Failed message={current.error} retry={() => { setResults({ ...current, error: undefined }); if (!current.items.length) load() }} />
+            : current && !current.done && f.mine === 'in' ? <div className="py-4 text-center"><p className="mb-2 text-sm text-muted">Showing those found in what is loaded so far.</p><Button onClick={() => load(current.cursor!)}>Look further</Button></div>
             : !current || !current.done ? <Spinner />
             : shown.length === 0 && <Empty title="Nothing matches"><p>Try another search or remove a filter.{current.items.length > 0 && ' Some apps are hidden from Discover.'}</p>{chips.length > 0 && <Button onClick={() => setFilters(noFilters)}>Clear all filters</Button>}</Empty>}
           <div ref={sentinel} className="h-px" />

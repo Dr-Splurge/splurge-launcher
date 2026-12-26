@@ -30,6 +30,7 @@ export function TvSettings() {
         {row('motion', 'Reduce motion', onOff(tv.reduceMotion), () => setTv({ reduceMotion: !tv.reduceMotion }))}
         {row('start', 'Start in TV mode', start[tv.start], () => setTv({ start: next(['auto', 'always', 'never'], tv.start) }))}
         {row('after', 'After Get', after[tv.afterGet], () => setTv({ afterGet: next(['stay', 'downloads'], tv.afterGet) }))}
+        {row('other', 'Apps without a console', tv.other ? 'Own tab' : 'Only under All', () => setTv({ other: !tv.other }))}
         {row('swap', 'Swap A and B', onOff(prefs.swapAB), () => setWindow({ swapAB: !prefs.swapAB }))}
 
         {ordered.length > 0 && <h2 className="pt-4 text-lg font-bold">Console tabs</h2>}

@@ -139,3 +139,14 @@ test('reset keeps folders; a damaged library says so', () => {
   fs.writeFileSync(path.join(dir, 'library.json'), '{')
   assert.match(createStore(dir, '/apps').recovered, /backup/)
 })
+
+test('a port file\'s always and ensure values are set before a start', async () => {
+  const install = temp()
+  const file = path.join(install, 'general.ini')
+  fs.writeFileSync(file, 'keep=1\nfirst=mine\nempty=\nevery=old\n')
+  const text = JSON.stringify({ format: 1, config: [{ format: 'ini', file: [{ path: '{install}/general.ini' }], ensure: { first: 'x', empty: 'x', gone: 'x' }, always: { every: 'new' } }, { id: 'out', format: 'ini', file: [{ path: '{install}/../out.ini' }], always: { a: 'b' } }] })
+  const ports = P.createPortSettings({ setupText: async () => text, dirs: () => ({ install, data: temp(), config: temp(), local: temp() }), names: () => [] })
+  await ports.prepare({ kind: 'catalog', app: { slug: 's' }, installed: { dir: install } })
+  assert.equal(fs.readFileSync(file, 'utf8'), 'keep=1\nfirst=mine\nempty=x\nevery=new\ngone=x\n')
+  assert.ok(!fs.existsSync(path.join(install, '..', 'out.ini')))
+})

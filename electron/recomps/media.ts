@@ -29,7 +29,7 @@ export function createMusic(folder: () => string | null) {
   async function list() {
     files.clear()
     const root = folder()
-    const found: { name: string; url: string }[] = []
+    const found: { name: string; url: string; folder?: string }[] = []
     // The folder and two levels below it (artist/album). Links are not followed.
     async function walk(dir: string, depth: number) {
       let entries: fs.Dirent[]
@@ -41,7 +41,9 @@ export function createMusic(folder: () => string | null) {
         else if (e.isFile() && TYPES[path.extname(e.name).toLowerCase()]) {
           const id = createHmac('sha256', salt).update(full).digest('hex').slice(0, 32)
           files.set(id, full)
-          found.push({ name: path.parse(e.name).name, url: `${SCHEME}://music/${id}` })
+          // A folder inside the music folder works as a playlist.
+          const top = path.relative(root!, full).split(path.sep)
+          found.push({ name: path.parse(e.name).name, url: `${SCHEME}://music/${id}`, ...(top.length > 1 ? { folder: top[0] } : {}) })
         }
       }
     }

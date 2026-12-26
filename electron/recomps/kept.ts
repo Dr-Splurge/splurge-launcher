@@ -44,6 +44,7 @@ export function createKept(settings: Settings) {
         prune()
       } catch (e) {
         console.error('recomps keep download', e)
+        try { fs.rmSync(path.join(dir(), sha256 + '.tmp'), { force: true }) } catch {} // a cut-off copy
       }
     },
     // Copies the kept file to `to` and returns its size; null when there is no good copy.

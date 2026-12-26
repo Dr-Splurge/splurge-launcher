@@ -114,9 +114,9 @@ test('restore only writes to places known here, and never programs', async () =>
   const [backup] = b.saves.backups(b.ctx)
   assert.equal(backup.from, 'sync')
   const r = await b.saves.restore(b.ctx, backup.id)
-  assert.equal(r.replaced, 1)
-  assert.match(r.warning, /doesn't know these places: app\/extra/)
-  assert.equal(read(path.join(b.app, 'extra', 'b')), null)
+  // A place inside the app's folder is that folder here too.
+  assert.equal(r.replaced, 2)
+  assert.equal(read(path.join(b.app, 'extra', 'b')), 'B')
 
   const json = path.join(syncFolder(b), `${backup.id}.json`)
   const m = JSON.parse(read(json))
@@ -341,4 +341,27 @@ test('a shared manifest dated far ahead is ignored, and pushes stay visible', as
   const [newest] = b.saves.backups(a.ctx).filter(x => x.from === 'here')
   assert.ok(newest.at < Date.now() + 1000)
   assert.equal((await a.saves.sync(a.ctx)).theirs.computer, b.saves.computer())
+})
+
+test('a synced place this computer has none for is named, and taken once a folder is picked', async () => {
+  const sync = temp()
+  const a = computer(sync)
+  const far = path.join(a.documents, 'Game', 'slot')
+  write(path.join(far, 's'), 'S')
+  a.ctx.user = [far]
+  await a.saves.push(a.ctx)
+  const b = computer(sync)
+  const s = await b.saves.sync(b.ctx)
+  assert.equal(s.sync, 'theirs-newer') // no saves here, so never "both changed"
+  assert.deepEqual(s.unknown, ['documents/Game/slot'])
+  assert.match(s.warning, /"Game\/slot" in Documents/)
+  await assert.rejects(b.saves.resolve(b.ctx, 'theirs'), /pick the folder/)
+
+  const picked = path.join(b.documents, 'elsewhere')
+  fs.mkdirSync(picked)
+  b.ctx.user = [picked]
+  b.ctx.labels = { [picked]: 'documents/Game/slot' }
+  assert.deepEqual((await b.saves.beforePlay(b.ctx)).differ, false)
+  assert.equal(read(path.join(picked, 's')), 'S')
+  assert.equal((await b.saves.sync(b.ctx)).sync, 'same')
 })

@@ -25,11 +25,15 @@ function useShelf(query: AppQuery, near: boolean) {
     if (!near) return
     let live = true
     setError('')
-    recomps.apps(JSON.parse(key)).then(r => {
+    // The saved shelf shows at once; the fresh one follows.
+    const show = (r: Awaited<ReturnType<typeof recomps.apps>>) => {
       const next = { items: r.data.items, stale: r.stale }
       kept.set(key, next)
       if (live) setData(next)
-    }, e => { if (live) setError(errorText(e)) })
+      return r.old
+    }
+    recomps.apps(JSON.parse(key), true).then(async r => { if (show(r)) show(await recomps.apps(JSON.parse(key))) })
+      .catch(e => { if (live) setError(errorText(e)) })
     return () => { live = false }
   }, [key, near, tries])
   return { data, error: data ? '' : error, retry: () => setTries(t => t + 1) }
@@ -38,7 +42,7 @@ function useShelf(query: AppQuery, near: boolean) {
 function Slides() {
   const open = useOpenApp()
   const ui = useStore(s => s.discover!), library = useStore(s => s.library)
-  const { data } = useShelf({ sort: 'rating', verdicts: 'runs', platforms: thisOs(), limit: 24, hideDevelopers: hiddenDevs() }, true)
+  const { data, error, retry } = useShelf({ sort: 'rating', verdicts: 'runs', platforms: thisOs(), limit: 24, hideDevelopers: hiddenDevs() }, true)
   const slides = visible(data?.items ?? [], ui, a => !!entryFor(library, a)).filter(a => a.libraryArt?.hero).slice(0, 5)
   const [at, setAt] = useState(0)
   const [held, setHeld] = useState(false)
@@ -48,7 +52,7 @@ function Slides() {
     const t = setInterval(() => setAt(i => (i + 1) % n), 7000)
     return () => clearInterval(t)
   }, [held, n])
-  if (!n) return <div className="h-64 rounded-2xl border border-white/10 bg-surface/60">{!data && <Spinner />}</div>
+  if (!n) return <div className="h-64 rounded-2xl border border-white/10 bg-surface/60">{error ? <Failed message={error} retry={retry} /> : !data && <Spinner />}</div>
   const app = slides[at % n]
   const v = verdict(app)
   const step = (by: number) => setAt((at + by + n) % n)

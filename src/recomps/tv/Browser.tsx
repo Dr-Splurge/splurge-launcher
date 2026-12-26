@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorText, recomps, setChooser } from '../api'
 import { Button } from '../components/ui'
+import { Toggle } from '../components/menus'
 import { getState } from '../store'
 import { isTv } from './entry'
 
@@ -19,7 +20,7 @@ const browseFor = (folder: boolean, title: string, extensions?: string[]) => new
 // TV mode, a controller in use, or the Deck: our own browser instead of the system's.
 setChooser(async (method, args) => {
   if (!isTv(location.hash.slice(1)) && !document.documentElement.dataset.gamepad && !window.api?.deck) return true
-  let folder = method === 'pickFolder' || method === 'pickSavePlace', title = 'Choose a folder', extensions: string[] | undefined
+  let folder = method === 'pickFolder' || method === 'pickSavePlace' || method === 'pickSyncPlace', title = 'Choose a folder', extensions: string[] | undefined
   if (method === 'pickImage') { title = 'Choose a picture'; extensions = ['png', 'jpg', 'jpeg', 'webp', 'gif'] }
   if (method === 'pickProgram') { title = 'Choose a program'; extensions = /Linux/.test(navigator.userAgent) ? undefined : ['exe'] }
   if (method === 'setupPick') {
@@ -38,6 +39,7 @@ setChooser(async (method, args) => {
   return true
 })
 
+let showHidden = false // kept while the app is open
 let lastFolder: string | null = null // where the last choice was made
 type Listing = Awaited<ReturnType<typeof recomps.browse>>
 
@@ -45,12 +47,13 @@ function Browser({ folder, title, extensions, done }: Want) {
   const [at, setAt] = useState(lastFolder)
   const [list, setList] = useState<Listing>()
   const [error, setError] = useState('')
+  const [hidden, setHidden] = useState(showHidden)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let live = true
-    recomps.browse(at, extensions).then(l => { if (live) { setList(l); setError('') } }, e => { if (live) { if (at !== null && at === lastFolder) { lastFolder = null; setAt(null) } else setError(errorText(e)) } })
+    recomps.browse(at, extensions, hidden).then(l => { if (live) { setList(l); setError('') } }, e => { if (live) { if (at !== null && at === lastFolder) { lastFolder = null; setAt(null) } else setError(errorText(e)) } })
     return () => { live = false }
-  }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [at, hidden]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { box.current?.querySelector<HTMLElement>('[data-row], button')?.focus() }, [list, error])
 
   const top = at === null
@@ -77,6 +80,8 @@ function Browser({ folder, title, extensions, done }: Want) {
           {!error && list && !top && !list.dirs.length && (folder || !list.files.length) && <p className="px-4 py-2 text-sm text-muted">{folder ? 'No folders in here.' : 'Nothing fitting in here.'}</p>}
         </div>
         <div className="mt-3 flex justify-end gap-2">
+          <Toggle on={hidden} onClick={() => setHidden(showHidden = !hidden)}>Show hidden folders</Toggle>
+          <span className="flex-1" />
           <Button onClick={() => done(null)}>Cancel</Button>
           {folder && !top && !error && list && <Button kind="primary" onClick={() => choose(list.path)}>Use this folder</Button>}
         </div>

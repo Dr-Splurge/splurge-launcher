@@ -9,27 +9,12 @@ import { useRunners } from '../pc'
 import { barButtons, barIds } from '../components/bar'
 import { field } from '../components/menus'
 import { Button } from '../components/ui'
-import { Item, Row, Section, Switch } from './settingsParts'
+import { Item, Row, Section, Slider, Switch } from './settingsParts'
+import { buttonNames, padActions, padSource } from '../pure'
+import { captureButton } from '../components/PadCapture'
 import type { RecompsSettings } from '../types'
 
 interface Props { settings: RecompsSettings; save: (patch: Partial<RecompsSettings>) => Promise<unknown>; reload: () => unknown }
-
-function Slider({ label, value, min, max, step, unit = '%', set }: { label: string; value: number; min: number; max: number; step: number; unit?: string; set: (v: number) => void }) {
-  // Set on release: changing the interface size under the pointer would move the slider away from it.
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft(value), [value])
-  const to = (v: number) => set(Math.min(max, Math.max(min, v)))
-  return (
-    <div className="flex items-center gap-2">
-      <Button className="!px-3 !py-1" aria-label={`${label}: lower`} onClick={() => to(value - step)}>−</Button>
-      <input type="range" min={min} max={max} step={step} value={draft} aria-label={label} className="w-36 accent-accent"
-        onChange={e => setDraft(+e.target.value)} onPointerUp={() => to(draft)}
-        onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); to(value + (e.key === 'ArrowRight' ? step : -step)) } }} />
-      <Button className="!px-3 !py-1" aria-label={`${label}: higher`} onClick={() => to(value + step)}>+</Button>
-      <span className="w-12 text-right text-sm tabular-nums">{draft}{unit}</span>
-    </div>
-  )
-}
 
 export function SettingsMore({ settings: s, save, reload }: Props) {
   const prefs = useStore(st => st.window)
@@ -95,11 +80,12 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
       </Section>
 
       <Section title="Look (Recomps and Ports only)">
-        <Row title="Interface size"><Slider label="Interface size" value={prefs.scale} min={80} max={150} step={10} set={scale => setWindow({ scale })} /></Row>
+        <Row title="Interface size"><Slider label="Interface size" value={prefs.scale} min={50} max={150} step={10} set={scale => setWindow({ scale })} /></Row>
         <Row title="Library background" note="A picture of yours behind the library.">
           <Button onClick={() => background()}>Choose picture…</Button>
           {hasBackground && <Button onClick={() => background(true)}>Remove</Button>}
         </Row>
+        <Row title="Top bar labels" note="Write what each top bar button does. What doesn't fit moves into More."><Switch label="Top bar labels" on={!!prefs.barLabels} set={v => setWindow({ barLabels: v })} /></Row>
         <Row title="Top bar buttons" note="Which show, and in what order. Settings always stays."
           below={[...ids, ...Object.keys(barButtons).filter(id => !ids.includes(id))].map(id => {
             const at = ids.indexOf(id), label = barButtons[id].label
@@ -120,6 +106,12 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
           <Button onClick={async () => { const dir = await recomps.pickFolder(); if (dir) await musicFolder(dir) }}>Choose…</Button>
           {s.musicDir && <Button onClick={() => musicFolder(null)}>Remove</Button>}
         </Row>
+        {prefs.music && music.lists.length > 0 && <Row title="Playlist" note="Each folder inside your music folder.">
+          <select value={prefs.musicList ?? ''} aria-label="Playlist" className={field} onChange={async e => { setWindow({ musicList: e.target.value || undefined }); if (await loadMusic()) play() }}>
+            <option value="">All music</option>
+            {music.lists.map(l => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </Row>}
         {prefs.music && music.count > 0 && <Row title="Now playing" note={music.name}>
           <Button onClick={() => (music.playing ? pause() : play())}>{music.playing ? 'Pause' : 'Play'}</Button>
           <Button onClick={next}>Next</Button>
@@ -130,6 +122,15 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
 
       <Section title="Controller">
         <Row title="Swap A and B" note="For controllers with A on the right, as on Nintendo pads."><Switch label="Swap A and B" on={prefs.swapAB} set={v => setWindow({ swapAB: v })} /></Row>
+        <Row title="Buttons" note="Move an action to another button, for Recomps and Ports only. The two buttons change places."
+          below={padActions.map(([i, label]) => (
+            <Item key={i} label={label}>
+              <span className="text-sm text-muted">{buttonNames[padSource(i, prefs.binds ?? {}, prefs.swapAB)]}</span>
+              <Button className="!py-1 !text-xs" aria-label={`Change the button for ${label}`} onClick={() => captureButton(i, label)}>Change…</Button>
+            </Item>
+          ))}>
+          <Button disabled={!Object.keys(prefs.binds ?? {}).length} onClick={() => setWindow({ binds: {} })}>Reset buttons</Button>
+        </Row>
         <Row title="Scroll speed" note="How fast the right stick scrolls."><Slider label="Scroll speed" value={prefs.scroll} min={50} max={200} step={25} set={scroll => setWindow({ scroll })} /></Row>
         <Row title="Hold Start + Select to stop" note="Held for 2 seconds, asks to stop the running app. Only works while this window is in front, not from inside the app: switch back here first.">
           <Switch label="Hold Start and Select to stop" on={prefs.holdStop} set={v => setWindow({ holdStop: v })} />

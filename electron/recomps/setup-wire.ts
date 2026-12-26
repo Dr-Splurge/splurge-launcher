@@ -59,7 +59,7 @@ export function createSetupWire(d: SetupDeps) {
 
   // Empty marker files such as portable.txt, beside the program.
   function markers(e: Entry, remove = false) {
-    if (!e.installed || e.kind === 'local' || !fs.existsSync(e.installed.dir)) return
+    if (!e.installed || e.kind === 'local' || e.program || !fs.existsSync(e.installed.dir)) return
     const listed = listedBy(e)?.filesToAdd ?? []
     const want = new Set(remove ? [] : e.markers ?? (d.store.settings.portableMarkers ? listed : []))
     const exe = e.installed.exe
@@ -86,7 +86,7 @@ export function createSetupWire(d: SetupDeps) {
   function games(e: Entry) {
     const names = e.app?.games?.map(g => g.title) ?? []
     const programs = names.length < 2 ? [] : rankPrograms(d.programs(e.installed!.dir)).programs
-      .filter(p => !/config|settings|launcher|editor|server|tool/i.test(path.posix.basename(p))).slice(0, 8)
+      .filter(p => !/config|settings|launcher|editor|server|tool|\.(bat|cmd)$/i.test(path.posix.basename(p))).slice(0, 8)
     if (programs.length < 2) return void delete e.games
     e.games = programs.map(exe => {
       const stem = path.posix.basename(exe).replace(/\.[^.]+$/, '')

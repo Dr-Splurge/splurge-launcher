@@ -84,7 +84,7 @@ interface Deps {
   pictures: (entry: Entry) => Promise<Pictures>
   need: (key: unknown) => Entry
   program: (entry: Entry) => string // its program's full path; throws when none is chosen
-  launchArgs: (entry: Entry) => { env: Record<string, string>; args: string[] }
+  launchArgs: (entry: Entry) => { env: Record<string, string>; args: string[] } | Promise<{ env: Record<string, string>; args: string[] }>
   changed: () => void
   retryMs?: number
 }
@@ -99,7 +99,7 @@ export function createSteamAdd(d: Deps) {
     fs.renameSync(queueFile + '.tmp', queueFile)
   }
 
-  function request(entry: Entry, how: 'launcher' | 'direct'): Request {
+  async function request(entry: Entry, how: 'launcher' | 'direct'): Promise<Request> {
     if (!entry.installed) throw new Error(`Install ${entry.name} first.`)
     const name = entry.name.replace(/[\r\n\0"]/g, ' ').trim()
     if (how === 'launcher') {
@@ -112,7 +112,7 @@ export function createSteamAdd(d: Deps) {
     if (d.linux && /\.exe$/i.test(exe)) throw new Error(`${entry.name} is a Windows program: add it "through the launcher" so it runs with Proton or Wine.`)
     // Steam puts the program's path in double quotes, where a shell still reads these.
     if (d.linux && /[$`"\\]/.test(exe)) throw new Error(`${entry.name}'s program has characters in its path that Steam can't start: add it "through the launcher".`)
-    const { env, args } = d.launchArgs(entry)
+    const { env, args } = await d.launchArgs(entry)
     const own = args.map(a => quote(a, d.linux)).join(' ')
     const vars = Object.entries(env).map(([k, v]) => `${k}=${quote(v, d.linux)}`)
     return { name, exe, dir: path.dirname(exe), options: d.linux && vars.length ? [...vars, '%command%', own].join(' ').trim() : own }
@@ -192,7 +192,7 @@ export function createSteamAdd(d: Deps) {
         const done: [Entry, Request][] = [], problems: string[] = []
         for (const entry of entries) {
           try {
-            done.push([entry, request(entry, how)])
+            done.push([entry, await request(entry, how)])
             const art = await d.pictures(entry)
             fs.rmSync(artDir(entry.key), { recursive: true, force: true })
             fs.mkdirSync(artDir(entry.key), { recursive: true })

@@ -14,6 +14,7 @@ import { createMods } from './mods'
 import { createTracker } from './handover'
 import { runners } from './runners'
 import { createSystem } from './system'
+import { createInstallerRun, type InstallerRun } from './installer-run'
 import { computer, createInstaller } from './install'
 import { createKept } from './kept'
 import { createMusic, SCHEME } from './media'
@@ -66,10 +67,25 @@ export function registerRecomps({ handle, window, headless }: Options) {
   const tokens = createTokens(path.join(dir, 'tokens.json'), safeStorage)
   const sources = createSources({ cacheDir: path.join(dir, 'cache', 'sources'), token: tokens.get })
   let setup: SetupWire
-  const player = createPlayer(files, store.get, changed, key => installer.changing(key), saves, // Starting also passes the port's command line settings the user changed.
+  // The port file's own values go in after the saves were synced, which may have brought an older settings file.
+  const playing = {
+    ...saves,
+    beforePlay: async (key: string) => {
+      const ok = await saves.beforePlay(key)
+      const entry = store.get(key)
+      if (ok && entry) await ports.prepare(entry).catch(e => console.error('recomps port settings', key, e))
+      return ok
+    },
+  }
+  const player = createPlayer(files, store.get, changed, key => installer.changing(key), playing, // Starting also passes the port's command line settings the user changed.
     () => ({ ...setup, launch: async e => { const x = await setup.launch(e); return x && { ...x, args: [...x.args, ...await ports.args(e)] } } }), path.join(dir, 'logs'), n => send('notice', n))
   const kept = createKept(store.settings)
-  const installer = createInstaller({ api, store, files, sources, kept, headers, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged, beforeUpdate: key => saves.before(key, 'update'), installed: (e, previous) => setup.installed(e, previous) })
+  let setups: InstallerRun
+  const consoleName = async (id: string) => {
+    try { return (await api.facets()).data.consoles.find(c => c.id === id)?.name ?? id.toUpperCase() } catch { return id.toUpperCase() }
+  }
+  const installer = createInstaller({ api, store, files, sources, kept, headers, consoleName,
+    setups: { hold: (...a) => setups.hold(...a), drop: e => setups.drop(e) }, isRunning: player.isRunning, programs: player.findPrograms, changed, jobsChanged, beforeUpdate: key => saves.before(key, 'update'), installed: (e, previous) => setup.installed(e, previous) })
 
   // Tidying up after a cut-off run must never stop the app from starting.
   try {
@@ -104,6 +120,8 @@ export function registerRecomps({ handle, window, headless }: Options) {
   const own = createOwn({ fs: originalFs, api, store, files, sources, tokens, computer, choose, installer, isRunning: player.isRunning, need, changed, view,
     keepOut: (['home', 'documents', 'desktop', 'downloads', 'userData'] as const).map(n => app.getPath(n)) })
 
+  setups = createInstallerRun({ fs: originalFs, need, idle, changed, picked: own.picked, openPath: p => shell.openPath(p) })
+
   const extra = createExtra(path.join(dir, 'cache'), headers)
   const playlists = createPlaylists({
     dir, store, extra, libraryChanged: changed, send: list => send('playlists', list),
@@ -112,7 +130,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
   const art = createArt({ dir, api, extra, headers, window, taken: browser.taken, need, changed })
 
   const mods = createMods({ dir, fs: originalFs, files, headers, need, idle, changed, lock: installer.lock, extract: (a, to) => extract(a, to, '') })
-  const system = createSystem({ dir, defaultRunner: () => store.settings.runner, headers, need, changed, isRunning: player.isRunning, programs: player.programs, convert: art.convert })
+  const system = createSystem({ dir, defaultRunner: () => store.settings.runner, headers, need, changed, isRunning: player.isRunning, programs: player.programs, portArgs: e => ports.args(e), convert: art.convert })
 
   const ports = createPortSettings({
     need, idle, changed,
@@ -175,14 +193,14 @@ export function registerRecomps({ handle, window, headless }: Options) {
     changed()
 
     for (const e of installed) {
-      if (store.get(e.key) !== e || !e.installed || !e.update || (e.updateMode ?? store.settings.updateMode) !== 'auto' || e.skipVersion === e.update.version || player.isRunning(e.key) || installer.busy(e.key)) continue
+      if (store.get(e.key) !== e || !e.installed || e.program || !e.update || (e.updateMode ?? store.settings.updateMode) !== 'auto' || e.skipVersion === e.update.version || player.isRunning(e.key) || installer.busy(e.key)) continue
       // Not confirmed: anything that would need a yes is left for the user.
       await installer.install(e.app!.slug, { releaseId: e.update.releaseId })
     }
   }
 
   const methods: { [K in keyof RecompsApi]: (...args: any[]) => ReturnType<RecompsApi[K]> | Awaited<ReturnType<RecompsApi[K]>> } = {
-    apps: q => api.apps(q && typeof q === 'object' ? q : {}),
+    apps: (q, old) => api.apps(q && typeof q === 'object' ? q : {}, old === true),
     games: search => api.games(search),
     facets: () => api.facets(),
     app: slug => api.app(slug),
@@ -203,6 +221,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
     ...own.methods,
     ...setup.methods,
     ...ports.methods,
+    ...setups.methods,
 
     async nativeBuild(key) {
       const entry = need(key)
@@ -236,7 +255,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
       const entry = need(key)
       idle(entry)
       // A program or folder of the user's own only leaves the list; its files stay.
-      const theirs = entry.kind === 'local' || entry.kind === 'folder'
+      const theirs = entry.kind === 'local' || entry.kind === 'folder' || !!entry.program
       if (entry.installed && !theirs) throw new Error('Uninstall it first.')
       store.remove(entry.key)
       playlists.drop(entry.key)
@@ -269,16 +288,21 @@ export function registerRecomps({ handle, window, headless }: Options) {
       const { bytes, keep } = await files.plan(entry.key)
       return { dir: entry.installed.dir, bytes, saves: keep }
     },
-    async uninstall(key) {
+    async uninstall(key, keepFiles) {
       const entry = need(key)
       idle(entry)
       if (!entry.installed) return
       if (entry.kind === 'local' || entry.kind === 'folder') throw new Error('Remove it from the list instead; its files stay where they are.')
-      setup.removeMarkers(entry)
+      if (entry.program) throw new Error('Its own installer set it up: uninstall it in Windows Settings (Apps), then remove it from your library.')
+      // Keeping every file only forgets the install: the folder then shows under "Found on this PC".
+      if (keepFiles !== true) setup.removeMarkers(entry)
       const unlock = installer.lock(entry.key)
       try {
-        await saves.before(entry.key, 'uninstall')
-        await files.uninstall(entry.key)
+        if (keepFiles === true) files.forget(entry.key)
+        else {
+          await saves.before(entry.key, 'uninstall')
+          await files.uninstall(entry.key)
+        }
         delete entry.installed
         delete entry.update
         delete entry.withdrawn
@@ -287,12 +311,13 @@ export function registerRecomps({ handle, window, headless }: Options) {
         unlock()
       }
     },
-    play: key => player.play(need(key).key),
+    play: (key, admin) => player.play(need(key).key, admin === true),
+    async appFiles(key) { return player.appFiles(need(key).key) },
     async programs(key) { return player.programs(need(key).key) },
     async setProgram(key, exe) {
       const entry = need(key)
       if (!entry.installed) throw new Error("This app isn't installed.")
-      if (exe !== null && !player.programs(entry.key).includes(exe)) throw new Error("That program isn't in the app's folder.")
+      if (exe !== null && !player.programs(entry.key).includes(exe) && !player.appFiles(entry.key).includes(exe)) throw new Error("That program isn't in the app's folder.")
       entry.installed.exe = exe
       changed()
     },
@@ -348,6 +373,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
         if (to !== null && (typeof to !== 'string' || !path.isAbsolute(to) || path.parse(to).root === path.resolve(to))) throw new Error('Pick a folder (not a whole drive).')
         s.syncDir = to && path.resolve(to)
       }
+      if (patch?.consoleFolders === 'off' || patch?.consoleFolders === 'short' || patch?.consoleFolders === 'full') s.consoleFolders = patch.consoleFolders
       if (typeof patch?.keepDownloads === 'boolean') s.keepDownloads = patch.keepDownloads
       if (Number.isInteger(patch?.keepDownloadsGb)) { s.keepDownloadsGb = Math.min(Math.max(patch.keepDownloadsGb!, 1), 2000); kept.prune() }
       if (patch?.musicDir !== undefined) {
@@ -363,7 +389,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
       const r = browser.taken('folder') ?? await dialog.showOpenDialog(window()!, { properties: ['openDirectory', 'createDirectory'] })
       return r.canceled ? null : r.filePaths[0] ?? null
     },
-    async browse(at, extensions) { return browser.browse(at, extensions) },
+    async browse(at, extensions, hidden) { return browser.browse(at, extensions, hidden) },
     async browsePick(chosen) { browser.pick(chosen) },
     async openLink(url) {
       if (!isHttpUrl(url)) throw new Error('Only web links can be opened.')

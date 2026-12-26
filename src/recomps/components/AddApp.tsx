@@ -4,12 +4,15 @@ import { errorText, recomps } from '../api'
 import { ask, Sheet, showError } from '../actions'
 import { field, menu } from './menus'
 import { Button, Spinner } from './ui'
+import type { Provider } from '../types'
 
+const providers: [Provider | '', string][] = [['', 'Find out by itself'], ['github', 'GitHub'], ['gitlab', 'GitLab'], ['gitea', 'Gitea, Forgejo, Codeberg'], ['bitbucket', 'Bitbucket'], ['feed', 'JSON feed']]
 const stem = (path: string) => path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
 type Found = Awaited<ReturnType<typeof recomps.probeSource>>
 
 function Web({ done }: { done: () => void }) {
   const [url, setUrl] = useState('')
+  const [provider, setProvider] = useState<Provider | ''>('')
   const [found, setFound] = useState<Found>()
   const [name, setName] = useState('')
   const [filter, setFilter] = useState('')
@@ -21,7 +24,7 @@ function Web({ done }: { done: () => void }) {
     try { await job() } catch (e) { setError(errorText(e)) }
     setBusy(false)
   }
-  const look = () => url.trim() && work(async () => { setFound(undefined); const f = await recomps.probeSource(url.trim()); setFound(f); setName(f.name); setFilter('') })
+  const look = () => url.trim() && work(async () => { setFound(undefined); const f = await recomps.probeSource(url.trim(), provider || undefined); setFound(f); setName(f.name); setFilter('') })
   const files = found?.files.filter(f => f.toLowerCase().includes(filter.trim().toLowerCase())) ?? []
   return (
     <Sheet title="Add from the web" actions={<>
@@ -34,6 +37,11 @@ function Web({ done }: { done: () => void }) {
           placeholder="Paste a project address (https://…)" aria-label="Project address" className={`${field} min-w-0 flex-1`} />
         <Button onClick={look}>Look</Button>
       </div>
+      <label className="flex items-center gap-2">Source type
+        <select value={provider} onChange={e => { setProvider(e.target.value as Provider | ''); setFound(undefined) }} className={field}>
+          {providers.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </label>
       {busy && <Spinner />}
       {error && <p role="alert" className="text-red-300">{error}</p>}
       {found && <>
@@ -74,7 +82,9 @@ const named = (title: string, note: string, initial: string, work: (name: string
   ask(done => <Named title={title} note={note} initial={initial} work={work} done={() => done()} />)
 
 function Orphans({ done }: { done: () => void }) {
-  const [list, setList] = useState<{ dir: string; name: string }[]>()
+  const [list, setList] = useState<{ dir: string; name: string; ignored?: boolean }[]>()
+  const [all, setAll] = useState(false)
+  const ignored = list?.filter(o => o.ignored).length ?? 0
   const [error, setError] = useState('')
   const load = () => recomps.orphans().then(setList, e => setError(errorText(e)))
   useEffect(() => { load() }, [])
@@ -82,13 +92,15 @@ function Orphans({ done }: { done: () => void }) {
     <Sheet title="Found on this PC" actions={<Button onClick={done}>Done</Button>}>
       <p>Folders in your apps folders that aren't in the library. Adding one doesn't change its files.</p>
       {error && <p role="alert" className="text-red-300">{error}</p>}
-      {!list ? <Spinner /> : !list.length && <p className="text-muted">Nothing found.</p>}
-      {list?.map(o => (
+      {!list ? <Spinner /> : list.length === (all ? 0 : ignored) && <p className="text-muted">Nothing found.</p>}
+      {list?.filter(o => all || !o.ignored).map(o => (
         <div key={o.dir} className="flex items-center gap-3 rounded-lg bg-white/5 p-2">
           <div className="min-w-0 flex-1"><p className="truncate text-white">{o.name}</p><p className="break-all text-xs text-muted">{o.dir}</p></div>
           <Button onClick={() => recomps.adoptOrphan(o.dir, o.name).then(load, e => setError(errorText(e)))}>Add</Button>
+          <Button onClick={() => recomps.ignoreOrphan(o.dir, !o.ignored).then(load, e => setError(errorText(e)))}>{o.ignored ? 'Stop ignoring' : 'Ignore'}</Button>
         </div>
       ))}
+      {ignored > 0 && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? 'Hide ignored' : `Show ignored (${ignored})`}</Button>}
     </Sheet>
   )
 }

@@ -38,10 +38,10 @@ interface Cached { url: string; etag?: string; expires: number; body: unknown }
 const UNREACHABLE = "Couldn't reach the catalog. Check your connection and try again."
 
 export function createCache(dir: string, headers: Record<string, string>, fetcher: Fetch = fetch, maxBytes = 50 * 1024 * 1024) {
-  const pending = new Map<string, Promise<{ data: unknown; stale: boolean }>>()
+  const pending = new Map<string, Promise<{ data: unknown; stale: boolean; old?: boolean }>>()
   let writes = 0
 
-  async function load(url: string, minFresh: number) {
+  async function load(url: string, minFresh: number, oldFirst: boolean): Promise<{ data: unknown; stale: boolean; old?: boolean }> {
     const file = path.join(dir, createHash('sha256').update(url).digest('hex') + '.json')
     let old: Cached | undefined
     try {
@@ -49,6 +49,8 @@ export function createCache(dir: string, headers: Record<string, string>, fetche
       if (c.url === url) old = c
     } catch {}
     if (old && old.expires > Date.now()) return { data: old.body, stale: false }
+    // The copy from before, at once; the caller then asks again for the fresh one.
+    if (old && oldFirst) return { data: old.body, stale: false, old: true }
     const stale = (e: Error) => { if (old) return { data: old.body, stale: true }; throw e }
     if ((holds.get(new URL(url).host) ?? 0) > Date.now()) return stale(new Error('The catalog asked us to wait a little. Try again shortly.'))
 
@@ -85,9 +87,10 @@ export function createCache(dir: string, headers: Record<string, string>, fetche
   }
 
   // The same request already in flight is shared.
-  return (url: string, minFresh = 5 * 60_000) => {
-    let p = pending.get(url)
-    if (!p) pending.set(url, p = load(url, minFresh).finally(() => pending.delete(url)))
+  return (url: string, minFresh = 5 * 60_000, oldFirst = false) => {
+    const id = oldFirst ? `old ${url}` : url
+    let p = pending.get(id)
+    if (!p) pending.set(id, p = load(url, minFresh, oldFirst).finally(() => pending.delete(id)))
     return p
   }
 }

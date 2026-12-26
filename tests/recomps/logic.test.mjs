@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chooseRelease, confirmReasons, formatRank, inSaveLocation, isHttpUrl, looksLikeUserData, matchPattern, offered, pickAsset, platformChange, rankPrograms, safeJoin, safeName, updateAvailable } from '../../electron/recomps/logic.ts'
+import { chooseRelease, confirmReasons, formatRank, inSaveLocation, isHttpUrl, looksLikeUserData, matchPattern, offered, pickAsset, platformChange, rankPrograms, safeJoin, safeName, updateAvailable, assetRank, sniff } from '../../electron/recomps/logic.ts'
 
 const win = { os: 'windows', arch: 'x64' }
 const lin = { os: 'linux', arch: 'x64' }
@@ -94,4 +94,19 @@ test('early access and pre-release choices', () => {
   assert.equal(chooseRelease([beta], undefined, false), beta)
   assert.equal(chooseRelease([main], next, false), next)
   assert.equal(chooseRelease([main], { ...next, prerelease: true }, false), main)
+})
+
+test('files without an extension go by the format field, unknown ones last, and then by their first bytes', () => {
+  const win = { os: 'windows', arch: 'x64' }
+  const a = (filename, format, os = 'windows', architecture = 'unknown') => ({ filename, format, os, architecture })
+  assert.equal(assetRank(a('LADXHD.Patcher.Lite-Windows', '7z'), win), 1)
+  assert.equal(assetRank(a('Game-v0.9.2-Windows-RelWithDebInfo', '2-Windows-RelWithDebInfo'), win), 7)
+  for (const no of [a('x.apk', 'apk'), a('x.dmg', 'dmg'), a('install.sh', 'sh'), a('Game-Flatpak-X64', '2-Flatpak-X64'), a('x-other', 'whatever', 'unknown'), a('x.AppImage', 'AppImage')]) assert.equal(assetRank(no, win), null, no.filename)
+  const pick = assets => pickAsset({ assets }, undefined, win).asset?.filename
+  assert.equal(pick([a('odd-build', 'odd', 'windows', 'x64'), a('game.zip', 'zip')]), 'game.zip')
+  assert.equal(pick([a('odd-build', 'odd'), a('game-linux', '2-Linux', 'linux')]), 'odd-build')
+  const bytes = (text, at = 0) => Buffer.concat([Buffer.alloc(at), Buffer.from(text, 'latin1'), Buffer.alloc(8)])
+  assert.deepEqual(['PK\x03\x04', '7z\xbc\xaf\x27\x1c', 'Rar!', '\x1f\x8b', '\xfd7zXZ', 'MZ', '\x7fELF', '\x7fELF\0\0\0\0AI\x02', 'hello'].map(t => sniff(bytes(t))),
+    ['.zip', '.7z', '.rar', '.gz', '.xz', '.exe', '.x86_64', '.AppImage', ''])
+  assert.equal(sniff(bytes('ustar', 257)), '.tar')
 })

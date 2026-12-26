@@ -10,7 +10,7 @@ declare global {
 }
 
 // Calls that open a system chooser: tv/Browser.tsx can answer them with its own instead. False: cancelled.
-const choosers = ['pickFolder', 'pickImage', 'pickProgram', 'setupPick', 'pickSavePlace', 'relocate']
+const choosers = ['pickFolder', 'pickImage', 'pickProgram', 'setupPick', 'pickSavePlace', 'pickSyncPlace', 'relocate']
 let choose: (method: string, args: unknown[]) => Promise<boolean> = async () => true
 export const setChooser = (fn: typeof choose) => { choose = fn }
 

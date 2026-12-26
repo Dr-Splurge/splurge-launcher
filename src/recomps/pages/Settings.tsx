@@ -5,7 +5,7 @@ import { portName } from '../format'
 import { setDiscover, useStore } from '../store'
 import { addRomFolder } from '../components/GameFiles'
 import { welcome, timings } from '../components/Welcome'
-import { field } from '../components/menus'
+import { field, Toggle } from '../components/menus'
 import { Item, Row, Search, Section, Switch } from './settingsParts'
 import { SettingsMore } from './SettingsMore'
 import { Button, Credit, Failed, Spinner } from '../components/ui'
@@ -31,6 +31,8 @@ function Tokens() {
       </>} />
   )
 }
+
+const cardParts = [['kind', 'Type and console'], ['game', 'Game name'], ['verdict', 'Player verdict'], ['updated', 'Updated'], ['systems', 'Systems'], ['labels', 'Easy setup and AI']]
 
 export function Settings() {
   const [settings, setSettings] = useState<RecompsSettings>()
@@ -112,13 +114,26 @@ export function Settings() {
           </Row>
           {missing.length > 0 && <Row title="Missing apps" note="Their folder isn't there. Is a drive not connected?"
             below={missing.map(e => <Item key={e.key} label={`${portName(e)} · ${e.installed!.dir}`}><Button className="!py-1 !text-xs" onClick={() => locate(e)}>Locate…</Button></Item>)} />}
+          <Row title="A folder per console" note="Where new installs go inside the apps folder. Installed apps stay where they are.">
+            {select('A folder per console', s.consoleFolders, [['off', 'Off'], ['short', 'Short names (N64)'], ['full', 'Full names (Nintendo 64)']], v => save({ consoleFolders: v as RecompsSettings['consoleFolders'] }))}
+          </Row>
           <Row title="Portable markers" note="Make files such as portable.txt on install, so an app keeps its data in its own folder."><Switch label="Portable markers" on={s.portableMarkers} set={v => save({ portableMarkers: v })} /></Row>
         </Section>
 
         <Section title="Discover">
           <Row title="Clicking a card">
-            {select('Clicking a card', discover.click, [['page', 'Opens its page'], ['get', 'Gets or plays it']], v => setDiscover({ click: v as 'page' | 'get' }))}
+            {select('Clicking a card', discover.click, [['page', 'Opens its page'], ['get', 'Gets or plays it'], ['none', 'Does nothing']], v => setDiscover({ click: v as 'page' | 'get' | 'none' }))}
           </Row>
+          <Row title="Card pictures">
+            {select('Card pictures', discover.card?.wide ? 'wide' : 'box', [['box', 'Box art'], ['wide', 'Wide cover']], v => setDiscover({ card: { ...discover.card, wide: v === 'wide' } }))}
+          </Row>
+          <Row title="Card details" note="What is written on each card.">
+            <div className="flex flex-wrap gap-1.5">{cardParts.map(([id, label]) => {
+              const off = discover.card?.off ?? []
+              return <Toggle key={id} on={!off.includes(id)} onClick={() => setDiscover({ card: { ...discover.card, off: off.includes(id) ? off.filter(x => x !== id) : [...off, id] } })}>{label}</Toggle>
+            })}</div>
+          </Row>
+          <Row title="Wrap long names" note="Show them in full on more lines."><Switch label="Wrap long names" on={!!discover.card?.wrap} set={v => setDiscover({ card: { ...discover.card, wrap: v } })} /></Row>
           <Row title="Hide apps in my library" note="Leave them out of Discover."><Switch label="Hide apps in my library" on={discover.hideOwned} set={v => setDiscover({ hideOwned: v })} /></Row>
           <Row title="Hidden from Discover" note={discover.hiddenApps.length + discover.hiddenDevs.length ? 'Apps and developers you have hidden.' : 'Nothing is hidden.'}
             below={<>
@@ -134,7 +149,7 @@ export function Settings() {
         <SettingsMore settings={s} save={save} reload={load} />
 
         <Section title="Setup">
-          <Row title="Welcome questions" note="Apps folder, game file folders and update timing, one after another."><Button onClick={async () => { await welcome(); load() }}>Run again</Button></Row>
+          <Row title="Welcome questions" note="Apps folder, game file folders, update timing and library look, one after another."><Button onClick={async () => { await welcome(); load() }}>Run again</Button></Row>
         </Section>
         <Credit />
       </div>

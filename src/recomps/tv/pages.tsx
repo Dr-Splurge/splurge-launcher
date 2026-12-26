@@ -8,8 +8,8 @@ import { Logo, useHero } from '../components/Picture'
 import { useConsoleName } from '../components/Filters'
 import { discoverDefaults, orderShelves, visible, type Shelf } from '../discover'
 import { ago, gameName, playtime, thisOs, verdict } from '../format'
-import { members, sortEntries, sorts, type SortId } from '../match'
-import { entryFor, hasUpdate, useStore } from '../store'
+import { members, releaseTime, sortEntries, sorts, type SortId } from '../match'
+import { entryFor, hasUpdate, useReleaseDates, useStore } from '../store'
 import { Downloads } from '../pages/Downloads'
 import { useActions } from './actions'
 import { setTv, tvUi } from './entry'
@@ -98,14 +98,16 @@ export function Home() {
   )
 }
 
-const tvSorts: SortId[] = ['name', 'recent', 'played', 'playtime', 'rating', 'added']
+const tvSorts: SortId[] = ['name', 'recent', 'played', 'playtime', 'rating', 'added', 'release']
 let sortBy: SortId = 'name'
 
 export function LibraryGrid() {
   const { console: id } = useParams()
   const library = useStore(s => s.library)
   const [sort, setSort] = useState(sortBy)
-  const list = sortEntries(library.filter(e => !e.hidden && (!id || e.app?.consoles?.includes(id))), sort, false)
+  const released = useStore(s => s.ui?.released)
+  useReleaseDates(sort === 'release')
+  const list = sortEntries(library.filter(e => !e.hidden && (!id || (id === 'none' ? !e.app?.consoles?.length : e.app?.consoles?.includes(id)))), sort, false, released)
   useActions({
     x: ['Sort', async () => {
       const chosen = await pick('Sort by', tvSorts.map(s => ({ id: s, label: sorts[s].label, note: s === sort ? 'now' : undefined })))
@@ -133,7 +135,7 @@ export function Playlists() {
   )
 }
 
-const catalogSorts = { added: 'Newest', updated: 'Recently updated', rating: 'Top rated', name: 'Name' } as const
+const catalogSorts = { added: 'Newest', updated: 'Recently updated', rating: 'Top rated', name: 'Name', release: 'Game release date' } as const
 // Kept while the app is open.
 const kept = { text: '', sort: 'added' as keyof typeof catalogSorts, console: '' }
 
@@ -155,7 +157,29 @@ function TvShelf({ shelf, scroller }: { shelf: Shelf; scroller: React.RefObject<
   )
 }
 
-function Results({ query }: { query: AppQuery }) {
+// Game release dates by game, for the sort the catalog can't do. Asked one at a time, only for what is loaded.
+const gameDates = new Map<string, number>()
+function useByRelease(apps: CatalogApp[], on: boolean) {
+  const [, redraw] = useState(0)
+  const slugs = on ? apps.map(a => a.games?.[0]?.slug ?? '').join() : ''
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      for (const slug of new Set(slugs.split(',').filter(s => s && !gameDates.has(s)))) {
+        const r = await recomps.game(slug)
+        if (!live) return
+        gameDates.set(slug, releaseTime(r.data.game))
+        redraw(n => n + 1)
+        await new Promise(done => setTimeout(done, 300))
+      }
+    })().catch(e => console.error(e))
+    return () => { live = false }
+  }, [slugs])
+  const of = (a: CatalogApp) => gameDates.get(a.games?.[0]?.slug ?? '') || 0
+  return on ? [...apps].sort((a, b) => of(b) - of(a)) : apps
+}
+
+function Results({ query, byRelease }: { query: AppQuery; byRelease: boolean }) {
   const library = useStore(s => s.library), hidden = useStore(s => s.discover) ?? discoverDefaults
   const [state, setState] = useState<{ apps: CatalogApp[]; cursor?: string | null; done: boolean; error?: string }>({ apps: [], done: false })
   const busy = useRef(false)
@@ -171,7 +195,7 @@ function Results({ query }: { query: AppQuery }) {
   }, [key])
   useEffect(() => { load() }, [load])
   const more = useCallback(() => { if (!state.done && !state.error && state.cursor) load(state.cursor) }, [load, state])
-  const shown = visible(state.apps, hidden, a => !!entryFor(library, a))
+  const shown = useByRelease(visible(state.apps, hidden, a => !!entryFor(library, a)), byRelease)
   if (state.error && !shown.length) return <div className="p-10"><Failed message={state.error} retry={() => { setState({ apps: [], done: false }); load() }} /></div>
   if (!shown.length) return state.done ? <div className="p-10"><Empty title="Nothing matches"><p>Try another search or console.</p></Empty></div> : <Spinner />
   return <Grid id="results" items={shown.map(a => appItem(a, library))} onEnd={more} />
@@ -185,9 +209,9 @@ function choosePanel(consoles: Facets['consoles'], changed: () => void) {
     return (
       <Sheet title="Console and sort" actions={<Button onClick={() => done()}>Close</Button>}>
         <p className="font-bold">Sort</p>
-        <div className="flex flex-wrap gap-2">{Object.entries(catalogSorts).map(([v, l]) => option(kept.sort === v, l, () => choose({ sort: v as typeof kept.sort }), v))}</div>
+        <div className="flex flex-wrap gap-2">{Object.entries(catalogSorts).filter(([v]) => v !== 'release' || kept.console).map(([v, l]) => option(kept.sort === v, l, () => choose({ sort: v as typeof kept.sort }), v))}</div>
         <p className="font-bold">Console</p>
-        <div className="flex flex-wrap gap-2">{[{ id: '', name: 'All' }, ...consoles].map(c => option(kept.console === c.id, c.name, () => choose({ console: c.id }), c.id))}</div>
+        <div className="flex flex-wrap gap-2">{[{ id: '', name: 'All' }, ...consoles].map(c => option(kept.console === c.id, c.name, () => choose({ console: c.id, ...(!c.id && kept.sort === 'release' ? { sort: 'added' as const } : {}) }), c.id))}</div>
       </Sheet>
     )
   }, true)
@@ -221,7 +245,7 @@ export function Discover() {
   useActions({ x: ['Console and sort', panel], y: ['Search', type] })
 
   const front = !term && !kept.console && kept.sort === 'added'
-  const query: AppQuery = { search: term || undefined, sort: term ? undefined : kept.sort, consoles: kept.console || undefined, platforms: thisOs(), limit: 30 }
+  const query: AppQuery = { search: term || undefined, sort: term ? undefined : kept.sort === 'release' ? 'added' : kept.sort, consoles: kept.console || undefined, platforms: thisOs(), limit: 30 }
   return (
     <>
       <div className="flex shrink-0 items-center gap-3 px-10 py-2">
@@ -234,7 +258,7 @@ export function Discover() {
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto py-2">
           {orderShelves(saved.order).filter(s => !saved.off.includes(s.id)).map(s => <TvShelf key={s.id} shelf={s} scroller={scroller} />)}
         </div>
-      ) : <Results key={JSON.stringify(query)} query={query} />}
+      ) : <Results key={JSON.stringify(query)} query={query} byRelease={!term && kept.sort === 'release'} />}
     </>
   )
 }

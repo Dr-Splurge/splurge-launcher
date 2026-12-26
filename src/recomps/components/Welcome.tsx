@@ -1,9 +1,10 @@
-// First run of Recomps and Ports: three short questions, all skippable.
+// First run of Recomps and Ports: four short questions, all skippable.
 import { useEffect, useState } from 'react'
 import { errorText, recomps } from '../api'
 import { ask, Sheet } from '../actions'
 import { addRomFolder } from './GameFiles'
 import { Toggle } from './menus'
+import { setUi, useStore } from '../store'
 import { Button } from './ui'
 import type { RecompsSettings } from '../types'
 
@@ -16,16 +17,17 @@ function Steps({ done }: { done: () => void }) {
   const [step, setStep] = useState(0)
   const [settings, setSettings] = useState<RecompsSettings>()
   const [error, setError] = useState('')
+  const look = useStore(s => s.ui)
   const load = () => recomps.settings().then(setSettings, e => setError(errorText(e)))
   useEffect(() => { load() }, [])
   const work = (job: Promise<unknown>) => job.then(load, e => setError(errorText(e)))
-  const titles = ['Where should apps go?', 'Where are your own game files?', 'When do you want updates?']
-  const next = () => (step < 2 ? setStep(step + 1) : done())
+  const titles = ['Where should apps go?', 'Where are your own game files?', 'When do you want updates?', 'How should your library look?']
+  const next = () => (step < 3 ? setStep(step + 1) : done())
   return (
-    <Sheet title={`${titles[step]} (${step + 1} of 3)`} actions={<>
+    <Sheet title={`${titles[step]} (${step + 1} of 4)`} actions={<>
       <Button onClick={done}>Skip all</Button>
       {step > 0 && <Button onClick={() => setStep(step - 1)}>Back</Button>}
-      <Button key={step} data-autofocus kind="primary" onClick={next}>{step < 2 ? 'Next' : 'Done'}</Button>
+      <Button key={step} data-autofocus kind="primary" onClick={next}>{step < 3 ? 'Next' : 'Done'}</Button>
     </>}>
       {step === 0 && <>
         <p>Apps you get are installed here.</p>
@@ -44,6 +46,13 @@ function Steps({ done }: { done: () => void }) {
             <p className="flex-1 text-xs">{timings[t][1]}</p>
           </div>
         ))}
+      </>}
+      {step === 3 && <>
+        <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-muted">Layout</span>
+          {([['grid', 'Grid'], ['list', 'List'], ['row', 'Single row']] as const).map(([v, l]) => <Toggle key={v} on={look?.layout === v} onClick={() => setUi({ layout: v })}>{l}</Toggle>)}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className="w-20 text-muted">Pictures</span>
+          {([['box', 'Box art'], ['wide', 'Wide cover'], ['icon', 'Icon']] as const).map(([v, l]) => <Toggle key={v} on={look?.picture === v} onClick={() => setUi({ picture: v })}>{l}</Toggle>)}</div>
+        <p className="text-xs">You can change this any time with View in the library.</p>
       </>}
       {error && <p role="alert" className="text-red-300">{error}</p>}
     </Sheet>

@@ -7,8 +7,17 @@ import { recomps } from '../api'
 import { Button, Progress, StopButton } from './ui'
 import type { CatalogApp, Entry } from '../types'
 
-// The one button that fits where this app is now: Get, progress, Play, Update or Running.
-export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?: Entry; slug: string; full?: boolean }) {
+type Props = { app?: CatalogApp; entry?: Entry; slug: string; full?: boolean }
+
+// The buttons for where this app is now, and why the last install failed.
+export function AppState(props: Props) {
+  const key = props.entry?.key ?? props.app?.catalogId
+  const failed = useStore(s => s.jobs.find(j => j.key === key && j.state === 'error')?.error)
+  return <><Action {...props} />{failed && <p role="alert" title={failed} className={`order-last basis-full text-red-300 ${props.full ? 'text-sm' : 'line-clamp-3 text-[0.65rem]'}`}>{failed}</p>}</>
+}
+
+// Get, progress, Play, Update (with Play beside it) or Running.
+function Action({ app, entry, slug, full }: Props) {
   const navigate = useNavigate()
   const busy = useRef(false) // not `disabled`: that would drop the focus before a question can give it back
   const job = useStore(s => jobFor(s.jobs, entry?.key ?? app?.catalogId))
@@ -36,7 +45,13 @@ export function AppState({ app, entry, slug, full }: { app?: CatalogApp; entry?:
     if (entry.running) return full
       ? <><span className="text-sm font-semibold text-emerald-400">Running</span><StopButton appKey={entry.key} className={size} /></>
       : <StopButton appKey={entry.key} className={size} />
-    if (hasUpdate(entry)) return <Button kind="go" className={size} onClick={once(() => install(slug, { releaseId: entry.update!.releaseId }))}>Update</Button>
+    if (hasUpdate(entry)) {
+      const both = <>
+        <Button kind="go" className={size} onClick={once(() => install(slug, { releaseId: entry.update!.releaseId }))}>Update</Button>
+        <Button kind="primary" className={size} onClick={once(() => play(entry.key, true))}>Play</Button>
+      </>
+      return full ? both : <div className="flex gap-1">{both}</div>
+    }
     return <Button kind="primary" className={size} onClick={once(() => play(entry.key))}>Play</Button>
   }
   if (!canInstall(app)) return entry

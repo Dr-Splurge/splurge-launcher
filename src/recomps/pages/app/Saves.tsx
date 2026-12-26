@@ -10,7 +10,7 @@ import type { Entry, SaveBackup, SaveState } from '../../types'
 const from = { catalog: 'Listed in the catalog', found: 'Found while playing, approved by you', user: 'Added by you' }
 const why = { played: 'After playing', update: 'Before an update', uninstall: 'Before uninstalling', restore: 'Before a restore', manual: 'By you', sync: 'For sync' }
 const syncText = {
-  off: 'Not synced.', same: 'In step with the sync folder.', 'ours-newer': 'The saves here are newer. They are copied over after you play.',
+  off: 'Not synced.', same: 'In step with the sync folder.', 'ours-newer': 'The saves here are newer. They are copied over after you play, or when you press Back up now.',
   'theirs-newer': 'The sync folder has newer saves. They are taken when you press Play.', conflict: 'Both changed. Play asks which to keep.',
   'folder-missing': "The sync folder can't be found, so nothing is synced.",
 }
@@ -50,11 +50,13 @@ export function Saves({ entry }: { entry: Entry }) {
   return (
     <div className="space-y-5 text-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-1 text-gray-300">{entry.savesOff ? 'Backups and sync are off for this app.' : syncText[state.sync]}</p>
+        <p className="min-w-0 flex-1 text-gray-300">{entry.savesOff ? 'Backups and sync are off for this app.' : state.asks ? 'The sync folder has saves from another computer. Play asks before taking them.' : syncText[state.sync]}</p>
         <span className="text-muted">Back up and sync this app</span>
         <Toggle on={!entry.savesOff} aria-label="Back up and sync this app" onClick={() => work(() => recomps.setSavesOff(entry.key, !entry.savesOff))}>{entry.savesOff ? 'Off' : 'On'}</Toggle>
       </div>
       {state.warning && <p role="alert" className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-amber-200">{state.warning}</p>}
+
+      {!entry.savesOff && state.unknown?.map(u => <Button key={u.label} disabled={busy} onClick={() => work(() => recomps.pickSyncPlace(entry.key, u.label))}>Pick the folder for {u.name}…</Button>)}
 
       <section>
         <h2 className="mb-1 font-bold">Where the saves are</h2>

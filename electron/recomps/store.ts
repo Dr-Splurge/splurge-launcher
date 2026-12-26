@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Entry, RecompsSettings } from '../../src/recomps/types'
 
 export function createStore(dir: string, defaultAppsDir: string) {
-  const defaults = (): RecompsSettings => ({ appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, backups: true, keepBackups: 10, syncDir: null, runner: null, romFolders: [], easySetup: true, extraAppsDirs: [], portableMarkers: false, setupDone: false, keepDownloads: false, keepDownloadsGb: 50, musicDir: null })
+  const defaults = (): RecompsSettings => ({ appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, backups: true, keepBackups: 10, syncDir: null, runner: null, romFolders: [], easySetup: true, extraAppsDirs: [], portableMarkers: false, setupDone: false, keepDownloads: false, keepDownloadsGb: 50, musicDir: null, consoleFolders: 'off', ignoredOrphans: [] })
   const file = path.join(dir, 'library.json')
   const read = (f: string) => {
     try {

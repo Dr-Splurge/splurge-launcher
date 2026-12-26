@@ -103,17 +103,17 @@ const LISTS = ['search', 'consoles', 'makers', 'platforms', 'projectTypes', 'gen
 
 export function createApi(cacheDir: string, headers: Record<string, string>) {
   const get = createCache(cacheDir, headers)
-  async function fetched<T>(path: string, map: (v: any) => T, minFresh?: number): Promise<Fetched<T>> {
-    const r = await get(BASE + path, minFresh)
-    return { data: map(r.data), stale: r.stale }
+  async function fetched<T>(path: string, map: (v: any) => T, minFresh?: number, oldFirst?: boolean): Promise<Fetched<T>> {
+    const r = await get(BASE + path, minFresh, oldFirst)
+    return { data: map(r.data), stale: r.stale, ...(r.old ? { old: true } : {}) }
   }
   return {
-    apps(q: AppQuery = {}) {
+    apps(q: AppQuery = {}, oldFirst = false) {
       const pairs: [string, string][] = []
       for (const k of LISTS) if (typeof q[k] === 'string' && q[k]) pairs.push([k, q[k]!.slice(0, 500)])
       if (['added', 'updated', 'rating', 'name'].includes(q.sort!)) pairs.push(['sort', q.sort!])
       if (Number.isInteger(q.limit)) pairs.push(['limit', String(Math.min(Math.max(q.limit!, 1), 100))])
-      return fetched('/apps' + query([...pairs, ...cursorPair(q.cursor)]), v => page(v, toApp))
+      return fetched('/apps' + query([...pairs, ...cursorPair(q.cursor)]), v => page(v, toApp), undefined, oldFirst)
     },
     games(search: string) {
       const s = String(search ?? '').slice(0, 200)

@@ -5,7 +5,7 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import type { LauncherInfo } from '../../src/recomps/types'
 
-export interface FileInfo { size: number; hash: string }
+export interface FileInfo { size: number; hash: string; mtime?: number }
 export interface Manifest { dir: string; files: Record<string, FileInfo>; launcher?: LauncherInfo } // file keys: relative, '/'
 interface Journal { dir: string; backup: string; old: Manifest | null; added: string[]; moved: string[] }
 
@@ -65,11 +65,26 @@ export function createFiles(fs: typeof nodeFs, manifestDir: string, userData: (r
     const hash = createHash('sha256')
     if (s.isSymbolicLink()) hash.update(fs.readlinkSync(file))
     else for await (const chunk of fs.createReadStream(file)) hash.update(chunk)
-    return { size: s.size, hash: hash.digest('hex') }
+    return { size: s.size, hash: hash.digest('hex'), mtime: s.mtimeMs }
   }
   const unchanged = async (file: string, was: FileInfo) => {
     const s = lstat(file)
     return !!s && !s.isDirectory() && s.size === was.size && (await info(file)).hash === was.hash
+  }
+
+  // Many files at once, without holding up the app.
+  async function each<T>(items: T[], job: (item: T) => Promise<unknown>) {
+    for (let i = 0; i < items.length; i += 64) await Promise.all(items.slice(i, i + 64).map(job))
+  }
+
+  // Everything that isn't a folder; links are listed, never followed.
+  async function listed(dir: string, rel = '', out: string[] = []) {
+    for (const e of await fs.promises.readdir(rel ? at(dir, rel) : dir, { withFileTypes: true }).catch(() => [])) {
+      const child = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) await listed(dir, child, out)
+      else out.push(child)
+    }
+    return out
   }
 
   function removeEmpty(dir: string, rels: string[]) {
@@ -140,6 +155,11 @@ export function createFiles(fs: typeof nodeFs, manifestDir: string, userData: (r
     manifest: (key: string) => readJson<Manifest>(manifestFile(key)),
     // An earlier change to this app's files is still waiting to be undone.
     pending: (key: string) => !!lstat(journalFile(key)),
+    // The app's files stay, but are no longer ours to update or remove.
+    forget(key: string) {
+      settle(key)
+      fs.rmSync(manifestFile(key), { force: true })
+    },
     // The app's folder is now somewhere else.
     relocate(key: string, dir: string) {
       const m = readJson<Manifest>(manifestFile(key))
@@ -254,16 +274,22 @@ export function createFiles(fs: typeof nodeFs, manifestDir: string, userData: (r
       const remove: string[] = []
       let bytes = 0
       if (!m || !lstat(m.dir)) return { manifest: m, remove, keep: [] as string[], bytes }
-      for (const [rel, was] of Object.entries(m.files)) {
-        const s = lstat(at(m.dir, rel))
-        if (!s || s.isDirectory() || linked(m.dir, rel) || (userData(rel, m.launcher) && !await unchanged(at(m.dir, rel), was))) continue
+      const links = new Map<string, boolean>()
+      const throughLink = (rel: string) => rel.split('/').slice(0, -1).some((_, i, parts) => {
+        const p = parts.slice(0, i + 1).join('/')
+        if (!links.has(p)) links.set(p, !!lstat(at(m.dir, p))?.isSymbolicLink())
+        return links.get(p)
+      })
+      await each(Object.entries(m.files), async ([rel, was]) => {
+        const s = await fs.promises.lstat(at(m.dir, rel)).catch(() => null)
+        if (!s || s.isDirectory() || throughLink(rel)) return
+        // Same size and time as installed: not read again. Anything else is compared by its contents.
+        if (userData(rel, m.launcher) && !(s.size === was.size && (s.mtimeMs === was.mtime || await unchanged(at(m.dir, rel), was)))) return
         remove.push(rel)
         bytes += s.size
-      }
+      })
       const gone = new Set(remove)
-      let all: string[] = []
-      try { const t = tree(m.dir, true); all = [...t.files, ...t.outside] } catch {}
-      return { manifest: m, remove, keep: all.filter(f => !gone.has(f)), bytes }
+      return { manifest: m, remove: remove.sort(), keep: (await listed(m.dir)).filter(f => !gone.has(f)).sort(), bytes }
     },
 
     async uninstall(key: string) {
@@ -271,7 +297,7 @@ export function createFiles(fs: typeof nodeFs, manifestDir: string, userData: (r
       const { manifest, remove } = await this.plan(key)
       if (!manifest) return
       if (this.inUse(manifest.dir, remove)) throw new Error('This app seems to be running. Close it first.')
-      for (const rel of remove) fs.rmSync(at(manifest.dir, rel), { force: true })
+      await each(remove, rel => fs.promises.rm(at(manifest.dir, rel), { force: true }))
       removeEmpty(manifest.dir, Object.keys(manifest.files))
       // Remember the folder is this app's while anything is left in it, so a reinstall finds its saves.
       if (lstat(manifest.dir)) writeJson(manifestFile(key), { ...manifest, files: {} })

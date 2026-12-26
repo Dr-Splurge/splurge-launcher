@@ -6,6 +6,7 @@ export interface TvUi {
   afterGet: 'stay' | 'downloads'
   tabs: { order: string[]; off: string[] } // console tabs
   pinned: string[] // library keys on Home
+  other?: boolean // a tab of its own for apps without a console
   offer: boolean // offer TV mode when a controller is first used
 }
 export const tvDefaults: TvUi = { start: 'auto', size: 0, reduceMotion: false, afterGet: 'stay', tabs: { order: [], off: [] }, pinned: [], offer: true }

@@ -3,7 +3,9 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { errorText, recomps } from '../api'
 import { run } from '../actions'
 import { AppCard, useOpenApp } from '../components/AppCard'
-import { Setup } from './app/Setup'
+import { Setup, SetupChips } from './app/Setup'
+import { CatalogTags } from '../components/CatalogTags'
+import { appTabs } from '../nav'
 import { visible } from '../discover'
 import { ago, aiName, bytes, catalogUrl, gameName, osName, playtime, portName, projectUrl as urlOf, thisOs, typeName, words } from '../format'
 import { entryFor, getState, setDiscover, setUi, useStore } from '../store'
@@ -26,8 +28,6 @@ import { NativeOffer } from '../pc'
 import type { AppDetail, CatalogApp, Facets, Fetched, Page, PortSetting, Release } from '../types'
 
 type Readme = Awaited<ReturnType<typeof recomps.readme>>
-// The open tab per app, so coming back keeps it.
-const tabs = new Map<string, string>()
 
 function About({ slug }: { slug: string }) {
   const [readme, setReadme] = useState<Readme | undefined>()
@@ -79,7 +79,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
   const [releases, setReleases] = useState<Fetched<Page<Release>>>()
   const [consoles, setConsoles] = useState<Facets['consoles']>([])
   const [allChips, setAllChips] = useState(false)
-  const [tab, setTab] = useState(tabs.get(slug) ?? 'About')
+  const [tab, setTab] = useState(appTabs.get(slug) ?? 'About')
   const [size, setSize] = useState(0)
 
   const load = useCallback(() => {
@@ -138,11 +138,13 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
   const names = ['About', 'Releases', 'Player reports',
     ...(hasMods(app.launcher) || entry?.mods?.length ? ['Mods'] : []), ...(entry ? ['Saves'] : []), ...(port.length ? ['Port settings'] : []), ...(entry ? ['Manage'] : [])]
   const open = names.includes(tab) ? tab : 'About'
-  const show = (name: string) => { tabs.set(slug, name); setTab(name) }
+  const show = (name: string) => { appTabs.set(slug, name); setTab(name) }
   const facts: [string, ReactNode][] = [
     ['Platforms', app.supportedOS?.filter(o => o !== 'unknown').map(o => osName[o]).join(', ')],
     ['Type', typeName[app.projectType ?? '']],
     ['Genres', app.genres?.map(words).join(', ')],
+    ['Download formats', app.releaseFormats?.join(', ')],
+    ['Based on', [app.basedOn?.console && (consoles.find(x => x.id === app.basedOn!.console)?.name ?? app.basedOn.console.toUpperCase()), app.basedOn?.edition].filter(Boolean).join(' · ')],
     ['AI use', aiName(app.aiLevel)],
     [size ? 'Size on disk' : 'Download size', size ? bytes(size) : download ? bytes(download.size) : ''],
     ['Last played', entry?.lastPlayed ? ago(entry.lastPlayed) : ''],
@@ -175,6 +177,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <AppState app={app} entry={entry} slug={slug} full />
+              {entry && <SetupChips entry={entry} />}
               {!entry && <Button className="py-3" onClick={() => run(recomps.add(slug))}>Add to library</Button>}
               <Button className="py-3" onClick={() => show('Releases')}>Choose a version…</Button>
               {entry && <Button className="py-3" onClick={() => appPlaylists([entry])}>Playlists…</Button>}
@@ -217,6 +220,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
         </div>
         <aside className={`${embedded ? 'grid w-full grid-cols-3 gap-3' : 'w-60 shrink-0 space-y-3'} rounded-2xl border border-white/10 bg-surface/70 p-4 text-sm`}>
           {facts.map(([k, v]) => v && <div key={k}><p className="text-xs text-muted">{k}</p><p className="break-words">{v}</p></div>)}
+          <CatalogTags app={app} consoles={consoles} />
           <div className="flex flex-col items-start gap-1 border-t border-white/10 pt-3">
             {projectUrl && <Link url={projectUrl}>Project page</Link>}
             {project?.website && <Link url={project.website}>Website</Link>}

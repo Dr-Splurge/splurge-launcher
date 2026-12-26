@@ -6,7 +6,7 @@ import type fsType from 'fs'
 export interface Listing { path: string; parent: string | null; dirs: string[]; files: string[] }
 interface Options { win: boolean; home: string }
 
-const SYSTEM = /^(\.|\$)|^(System Volume Information|Recovery|Config\.Msi|PerfLogs|lost\+found)$/i
+const SYSTEM = /^\$|^(System Volume Information|Recovery|Config\.Msi|PerfLogs|lost\+found)$/i
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
 
 export function createBrowse(fs: typeof fsType, o: Options) {
@@ -29,7 +29,7 @@ export function createBrowse(fs: typeof fsType, o: Options) {
 
   return {
     // null: the starting places, as full paths. Otherwise names inside the folder.
-    browse(at: unknown, extensions?: unknown): Listing {
+    browse(at: unknown, extensions?: unknown, hidden?: unknown): Listing {
       if (at === null) return { path: '', parent: null, dirs: roots(), files: [] }
       if (typeof at !== 'string' || !p.isAbsolute(at) || /^[\\/]{2}/.test(at)) throw new Error("That folder can't be opened.")
       const dir = p.resolve(at)
@@ -38,7 +38,7 @@ export function createBrowse(fs: typeof fsType, o: Options) {
       const wanted = Array.isArray(extensions) ? extensions.filter((x): x is string => typeof x === 'string').map(x => x.replace(/^\*?\./, '').toLowerCase()) : []
       const dirs: string[] = [], files: string[] = []
       for (const e of list) {
-        if (SYSTEM.test(e.name)) continue
+        if (SYSTEM.test(e.name) || (hidden !== true && e.name.startsWith('.'))) continue
         let folder = e.isDirectory(), file = e.isFile()
         if (e.isSymbolicLink()) try { const s = fs.statSync(p.join(dir, e.name)); folder = s.isDirectory(); file = s.isFile() } catch { continue }
         if (folder) dirs.push(e.name)
@@ -47,8 +47,10 @@ export function createBrowse(fs: typeof fsType, o: Options) {
       return { path: dir, parent: p.dirname(dir) === dir ? null : p.dirname(dir), dirs: dirs.sort(byName).slice(0, 2000), files: files.sort(byName).slice(0, 2000) }
     },
     pick(chosen: unknown) {
-      if (typeof chosen !== 'string' || !p.isAbsolute(chosen) || !fs.existsSync(chosen)) throw new Error("That can't be found.")
-      pending = { path: p.resolve(chosen), until: Date.now() + 10_000 }
+      // Network paths are refused before anything touches them.
+      if (typeof chosen !== 'string' || !p.isAbsolute(chosen) || /^[\\/]{2}/.test(chosen) || !fs.existsSync(chosen)) throw new Error("That can't be found.")
+      // Short: a pick left over from a call that failed must not answer a later chooser.
+      pending = { path: p.resolve(chosen), until: Date.now() + 2000 }
     },
     // In place of a system chooser's answer; undefined when nothing was picked here, so the chooser opens. Used once.
     taken(kind: 'file' | 'folder') {

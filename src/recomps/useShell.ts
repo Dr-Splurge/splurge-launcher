@@ -7,6 +7,7 @@ import { portName } from './format'
 import { loadMusic, pause, play, stop } from './music'
 import { tvDefaults, tvScale } from './tv/logic'
 import { getState, useStore } from './store'
+import { remapButtons } from './pure'
 
 let audio: AudioContext | null = null
 function blip(frequency: number, volume: number) {
@@ -26,7 +27,7 @@ let toldRecovered = false
 // tv: TV mode is showing, with its own size.
 export function useShell(tv = false) {
   const ready = useStore(s => !!s.ui)
-  const { scale, scroll, swapAB, sounds, holdStop, music } = useStore(s => s.window)
+  const { scale, scroll, swapAB, binds, sounds, holdStop, music } = useStore(s => s.window)
   const running = useStore(s => s.library.some(e => e.running))
   const { size, reduceMotion } = useStore(s => s.window.tv) ?? tvDefaults
 
@@ -50,18 +51,18 @@ export function useShell(tv = false) {
     }
   }, [scale, tv, size, reduceMotion])
 
-  // The shared controller code reads navigator.getGamepads: hand it the buttons swapped and the right stick scaled.
+  // The shared controller code reads navigator.getGamepads: hand it the buttons moved and the right stick scaled.
   useEffect(() => {
-    if (!swapAB && scroll === 100) return
+    const moved = binds ?? {}
+    if (!swapAB && scroll === 100 && !Object.keys(moved).length) return
     const real = navigator.getGamepads
     navigator.getGamepads = () => real.call(navigator).map(p => {
       if (!p) return p
-      const [a, b, ...rest] = p.buttons
       const [x, y, rx, ry = 0] = p.axes
-      return { id: p.id, connected: p.connected, buttons: swapAB ? [b, a, ...rest] : p.buttons, axes: [x, y, rx, Math.abs(ry) > 0.2 ? (ry * scroll) / 100 : 0] } as unknown as Gamepad
+      return { id: p.id, connected: p.connected, buttons: remapButtons(p.buttons, moved, swapAB), axes: [x, y, rx, Math.abs(ry) > 0.2 ? (ry * scroll) / 100 : 0] } as unknown as Gamepad
     })
     return () => { navigator.getGamepads = real }
-  }, [swapAB, scroll])
+  }, [swapAB, scroll, binds])
 
   // Start + Select held for two seconds asks to stop the running app. A window only hears the controller while it is in front.
   useEffect(() => {

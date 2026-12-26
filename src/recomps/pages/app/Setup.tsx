@@ -8,6 +8,24 @@ import type { Entry, SetupStatus } from '../../types'
 
 const chips = { ready: ['Ready', 'bg-emerald-500/20 text-emerald-300'], missing: ['Missing', 'bg-amber-400/20 text-amber-200'], skipped: ['Skipped', 'bg-white/10 text-gray-300'] }
 
+// Easy setup off: the files still missing are offered beside Play, and can be put away.
+export function SetupChips({ entry }: { entry: Entry }) {
+  const [status, setStatus] = useState<SetupStatus>()
+  const [easy, setEasy] = useState(true)
+  useEffect(() => {
+    if (entry.kind !== 'catalog') return
+    recomps.setup(entry.key).then(setStatus, () => {})
+    recomps.settings().then(s => setEasy(s.easySetup), () => {})
+  }, [entry.key, entry.kind, entry.setup, entry.setupOff, !!entry.installed]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (easy && !status?.off) return null
+  return <>{status?.slots.filter(s => s.state === 'missing').map(s => (
+    <span key={s.id} className="flex items-center rounded-full border border-amber-300/40 bg-black/50 text-xs">
+      <button className="rounded-full py-1.5 pl-3 pr-2 hover:text-amber-200" onClick={() => gameFiles(entry.key, s.id)}>Choose {s.label}</button>
+      <button className="rounded-full py-1.5 pl-1 pr-3 text-muted hover:text-white" aria-label={`Dismiss ${s.label}`} onClick={() => run(recomps.setupSkip(entry.key, s.id, true))}>✕</button>
+    </span>
+  ))}</>
+}
+
 export function Setup({ entry }: { entry: Entry }) {
   const [status, setStatus] = useState<SetupStatus>()
   const [running, setRunning] = useState(false)

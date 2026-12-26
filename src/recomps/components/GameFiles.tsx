@@ -56,6 +56,7 @@ function Guide({ app, only, done }: { app: string; only?: string; done: (ok: boo
   return (
     <Sheet title={`${slot.label}${slots!.length > 1 ? ` (${at + 1} of ${slots!.length})` : ''}`} actions={<>
       <Button onClick={() => done(false)}>Cancel</Button>
+      {only ? null : <Button onClick={() => work(async () => { for (const s of slots!.slice(at)) await recomps.setupSkip(app, s.id, true); done(true) })}>I've already set it up</Button>}
       {only ? null : <Button onClick={() => work(async () => { await recomps.setupSkip(app, slot.id, true); next() })}>{slot.required ? 'Play without it' : 'Skip'}</Button>}
     </>}>
       <p>{slot.prompt ?? `This app needs a ${folder ? 'folder' : 'file'} from your own copy of the game.`}</p>

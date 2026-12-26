@@ -32,6 +32,8 @@ export interface Ctx {
   syncDir: string | null
   syncKey?: string | null // the app's folder in the sync folder; unset: `key`; null: it can't be matched across computers
   own?: string // the app's own folder inside the launcher's data (a port's {data}): a save place despite `banned`
+  labels?: Record<string, string> // user places picked for a place another computer named: path -> that name
+  adopt?: (place: string) => void // a place of the synced saves inside the app's folder was taken on
 }
 export interface Place { label: string; path: string; from: 'catalog' | 'user'; exists: boolean }
 interface FileEntry { place: string; name: string; size: number; sha256: string } // name '' : the place is a file
@@ -95,7 +97,7 @@ export function places(ctx: Ctx): Place[] {
   const add = (p: string | null, from: Place['from']) => {
     if (!p || out.length >= MAX_PLACES || !allowed(ctx, p) || out.some(o => within(o.path, p))) return
     // Two places must never share a label, or a restore would mix them up.
-    const base = labelOf(ctx, p)
+    const base = (from === 'user' && ctx.labels?.[p]) || labelOf(ctx, p)
     let label = base
     for (let n = 2; out.some(o => o.label.toLowerCase() === label.toLowerCase()); n++) label = `${base} (${n})`
     out.push({ label, path: p, from, exists: !!lstat(p) })
@@ -131,6 +133,28 @@ function placeFor(ctx: Ctx, label: string): string | null {
     if (at && allowed(ctx, at)) return at
   }
   return null
+}
+
+const ROOT_NAMES: Record<string, string> = { app: "the app's folder", documents: 'Documents', localData: 'Local app data', data: 'App data', config: 'the settings folder', home: 'your home folder', port: "the port's own data" }
+// A label in words.
+export function placeName(label: string) {
+  const [root, ...rest] = label.split('/')
+  const inside = rest.filter(Boolean).join('/')
+  if (!Object.hasOwn(ROOT_NAMES, root)) return `the folder "${inside || label}" (added by hand on the other computer)`
+  return inside ? `"${inside}" in ${ROOT_NAMES[root]}` : ROOT_NAMES[root]
+}
+
+// Places a synced backup names that this computer has none for. Ones inside the app's folder are taken on here.
+function unplaced(ctx: Ctx, m: Manifest) {
+  return [...new Set(m.files.map(f => f.place))].filter(label => {
+    if (placeFor(ctx, label)) return false
+    const [root, ...rest] = label.split('/')
+    const at = root === 'app' && ctx.roots.app && rest.some(Boolean) ? safeJoin(ctx.roots.app, rest.join('/')) : null
+    if (!at || !allowed(ctx, at)) return true
+    ctx.user.push(at)
+    ctx.adopt?.(at)
+    return !placeFor(ctx, label)
+  })
 }
 
 const fileAt = (place: string, name: string) => name ? safeJoin(place, name) : place
@@ -472,13 +496,15 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
     return null
   }
 
-  async function sync(ctx: Ctx): Promise<{ sync: SaveState['sync']; theirs?: Manifest; ours?: string; warning?: string }> {
-    if (!ctx.syncDir || !places(ctx).length) return { sync: 'off' }
-    if (syncKey(ctx) === null) return { sync: 'off', warning: "Sync is off for this app: a program or folder you added can't be matched to another computer." }
-    if (missing(ctx)) return { sync: 'folder-missing' }
+  async function sync(ctx: Ctx): Promise<{ sync: SaveState['sync']; theirs?: Manifest; ours?: string; warning?: string; unknown?: string[] }> {
+    if (!ctx.syncDir) return { sync: 'off' }
+    if (syncKey(ctx) === null) return places(ctx).length ? { sync: 'off', warning: "Sync is off for this app: a program or folder you added can't be matched to another computer." } : { sync: 'off' }
+    if (missing(ctx)) return { sync: places(ctx).length ? 'folder-missing' : 'off' }
+    const theirs = await theirsNewest(ctx)
+    const unknown = theirs ? unplaced(ctx, theirs) : []
+    if (!theirs && !places(ctx).length) return { sync: 'off' }
     const { files } = await collect(ctx, limits)
     const ours = files.length ? contentHash(files) : undefined
-    const theirs = await theirsNewest(ctx)
     if (!theirs) return { sync: ours ? 'ours-newer' : 'same', ours }
     const hash = contentHash(theirs.files)
     if (hash === ours) return { sync: 'same', ours, theirs }
@@ -487,11 +513,11 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
     const warning = [
       newer && `The synced saves come from a newer version of the app (${theirs.version}).`,
       theirs.os !== ctx.os && !ctx.crossPlatform && `The synced saves come from ${theirs.os === 'linux' ? 'Linux' : 'Windows'} and may not work here.`,
-      theirs.files.some(f => !placeFor(ctx, f.place)) && "Some synced saves belong in a folder that isn't approved on this computer.",
+      unknown.length && `Some synced saves belong in a place this computer doesn't know: ${unknown.map(placeName).join(', ')}.`,
     ].filter(Boolean).join(' ') || undefined
     // Taken without asking only when they were made on top of what is here. Otherwise the two went their own ways.
     const follows = ours === base(ctx) && theirs.parents?.includes(ours!)
-    return { sync: !ours || follows ? 'theirs-newer' : 'conflict', ours, theirs, warning }
+    return { sync: !ours || follows ? 'theirs-newer' : 'conflict', ours, theirs, warning, unknown }
   }
 
   // Copies the newest backup of the current saves into the sync folder: write under a temporary name, then rename.
@@ -520,6 +546,9 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
   }
 
   async function take(ctx: Ctx, theirs: Manifest) {
+    // Taking only a part and calling it agreed would drop the rest at the next push.
+    const unknown = unplaced(ctx, theirs)
+    if (unknown.length) throw new Error(`Nothing was copied: first pick the folder for ${unknown.map(placeName).join(', ')}, because this computer doesn't know where those saves go.`)
     const r = await apply(ctx, shared(ctx), theirs, true)
     agree(ctx, contentHash(theirs.files), theirs.parents)
     return r
@@ -542,7 +571,9 @@ export function createSaves(dir: string, limits: Limits = LIMITS) {
       if (ctx.syncDir && syncKey(ctx) !== null) folders.push([shared(ctx), syncKey(ctx)!])
       for (const [folder, key] of folders) {
         const m = ID.test(id) && readManifest(folder, id, key, limits)
-        if (m) return apply(ctx, folder, m)
+        if (!m) continue
+        if (folder !== local(ctx)) unplaced(ctx, m)
+        return apply(ctx, folder, m)
       }
       throw new Error("That backup isn't there any more.")
     },

@@ -197,3 +197,16 @@ test('keys that differ only in case are spotted', () => {
   store.entries.push({ key: 'qcat_AB', kind: 'catalog', name: 'A', addedAt: 1 })
   assert.ok(store.clash('qcat_ab') && !store.clash('qcat_AB'))
 })
+
+test('uninstall plan reads only files whose size or time differ from the install', async () => {
+  const { app, files } = await installed()
+  const ini = path.join(app, 'config.ini')
+  const { mtime } = files.manifest('k').files['config.ini']
+  const stamp = fs.statSync(ini).mtime
+  fs.writeFileSync(ini, 'DEFAULT') // same size
+  assert.ok((await files.plan('k')).keep.includes('config.ini'))
+  fs.utimesSync(ini, stamp, stamp)
+  assert.equal(typeof mtime, 'number')
+  fs.writeFileSync(ini, 'default') // as installed, but newer: read and found unchanged
+  assert.ok((await files.plan('k')).remove.includes('config.ini'))
+})

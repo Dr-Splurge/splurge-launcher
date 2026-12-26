@@ -3,7 +3,8 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import fs from 'original-fs' // plain fs treats .asar files as folders
 import { spawn } from 'child_process'
-import { MSI_WARNING, MsiUnconfirmed, openInstaller } from './installers'
+import { InstallerOnly, MSI_WARNING, MsiUnconfirmed, openInstaller, soleInstaller } from './installers'
+import type { InstallerRun } from './installer-run'
 import { appsDirs, checkIdentity, findSourceRelease } from './own'
 import type { Sources } from './sources'
 import { extract } from '../installer'
@@ -11,7 +12,7 @@ import { isLinux } from '../launch'
 import type { Asset, Entry, InstallOptions, InstallResult, Job, LauncherInfo, Release } from '../../src/recomps/types'
 import type { Api } from './api'
 import type { Files } from './files'
-import { chooseRelease, confirmReasons, formatRank, osRank, pickAsset, platformChange, rankPrograms, safeName, sha256Of, sourceReasons, updateAvailable, type Computer } from './logic'
+import { assetKind, assetRank, soleProgram, chooseRelease, confirmReasons, formatRank, osRank, pickAsset, platformChange, rankPrograms, safeName, sha256Of, sniff, sourceReasons, updateAvailable, type Computer } from './logic'
 import type { Kept } from './kept'
 import { download } from './net'
 import type { Store } from './store'
@@ -28,6 +29,8 @@ interface Deps {
   changed: () => void // library changed: save and tell the window
   jobsChanged: () => void
   beforeUpdate: (key: string) => Promise<void> // backs up saves; throwing stops the update
+  setups: Pick<InstallerRun, 'hold' | 'drop'> // downloads that are only an installer
+  consoleName: (id: string) => Promise<string> // its full name
 }
 interface Work { job: Job; slug: string; release: Release; asset: Asset; launcher?: LauncherInfo; early: boolean; abort: AbortController; opts: InstallOptions; page?: string; msiOk: boolean }
 
@@ -115,17 +118,26 @@ export function createInstaller(d: Deps) {
       if (!release) return fail(opts.releaseId ? "The catalog doesn't list that release any more." : why || 'No verified release of this app is available yet.')
       if (release.state === 'blocked') return fail(`This release is blocked and can't be installed. ${release.reasons?.join(' ') ?? ''}`.trim())
 
+      // Already downloaded and only an installer: the window asks what to do with it. Nothing runs by itself.
+      const ready = d.store.get(key)?.installer
+      if (ready && ready.releaseId === release.releaseId && fs.existsSync(path.join(ready.dir, ready.file)))
+        return { ok: false, reason: 'installer', canRun: !d.store.get(key)!.installed, file: path.basename(ready.file) }
+
       let asset: Asset
       if (opts.assetId) {
         const picked = [...release.assets, ...release.otherAssets ?? []].find(a => a.id === opts.assetId)
         if (!picked) return fail("The catalog doesn't list that file.")
-        if (formatRank(picked.filename, computer) === null || osRank(picked.os, computer) === null) return fail("That kind of file can't be installed here.")
+        if (assetRank(picked, computer) === null || osRank(picked.os, computer) === null) return fail("That kind of file can't be installed here.")
         asset = picked
       } else {
-        const pick = pickAsset(release, app?.launcher, computer, d.store.get(key)?.installed?.assetName)
+        const have = d.store.get(key)
+        const kind = isLinux && have?.installed ? have.assetKind ?? assetKind(have.installed.assetName ?? '') : undefined
+        const pick = pickAsset(release, app?.launcher, computer, have?.installed?.assetName, kind)
         if ('none' in pick) return fail(pick.none)
         if ('choose' in pick) return { ok: false, reason: 'choose', assets: pick.choose }
         asset = pick.asset
+        // Nor is an AppImage silently swapped for an archive, or back.
+        if (kind && kind !== 'other' && assetKind(asset.filename) !== kind) return { ok: false, reason: 'choose', assets: [asset] }
         // A native build is only swapped for a Windows one (or back) when the user picks the file.
         if (platformChange(d.store.get(key)?.installed?.assetOs, asset.os)) return { ok: false, reason: 'choose', assets: [asset] }
       }
@@ -191,11 +203,20 @@ export function createInstaller(d: Deps) {
   // The folder for an app: the one it already had, or a new one no other app uses.
   function folderFor(entry: Entry, launcher?: LauncherInfo, into?: string) {
     const manifests = d.files.manifests()
-    const mine = entry.installed?.dir ?? manifests.find(([k]) => k === entry.key)?.[1].dir
+    // Never into the folder an installer set the app up in.
+    const mine = entry.program ? undefined : entry.installed?.dir ?? manifests.find(([k]) => k === entry.key)?.[1].dir
     if (mine && fs.existsSync(path.dirname(mine))) return mine
     const base = safeName(launcher?.folderName || entry.app?.name || entry.name)
     const taken = [...manifests.filter(([k]) => k !== entry.key).map(([, m]) => m.dir), ...d.store.entries.flatMap(e => e.key !== entry.key && e.installed ? [e.installed.dir] : [])]
     return d.files.freeFolder(into ?? d.store.settings.appsDir, base, [...taken, ...reserved])
+  }
+
+  // The folder for a new install when each console has its own.
+  async function appsDirFor(entry: Entry, into?: string) {
+    const root = into ?? d.store.settings.appsDir, id = entry.app?.consoles?.[0]
+    const how = d.store.settings.consoleFolders
+    if (how === 'off' || !id) return root
+    return path.join(root, safeName(how === 'full' ? await d.consoleName(id) : id.toUpperCase(), 'other'))
   }
 
   async function unpack(file: string, out: string) {
@@ -205,9 +226,17 @@ export function createInstaller(d: Deps) {
     throw new Error(/not enough space|no space left/i.test(problem) ? "Couldn't unpack: the drive is full." : "Couldn't unpack the download. It's damaged, password protected or packed in a way the launcher can't read.")
   }
 
+  function kindOf(file: string) {
+    const head = Buffer.alloc(512)
+    const fd = fs.openSync(file, 'r')
+    try { fs.readSync(fd, head, 0, 512, 0) } finally { fs.closeSync(fd) }
+    return sniff(head)
+  }
+
   async function run({ job, release, asset, launcher, early, abort, opts, page, msiOk }: Work) {
     const entry = d.store.get(job.key)!
-    const dir = folderFor(entry, launcher, opts.dir)
+    const appsDir = await appsDirFor(entry, opts.dir)
+    const dir = folderFor(entry, launcher, appsDir)
     reserved.add(dir) // before anything is awaited, so no other job can pick it
     const downloads = path.join(path.dirname(dir), '.downloads') // same drive as the staging folder
     const stage = path.join(path.dirname(dir), '.staging', job.id) // same drive as the app, so moves are instant
@@ -237,15 +266,22 @@ export function createInstaller(d: Deps) {
       stop()
       let out = path.join(stage, 'files')
       fs.mkdirSync(out, { recursive: true })
-      const name = safeName(asset.filename, 'download')
-      if (ARCHIVE.test(name)) {
+      // A name that doesn't say what the file is: its first bytes do.
+      let added = ''
+      if (formatRank(asset.filename, computer) === null) {
+        added = kindOf(part)
+        if (!added || (!isLinux && (added === '.AppImage' || added === '.x86_64'))) throw new Error("The download isn't a kind of file that can be installed here.")
+      }
+      const name = safeName((asset.filename || 'download') + added, 'download')
+      const packed = /^\.(gz|xz|bz2|zst)$/.test(added)
+      if (ARCHIVE.test(name) || packed) {
         const archive = path.join(stage, name)
         fs.renameSync(part, archive)
         await unpack(archive, out)
         // tar.gz and friends, and releases that zip up one archive.
         for (let i = 0; i < 2; i++) {
           const inside = d.files.tree(out)
-          if (inside.files.length !== 1 || !ARCHIVE.test(inside.files[0])) break
+          if (inside.files.length !== 1 || !(ARCHIVE.test(inside.files[0]) || (packed && kindOf(path.join(out, inside.files[0])) === '.tar'))) break
           const next = path.join(stage, `files${i}`)
           await unpack(path.join(out, ...inside.files[0].split('/')), next)
           out = next
@@ -256,7 +292,21 @@ export function createInstaller(d: Deps) {
       } else {
         fs.renameSync(part, path.join(out, name))
       }
-      out = await openInstaller({ fs, tree: d.files.tree, unpack: (a, to) => extract(a, to, ''), msi, msiOk }, out, path.join(stage, 'installed'), !isLinux, page)
+      // Only an installer: it is put aside, and the user decides on their next click.
+      const hold = async (installer: string) => {
+        await d.setups.hold(entry, out, installer, opts.dir ?? d.store.settings.appsDir, { version: release.version, releaseId: release.releaseId, releasedAt: release.releasedAt, assetName: asset.filename, checked: !!expected })
+        throw new InstallerOnly(`This app only comes as an installer. Press ${entry.installed ? 'Update' : 'Install'} again to choose what to do with it.`)
+      }
+      // One set up by its installer before isn't quietly turned into an unpacked copy.
+      const again = entry.program && !isLinux ? soleInstaller(d.files.tree(out).files) : null
+      if (again) await hold(again)
+      try {
+        out = await openInstaller({ fs, tree: d.files.tree, unpack: (a, to) => extract(a, to, ''), msi, msiOk }, out, path.join(stage, 'installed'), !isLinux, page)
+      } catch (e) {
+        const installer = !isLinux && e instanceof InstallerOnly && !(e instanceof MsiUnconfirmed) ? soleInstaller(d.files.tree(out).files) : null
+        if (!installer) throw e
+        await hold(installer)
+      }
       if (!d.files.tree(out).files.length) throw new Error('The download is empty.')
       if (isLinux) for (const f of d.files.tree(out).files) if (/\.(appimage|x86_64|sh)$/i.test(f)) fs.chmodSync(path.join(out, f), 0o755)
       stop()
@@ -268,9 +318,12 @@ export function createInstaller(d: Deps) {
       const best = rankPrograms(programs, launcher?.preferredExecutables?.[computer.os], entry.app?.name)
       const before = entry.installed?.exe
       const previous = entry.installed ? before ?? null : undefined
+      d.setups.drop(entry)
+      delete entry.program
+      entry.assetKind = assetKind(asset.filename)
       entry.installed = {
         version: release.version, releaseId: release.releaseId, releasedAt: release.releasedAt, assetName: asset.filename, assetOs: asset.os, early: early || undefined, os: computer.os, dir,
-        exe: before && programs.includes(before) ? before : best.preferred || best.programs.length === 1 ? best.programs[0] : null,
+        exe: before && programs.includes(before) ? before : best.preferred ? best.programs[0] : soleProgram(best.programs),
         installedAt: Date.now(), checked: !!expected,
       }
       if (entry.update?.releaseId === release.releaseId || (entry.update && !updateAvailable(entry.installed, { version: entry.update.version, releasedAt: release.releasedAt }))) delete entry.update

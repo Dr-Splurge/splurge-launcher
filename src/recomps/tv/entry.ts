@@ -1,6 +1,6 @@
 // Getting into and out of TV mode.
 import { createElement, useEffect } from 'react'
-import { recomps } from '../api'
+import { onRecomps, recomps } from '../api'
 import { ask, Sheet } from '../actions'
 import { isRecomps } from '../nav'
 import { getState, setWindow } from '../store'
@@ -38,6 +38,7 @@ export function leaveTv(to?: string) {
 // Once, at start: --tv-mode always; otherwise the setting, when the app opens in Recomps and Ports.
 export async function startTv() {
   if (!window.recomps) return
+  onRecomps('tv', enterTv) // --tv-mode on a second start
   const shell = await recomps.shell()
   let go = shell.tv
   if (!go && isRecomps(location.hash.slice(1))) {

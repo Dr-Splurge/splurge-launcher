@@ -21,7 +21,7 @@ function Report({ r }: { r: Review }) {
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <span className={`font-bold ${color}`}>{label}</span>
         <span>{r.author}</span>
-        <span className="text-xs text-muted">{[r.version, date(r.createdAt), r.disputed && 'disputed'].filter(Boolean).join(' · ')}</span>
+        <span className="text-xs text-muted">{[r.version, date(r.createdAt), r.disputed && 'still broken'].filter(Boolean).join(' · ')}</span>
       </p>
       {r.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-200">{r.body}</p>}
       {specs && <p className="mt-1 text-xs text-muted">{specs}</p>}
@@ -55,7 +55,11 @@ export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
       </>}
       {list.items.filter(r => !tier || (r.tier ?? r.result) === tier).map(r => (
         <article key={r.id} className="rounded-xl bg-black/20 p-4">
-          {r.fixed ? (
+          {r.fixed && r.disputed ? <>
+              <p className="mb-2 text-sm font-semibold text-red-400">Still broken, though marked fixed in {r.fixed.version}</p>
+              <Report r={r} />
+            </>
+          : r.fixed ? (
             <details>
               <summary tabIndex={0} className="cursor-pointer text-sm text-muted">Fixed in {r.fixed.version} · report by {r.author}</summary>
               <div className="mt-2"><Report r={r} /></div>

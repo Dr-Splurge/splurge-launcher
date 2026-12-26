@@ -7,6 +7,38 @@ const NOT_A_BUILD = /\.(sha\d+(sum)?|md5|sig|asc|pem|pdb|sym|txt|md|json|ya?ml|b
 const FORMATS: RegExp[] = [/\.zip$/i, /\.7z$/i, /\.(tar(\.(gz|xz|bz2|zst))?|tgz|txz|tbz2?)$/i, /\.rar$/i, /\.appimage$/i, /\.exe$/i]
 const INSTALLER = /\.(msi|flatpak|flatpakref)$|\.msi\.(zip|7z)$|(setup|install)[^\\/]*\.exe$/i
 
+// A name without a known extension goes by the catalog's format field.
+const BY_FORMAT: Record<string, number> = { zip: 0, '7z': 1, tar: 2, gz: 2, xz: 2, bz2: 2, zst: 2, tgz: 2, rar: 3, appimage: 4, exe: 5 }
+const NOT_AN_APP = /\.(apk|aab|ipa|dmg|pkg|app|msi|deb|rpm|snap|sh|bat|cmd|ps1|jar|dll|pdf|png|jpe?g|gif|html?|xml|nro|nsp|vpk|cia)$|flatpak/i
+export const UNKNOWN_FORMAT = 7
+
+// formatRank, then the format field. A Windows or Linux file of an unknown kind is last choice: its contents decide.
+export function assetRank(a: { filename: string; format?: string; os: string }, computer: Computer): number | null {
+  const byName = formatRank(a.filename, computer)
+  if (byName !== null) return byName
+  if ([NOT_A_BUILD, INSTALLER, NOT_AN_APP, ...FORMATS].some(r => r.test(a.filename))) return null
+  const format = (a.format ?? '').toLowerCase()
+  if (Object.hasOwn(BY_FORMAT, format)) return format === 'appimage' && computer.os !== 'linux' ? null : BY_FORMAT[format]
+  return !NOT_AN_APP.test(`.${format}`) && (a.os === 'windows' || a.os === 'linux') ? UNKNOWN_FORMAT : null
+}
+
+// The extension a file's first bytes (512 or more) call for; '' when they say nothing.
+export function sniff(head: Uint8Array) {
+  const at = (i: number, ...bytes: number[]) => bytes.every((b, n) => head[i + n] === b)
+  const text = (i: number, s: string) => at(i, ...[...s].map(c => c.charCodeAt(0)))
+  if (text(0, 'PK\x03\x04')) return '.zip'
+  if (text(0, '7z') && at(2, 0xbc, 0xaf, 0x27, 0x1c)) return '.7z'
+  if (text(0, 'Rar!')) return '.rar'
+  if (at(0, 0x1f, 0x8b)) return '.gz'
+  if (at(0, 0xfd) && text(1, '7zXZ')) return '.xz'
+  if (text(0, 'BZh')) return '.bz2'
+  if (at(0, 0x28, 0xb5, 0x2f, 0xfd)) return '.zst'
+  if (text(257, 'ustar')) return '.tar'
+  if (text(0, 'MZ')) return '.exe'
+  if (text(0, '\x7fELF')) return text(8, 'AI\x02') ? '.AppImage' : '.x86_64'
+  return ''
+}
+
 // Lower is better; null when this version of the app can't install it.
 export function formatRank(filename: string, computer: Computer): number | null {
   if (NOT_A_BUILD.test(filename)) return null
@@ -30,17 +62,20 @@ function archRank(arch: string, computer: Computer): number | null {
 
 export type Pick = { asset: Asset } | { choose: Asset[] } | { none: string }
 
+// What a chosen file is, so an update doesn't silently change it.
+export const assetKind = (name: string): 'appimage' | 'archive' | 'other' => /\.appimage$/i.test(name) ? 'appimage' : FORMATS.slice(0, 4).some(r => r.test(name)) ? 'archive' : 'other'
+
 // The one file of a release to install here. `previous` (the file name installed before) settles a tie between versions.
-export function pickAsset(release: Release, launcher: LauncherInfo | undefined, computer: Computer, previous?: string): Pick {
+export function pickAsset(release: Release, launcher: LauncherInfo | undefined, computer: Computer, previous?: string, kind?: string): Pick {
   const filter = (release.installationOverride ?? launcher)?.releaseAssetFilter?.toLowerCase()
   const here = release.assets
     .filter(a => !filter || a.filename.toLowerCase().includes(filter))
     .map(a => ({ a, os: osRank(a.os, computer), arch: archRank(a.architecture, computer) }))
     .filter(x => x.os !== null && x.arch !== null)
   const ranked = here
-    .map(x => ({ a: x.a, score: [x.os!, x.arch!, formatRank(x.a.filename, computer)] }))
+    .map(x => ({ a: x.a, score: [x.os!, x.arch!, assetRank(x.a, computer)] }))
     .filter(x => x.score[2] !== null)
-    .map(x => ({ a: x.a, score: x.score[0]! * 10000 + x.score[1]! * 100 + x.score[2]! }))
+    .map(x => ({ a: x.a, score: (x.score[2] === UNKNOWN_FORMAT ? 1e6 : 0) + x.score[0]! * 10000 + x.score[1]! * 100 + x.score[2]! }))
     .sort((a, b) => a.score - b.score)
   if (!ranked.length) {
     return {
@@ -49,7 +84,11 @@ export function pickAsset(release: Release, launcher: LauncherInfo | undefined, 
         : 'This release has no file for this computer.',
     }
   }
-  const best = ranked.filter(x => x.score === ranked[0].score).map(x => x.a)
+  // The kind chosen before comes first, among files for the same system and processor.
+  const near = ranked.filter(x => Math.floor(x.score / 100) === Math.floor(ranked[0].score / 100))
+  const wanted = kind ? near.filter(x => assetKind(x.a.filename) === kind) : []
+  const from = wanted.length ? wanted : ranked
+  const best = from.filter(x => x.score === from[0].score).map(x => x.a)
   if (best.length === 1) return { asset: best[0] }
   const stem = (n: string) => n.toLowerCase().replace(/v?\d+([._-]\d+)*/g, '#')
   const same = previous ? best.filter(a => stem(a.filename) === stem(previous)) : []
@@ -65,6 +104,13 @@ export function matchPattern(pattern: string, name: string) {
 
 const NOT_THE_APP = /unins|^setup|crash(pad|handler|report|sender)|helper|updater|vc_?redist|redist|dxsetup|dxwebsetup|dotnet|notification_helper/i
 
+const isScript = (name: string) => /\.(bat|cmd)$/i.test(name)
+// The program that needs no question: the only one, not counting .bat and .cmd helpers beside it.
+export function soleProgram(programs: string[]) {
+  const real = programs.filter(p => !isScript(p))
+  return real.length === 1 ? real[0] : programs.length === 1 ? programs[0] : null
+}
+
 // Orders the programs of an install ('/' separated, relative). `preferred`: the first one matches a catalog pattern.
 export function rankPrograms(files: string[], patterns: string[] = [], title = '') {
   const words = title.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|and|edition)$/.test(w))
@@ -72,10 +118,10 @@ export function rankPrograms(files: string[], patterns: string[] = [], title = '
     const name = file.slice(file.lastIndexOf('/') + 1)
     const i = patterns.findIndex(p => matchPattern(p, name))
     const plain = name.toLowerCase().replace(/[^a-z0-9]/g, '')
-    return { file, pref: i < 0 ? patterns.length : i, depth: file.split('/').length, hits: words.filter(w => plain.includes(w)).length }
+    return { file, script: isScript(name) ? 1 : 0, pref: i < 0 ? patterns.length : i, depth: file.split('/').length, hits: words.filter(w => plain.includes(w)).length }
   })
     .filter(x => x.pref < patterns.length || !NOT_THE_APP.test(x.file.slice(x.file.lastIndexOf('/') + 1)))
-    .sort((a, b) => a.pref - b.pref || a.depth - b.depth || b.hits - a.hits || a.file.localeCompare(b.file))
+    .sort((a, b) => a.pref - b.pref || a.script - b.script || a.depth - b.depth || b.hits - a.hits || a.file.localeCompare(b.file))
   return { programs: ranked.map(x => x.file), preferred: !!ranked.length && ranked[0].pref < patterns.length }
 }
 

@@ -86,12 +86,17 @@ export function createOwn(d: OwnDeps) {
     const mine = new Set(taken().map(same))
     const apps = appsDirs(d.store.settings)
     const filled = (dir: string) => { try { return !!fs.readdirSync(dir).length } catch { return false } }
-    return apps.flatMap(root => {
+    const folders = (root: string) => {
       let names: import('node:fs').Dirent[] = []
       try { names = fs.readdirSync(root, { withFileTypes: true }) } catch {}
       return names.filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => ({ dir: path.join(root, e.name), name: e.name }))
-        .filter(o => !mine.has(same(o.dir)) && !apps.some(a => within(o.dir, a)) && filled(o.dir))
-    })
+    }
+    const used = [...mine], ignored = new Set((d.store.settings.ignoredOrphans ?? []).map(same))
+    // A folder holding listed apps (a console's subfolder) is looked into, not offered.
+    const holds = (dir: string) => used.some(u => u !== same(dir) && within(dir, u))
+    return apps.flatMap(root => folders(root).flatMap(o => holds(o.dir) ? folders(o.dir) : [o]))
+      .filter(o => !mine.has(same(o.dir)) && !apps.some(a => within(o.dir, a)) && filled(o.dir))
+      .map(o => ignored.has(same(o.dir)) ? { ...o, ignored: true } : o)
   }
 
   async function fingerprint(file: string) {
@@ -184,6 +189,15 @@ export function createOwn(d: OwnDeps) {
       d.changed()
     },
     async orphans() { return orphanList() },
+    async ignoreOrphan(dir: string, ignored: boolean) {
+      const list = d.store.settings.ignoredOrphans.filter(x => same(x) !== same(String(dir)))
+      if (ignored === true) {
+        if (!orphanList().some(o => o.dir === dir)) throw new Error("That folder isn't one of the unlisted app folders.")
+        list.push(dir)
+      }
+      d.store.settings.ignoredOrphans = list.slice(-500)
+      d.changed()
+    },
     async adoptOrphan(dir: string, name: string) {
       const found = orphanList().find(o => o.dir === dir)
       if (!found) throw new Error("That folder isn't one of the unlisted app folders.")
@@ -192,13 +206,14 @@ export function createOwn(d: OwnDeps) {
     async moveApp(key: string, dir: string) {
       const entry = d.need(key)
       const from = entry.installed?.dir
-      if (entry.kind === 'local' || !from) throw new Error("This app's files can't be moved by the launcher.")
+      if (entry.kind === 'local' || entry.program || !from) throw new Error("This app's files can't be moved by the launcher.")
       if (d.isRunning(entry.key)) throw new Error('Close the app first.')
       if (d.installer.busy(entry.key) || d.files.pending(entry.key)) throw new Error('Wait for its download or update to finish first.')
       const root = appsDirs(d.store.settings).find(r => typeof dir === 'string' && same(r) === same(dir))
       if (!root) throw new Error('Pick one of your apps folders.')
       if (!exists(from)) throw new Error("Its folder can't be found.")
-      if (same(path.dirname(from)) === same(root)) return
+      // Already in that apps folder, directly or in its console's subfolder.
+      if (same(path.dirname(from)) === same(root) || same(path.dirname(path.dirname(from))) === same(root)) return
       if (!appsDirs(d.store.settings).some(a => within(a, from) && same(a) !== same(from))) throw new Error("Only apps inside one of your apps folders can be moved.")
       fs.mkdirSync(root, { recursive: true })
       // By where they really are: a linked apps folder must not lead back into the app.
@@ -214,10 +229,12 @@ export function createOwn(d: OwnDeps) {
       const entry = d.need(key)
       if (!entry.installed) throw new Error("This app isn't installed.")
       if (d.isRunning(entry.key) || d.installer.busy(entry.key)) throw new Error('Close the app first.')
-      const chosen = await d.choose(entry.kind === 'local' ? 'program' : 'folder')
+      const chosen = await d.choose(entry.kind === 'local' || entry.program ? 'program' : 'folder')
       if (!chosen) return false
       const from = entry.installed.dir
-      if (entry.kind === 'local') {
+      if (entry.kind === 'local' || entry.program) {
+        if (d.computer.os === 'windows' && !/\.exe$/i.test(chosen)) throw new Error('Pick a program (.exe).')
+        if (!fs.statSync(chosen).isFile()) throw new Error('Pick a program, not a folder.')
         remap(entry, from, path.dirname(chosen))
         entry.program = chosen
         entry.installed.dir = path.dirname(chosen)
@@ -244,6 +261,7 @@ export function createOwn(d: OwnDeps) {
 
   return {
     methods,
+    picked: (file: string) => picked.has(file),
     sourced,
     missing: (e: Entry) => !!e.installed && !exists(e.program ?? e.installed.dir),
     async releases(e: Entry) { return { data: { items: await d.sources.releases(e.source!), isDone: true }, stale: false } },
@@ -261,7 +279,7 @@ export function createOwn(d: OwnDeps) {
           else delete e.update
           d.changed()
           // Only when asked for on this app; anything that needs a yes is left for the user.
-          if (e.update && e.updateMode === 'auto' && e.skipVersion !== e.update.version && !d.isRunning(e.key) && !d.installer.busy(e.key)) await d.installer.install(e.key, { releaseId: e.update.releaseId })
+          if (e.update && !e.program && e.updateMode === 'auto' && e.skipVersion !== e.update.version && !d.isRunning(e.key) && !d.installer.busy(e.key)) await d.installer.install(e.key, { releaseId: e.update.releaseId })
         } catch (err) { console.error('recomps update check', e.key, err) }
       }
     },

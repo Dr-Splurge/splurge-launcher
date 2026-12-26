@@ -5,8 +5,8 @@ import { confirm, hide, play, run, showError } from '../actions'
 import { addApp } from '../components/AddApp'
 import { addToSteam, removeFromSteam } from '../pc'
 import { ago, bytes, canInstall, gameName, portName, words } from '../format'
-import { bestPort, groupEntries, members, releaseTime, sortEntries, sorts, stackByGame, type GroupId, type SortId } from '../match'
-import { entryFor, getState, hasUpdate, setUi, useStore, type LibraryUi } from '../store'
+import { bestPort, groupEntries, members, sortEntries, sorts, stackByGame, type GroupId, type SortId } from '../match'
+import { entryFor, hasUpdate, setUi, useReleaseDates, useStore, type LibraryUi } from '../store'
 import { setBackdrop } from '../../components/Backdrop'
 import { AppCard } from '../components/AppCard'
 import { filterCount, FilterFields, useConsoleName } from '../components/Filters'
@@ -24,6 +24,9 @@ import type { Entry, FollowedItem, Playlist } from '../types'
 // Kept while the app is open.
 const kept = { search: '', view: 'all', picked: '', own: true }
 const baseWidth = { box: 10, wide: 15, icon: 8 }
+// Each group gets its own colour, the same one every time.
+const sectionColors = ['#7b2fff', '#ff6b35', '#10b981', '#38bdf8', '#f472b6', '#fbbf24']
+const sectionColor = (id: string) => sectionColors[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % sectionColors.length]
 
 function Hero({ entry }: { entry: Entry }) {
   const navigate = useNavigate()
@@ -117,22 +120,7 @@ export function Library() {
   const [background, setBackground] = useState<string | null>(null)
   useEffect(() => { recomps.background().then(setBackground, () => {}) }, [])
 
-  // Game release dates aren't in the library's copy of an app: fetched one by one, only while sorting by them.
-  const byRelease = ui?.sort === 'release'
-  useEffect(() => {
-    if (!byRelease || !loaded) return
-    let live = true
-    ;(async () => {
-      for (const { app } of getState().library) {
-        if (!app?.games?.length || app.slug in getState().ui!.released) continue
-        const detail = await recomps.app(app.slug)
-        if (!live) return
-        setUi({ released: { ...getState().ui!.released, [app.slug]: releaseTime(detail.data.games?.[0]) } })
-        await new Promise(r => setTimeout(r, 300))
-      }
-    })().catch(e => console.error(e))
-    return () => { live = false }
-  }, [byRelease, loaded])
+  useReleaseDates(ui?.sort === 'release')
 
   const shownLibrary = useMemo(() => library.filter(e => !e.hidden), [library])
   const sets = useMemo(() => {
@@ -258,7 +246,7 @@ export function Library() {
   const content = groups.map(g => (
     <section key={g.id}>
       {ui.group !== 'none' && (
-        <div className="mt-2 flex items-center gap-2 border-b border-white/10 pb-1">
+        <div className="mt-2 flex items-center gap-2 rounded-md border-b border-l-4 py-1 pl-2" style={{ borderColor: sectionColor(g.id), backgroundColor: `${sectionColor(g.id)}1f` }}>
           <button aria-expanded={!closed(g.id)} className="rounded px-1 text-sm font-bold"
             onClick={() => setUi({ collapsed: closed(g.id) ? ui.collapsed.filter(c => c !== `${ui.group}:${g.id}`) : [...ui.collapsed, `${ui.group}:${g.id}`] })}>
             <span className="inline-block w-4 text-muted">{closed(g.id) ? '▸' : '▾'}</span>{g.label} <span className="text-xs font-normal text-muted">{g.items.length}</span>

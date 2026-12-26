@@ -117,11 +117,13 @@ export function outputTail(fs: typeof import('node:fs'), file: string, lines = 1
 }
 
 // What to tell the user when an app closes; null for a normal close.
-export function exitNotice(name: string, code: number | null, ms: number, exits: Record<string, string>) {
-  if (code === 0 || code === null) return null
+export function exitNotice(name: string, code: number | null, ms: number, exits: Record<string, string>, signal?: string | null) {
+  // Signals that mean a crash; being asked to end (TERM, INT, HUP, KILL) is not one.
+  if (code === null) return signal && /^SIG(SEGV|ABRT|ILL|BUS|FPE|TRAP|SYS)$/.test(signal) ? `${name} closed unexpectedly (${signal}).` : null
+  if (code === 0) return null
   const said = exitMessage({ exits }, code)
   if (said !== undefined) return said
-  return ms < 10_000 ? `${name} stopped right after starting (code ${code}).` : null
+  return ms < 10_000 ? `${name} stopped right after starting (code ${code}).` : `${name} closed with an error (code ${code}).`
 }
 
 // Fills {install}, {data}, {config}, {local} and {input:id}. A value with a part that's unknown is left out.

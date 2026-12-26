@@ -7,11 +7,11 @@ const resolve = (url: string, base?: string) => { try { return new URL(url, base
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-')
 
 // Catalog text is untrusted: only plain formatting survives, images are https only, links never move the window.
-function clean(markdown: string, rawBase?: string, htmlBase?: string, isHtml?: boolean) {
+function clean(markdown: string, rawBase?: string, htmlBase?: string, isHtml?: boolean, fold?: boolean) {
   const html = isHtml ? markdown : marked.parse(markdown.replace(/\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/g, '**$1**'), { async: false }) as string
   const body = DOMPurify.sanitize(html, {
     RETURN_DOM: true,
-    FORBID_TAGS: ['style', 'form', 'iframe', 'input', 'button', 'textarea', 'select', 'video', 'audio', 'source', 'picture', 'svg', 'math', 'link', 'meta', 'base', 'map', 'area'],
+    FORBID_TAGS: ['style', 'form', 'iframe', 'input', 'button', 'textarea', 'select', 'video', 'audio', 'source', 'picture', 'svg', 'math', 'link', 'meta', 'base', 'map', 'area', 'dialog'],
     FORBID_ATTR: ['style', 'id', 'name', 'class', 'srcset', 'background', 'tabindex', 'autofocus', 'usemap'],
     ALLOW_DATA_ATTR: false,
   }) as HTMLElement
@@ -29,7 +29,30 @@ function clean(markdown: string, rawBase?: string, htmlBase?: string, isHtml?: b
     img.setAttribute('loading', 'lazy')
     if (!img.closest('a')) img.setAttribute('tabindex', '0')
   }
+  if (fold) foldHeadings(body)
   return body.innerHTML
+}
+
+// Each heading below the title folds what is under it.
+function foldHeadings(body: HTMLElement) {
+  const open: { level: number; box: HTMLElement }[] = []
+  for (const node of [...body.childNodes]) {
+    const level = node instanceof HTMLHeadingElement ? Number(node.tagName[1]) : 0
+    while (level && open.length && open[open.length - 1].level >= level) open.pop()
+    let into = open[open.length - 1]?.box ?? body
+    if (level > 1) {
+      const box = document.createElement('details'), summary = document.createElement('summary')
+      box.open = true
+      summary.tabIndex = 0
+      summary.className = 'cursor-pointer'
+      summary.style.display = 'list-item'
+      ;(node as HTMLElement).style.display = 'inline'
+      summary.append(node)
+      box.append(summary)
+      into.append(box)
+      open.push({ level, box })
+    } else into.append(node)
+  }
 }
 
 export function Viewer({ images, start, close }: { images: string[]; start: number; close: () => void }) {
@@ -107,7 +130,7 @@ function Find({ body, html }: { body: RefObject<HTMLDivElement | null>; html: st
 // `html`: the text is already HTML (GameBanana); it is cleaned the same way.
 export function Markdown({ text, rawBase, htmlBase, find, html: isHtml }: { text: string; rawBase?: string; htmlBase?: string; find?: boolean; html?: boolean }) {
   const body = useRef<HTMLDivElement>(null)
-  const html = useMemo(() => clean(text, rawBase, htmlBase, isHtml), [text, rawBase, htmlBase, isHtml])
+  const html = useMemo(() => clean(text, rawBase, htmlBase, isHtml, find), [text, rawBase, htmlBase, isHtml, find])
   const [viewer, setViewer] = useState<{ images: string[]; start: number; from: HTMLElement } | null>(null)
 
   const act = (e: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) => {
@@ -118,6 +141,7 @@ export function Markdown({ text, rawBase, htmlBase, find, html: isHtml }: { text
       const href = link.getAttribute('href')
       if (href?.startsWith('#')) {
         const heading = [...e.currentTarget.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(h => slugify(h.textContent ?? '') === href.slice(1))
+        for (let d = heading?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true
         heading?.scrollIntoView({ behavior: 'smooth' })
       } else if (href) recomps.openLink(href).catch(() => {})
     } else if (target instanceof HTMLImageElement && target.tabIndex === 0) {

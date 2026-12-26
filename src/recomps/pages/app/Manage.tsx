@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { recomps } from '../../api'
 import { chooseProgram, pick, remove, rename, run, uninstall } from '../../actions'
 import { date, portName } from '../../format'
-import { hasUpdate } from '../../store'
+import { hasUpdate, useStore } from '../../store'
+import { members } from '../../match'
 import { addToSteam, desktopShortcut, removeFromSteam, RunnerRows } from '../../pc'
-import { Toggle } from '../../components/menus'
+import { appPlaylists, editTags, Toggle } from '../../components/menus'
 import { thisOs } from '../../format'
 import { Button } from '../../components/ui'
 import type { Entry } from '../../types'
@@ -34,11 +35,17 @@ export function Manage({ entry }: { entry: Entry }) {
   const [byDefault, setByDefault] = useState(false)
   useEffect(() => { if (listed.length) recomps.settings().then(s => setByDefault(s.portableMarkers), () => {}) }, [listed.length])
   const markers = entry.markers ?? (byDefault ? listed : [])
+  const [launcherSkip, setLauncherSkip] = useState<boolean | null>(null)
+  useEffect(() => { setLauncherSkip(null); if (i) recomps.launcherSkip(entry.key).then(setLauncherSkip, () => {}) }, [entry.key, i?.version])
+  const playlists = useStore(s => s.playlists), library = useStore(s => s.library)
+  const inLists = playlists.filter(p => members(p, library).some(e => e.key === entry.key)).map(p => p.name)
   const pre = entry.prereleases === undefined ? '' : String(entry.prereleases)
 
   return (
     <div>
       <Row label="Name"><span className="min-w-0 flex-1 break-words">{portName(entry)}</span><Button onClick={() => rename(entry)}>Rename</Button></Row>
+      <Row label="Playlists"><span className="min-w-0 flex-1 break-words">{inLists.join(', ') || 'None'}</span><Button onClick={() => appPlaylists([entry])}>Playlists…</Button></Row>
+      <Row label="Tags"><span className="min-w-0 flex-1 break-words">{entry.tags?.join(', ') || 'None'}</span><Button onClick={() => editTags([entry])}>Tags…</Button></Row>
       {i && <>
         <Row label="Folder"><span className="min-w-0 flex-1 break-all">{i.dir}</span><Button onClick={() => run(recomps.openFolder(entry.key))}>Open folder</Button>
           {entry.kind !== 'local' && <Button onClick={move}>Move…</Button>}</Row>
@@ -69,6 +76,10 @@ export function Manage({ entry }: { entry: Entry }) {
           </select>
         </Row>
         <Row label="Program"><span className="min-w-0 flex-1 break-all">{i.exe || 'Asked on next Play'}</span><Button onClick={() => chooseProgram(entry.key)}>Change program</Button></Row>
+        {launcherSkip !== null && <Row label="Own launcher">
+          <Toggle on={launcherSkip} onClick={async () => { if (await run(recomps.setLauncherSkip(entry.key, !launcherSkip))) setLauncherSkip(!launcherSkip) }}>Skip it</Toggle>
+          <span className="min-w-[14rem] flex-1 text-xs text-muted">Go straight to the game, past the port's own launcher window.</span>
+        </Row>}
         {listed.length > 0 && entry.kind !== 'local' && <Row label="Marker files">
           {listed.map(n => <Toggle key={n} on={markers.includes(n)} onClick={() => run(recomps.setMarkers(entry.key, markers.includes(n) ? markers.filter(x => x !== n) : [...markers, n]))}>{n}</Toggle>)}
           <span className="min-w-[14rem] flex-1 text-xs text-muted">Empty files beside the program that change where it keeps its data.</span>

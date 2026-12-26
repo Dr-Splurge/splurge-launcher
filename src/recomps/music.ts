@@ -6,9 +6,10 @@ import { getState } from './store'
 let tracks: { name: string; url: string }[] = []
 let at = 0
 let audio: HTMLAudioElement | null = null
-let state = { count: 0, name: '', playing: false }
+let state = { lists: [] as string[], count: 0, name: '', playing: false }
 const listeners = new Set<() => void>()
-const emit = () => { state = { count: tracks.length, name: tracks[at]?.name ?? '', playing: !!audio && !audio.paused }; listeners.forEach(l => l()) }
+let lists: string[] = [] // folders of the music folder, each one a playlist
+const emit = () => { state = { lists, count: tracks.length, name: tracks[at]?.name ?? '', playing: !!audio && !audio.paused }; listeners.forEach(l => l()) }
 
 function player() {
   if (!audio) {
@@ -38,12 +39,20 @@ export function pause() {
 }
 export function next() { if (tracks.length) { at = (at + 1) % tracks.length; play() } }
 export function setVolume(v: number) { if (audio) audio.volume = v / 100 }
-export function stop() { if (audio) { audio.pause(); audio.removeAttribute('src') } tracks = []; at = 0; emit() }
+let generation = 0 // a stop() cancels a load still on its way
+export function stop() { generation++; if (audio) { audio.pause(); audio.removeAttribute('src') } tracks = []; at = 0; emit() }
 // Reads the folder; false when there is nothing to play.
 export async function loadMusic() {
-  tracks = await recomps.music().catch(() => [])
-  at = Math.min(at, Math.max(0, tracks.length - 1))
+  const mine = generation
+  const found = await recomps.music().catch(() => [])
+  if (mine !== generation) return false
+  if (!found.length) { stop(); lists = []; return false }
+  lists = [...new Set(found.flatMap(t => t.folder ? [t.folder] : []))]
+  const list = getState().window.musicList
+  const chosen = found.filter(t => t.folder === list)
+  tracks = list && chosen.length ? chosen : found
+  at = Math.min(at, tracks.length - 1)
   emit()
-  return tracks.length > 0
+  return true
 }
 export const useMusic = () => useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => state)

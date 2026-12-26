@@ -1,8 +1,10 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { onRecomps, recomps } from './api'
+import { releaseTime } from './match'
 import type { GroupId, SortId } from './match'
 import { discoverDefaults, type DiscoverUi } from './discover'
 import type { TvUi } from './tv/logic'
+import type { Binds, TagPrefs } from './pure'
 import type { CatalogApp, Entry, Job, LibraryFilter, Playlist } from './types'
 
 // The library page's saved choices (settings.ui.library).
@@ -22,8 +24,12 @@ const defaults: LibraryUi = {
 export interface WindowUi {
   scale: number; scroll: number; swapAB: boolean; sounds: boolean; holdStop: boolean
   music: boolean; volume: number
+  musicList?: string // a folder of the music folder; unset: all of it
   bar: string[] // the top bar's icon buttons, in order
   notNow: string[] // native build offers put away (key:version)
+  tags?: TagPrefs // catalog tags put away
+  binds?: Binds // controller buttons moved by the user
+  barLabels?: boolean
   tv?: TvUi
 }
 export const windowDefaults: WindowUi = { scale: 100, scroll: 100, swapAB: false, sounds: false, holdStop: false, music: false, volume: 50, bar: ['downloads', 'settings'], notNow: [] }
@@ -106,3 +112,22 @@ export const waitForJob = (id: string) => new Promise<Job | undefined>(resolve =
   listeners.add(check)
   check()
 })
+
+// Game release dates aren't in the library's copy of an app: fetched one by one, only while sorting by them.
+export function useReleaseDates(wanted: boolean) {
+  const loaded = useStore(s => s.loaded)
+  useEffect(() => {
+    if (!wanted || !loaded) return
+    let live = true
+    ;(async () => {
+      for (const { app } of state.library) {
+        if (!app?.games?.length || app.slug in state.ui!.released) continue
+        const detail = await recomps.app(app.slug)
+        if (!live) return
+        setUi({ released: { ...state.ui!.released, [app.slug]: releaseTime(detail.data.games?.[0]) } })
+        await new Promise(r => setTimeout(r, 300))
+      }
+    })().catch(e => console.error(e))
+    return () => { live = false }
+  }, [wanted, loaded])
+}
