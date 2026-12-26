@@ -14,12 +14,28 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci
+      - name: Automatic tests on Linux
+        run: npm test
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfuse2t64 libgl1 libgl1-mesa-dri libasound2t64
+        if: '!cancelled()'
       - run: bash .github/deck-test/build.sh
+        if: '!cancelled()'
       - name: Released v0.4.3 package (made on Windows)
+        if: '!cancelled()'
         run: curl -fsSL -o /tmp/released.tar.gz https://github.com/Dr-Splurge/splurge-launcher/releases/download/v0.4.3/SplurgeLauncher-SteamOS.tar.gz
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick x11-apps
+        if: '!cancelled()'
       # No network but this machine itself, so the app can't reach any website from here.
       - run: sudo unshare -n bash -c 'ip link set lo up && exec sudo -u runner --preserve-env=PATH env HOME=/home/runner PATH="$PATH" xvfb-run -a -s "-screen 0 1280x800x24" bash .github/deck-test/run.sh'
+        if: '!cancelled()'
+      # Only the port catalog and GitHub can be reached, so the app still can't reach any game site from here.
+      - name: Recomps and Ports
+        if: '!cancelled()'
+        run: |
+          cp /etc/hosts /tmp/hosts; echo 'hosts: files' >/tmp/nsswitch; : >/tmp/resolv
+          for h in api.quiverlauncher.com cdn.quiverlauncher.com github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com; do
+            echo "$(getent ahostsv4 $h | head -1 | cut -d' ' -f1) $h" >>/tmp/hosts; done
+          sudo unshare -m bash -c 'mount --bind /tmp/hosts /etc/hosts; mount --bind /tmp/nsswitch /etc/nsswitch.conf; mount --bind /tmp/resolv /etc/resolv.conf; exec sudo -u runner --preserve-env=PATH env HOME=/home/runner PATH="$PATH" xvfb-run -a -s "-screen 0 1280x800x24" bash .github/deck-test/recomps.sh'
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: results, path: /tmp/results }
