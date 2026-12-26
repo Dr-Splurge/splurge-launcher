@@ -117,7 +117,7 @@ app.on('second-instance', (_, argv, _cwd, data) => {
   if (link && modManager) openModLink(link)
   const web = mainWindow?.webContents
   if (web && argv.includes('--tv-mode')) {
-    const tv = () => web.send('recomps:event', 'tv', null)
+    const tv = () => web.executeJavaScript(`dispatchEvent(new Event('tv-mode'))`) // heard in src/recomps/tv/entry.ts
     if (web.isLoading()) web.once('did-finish-load', tv)
     else tv()
   }

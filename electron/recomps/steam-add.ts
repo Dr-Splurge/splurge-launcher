@@ -40,7 +40,7 @@ export function applyShortcuts(before: Buffer | null, requests: Record<string, R
   let data: VMap = { shortcuts: {} }
   if (before?.length) {
     try { data = parseVdf(before) } catch { data = {} }
-    if (!writeVdf(data).equals(before)) throw new Error("Steam's shortcut list couldn't be read safely, so it was left alone.")
+    if (!writeVdf(data).equals(before)) throw new Error("Steam's list of added games is in a shape Splurge can't rewrite without losing something, so it wasn't touched.")
   }
   const name = Object.keys(data).find(k => k.toLowerCase() === 'shortcuts') ?? 'shortcuts'
   const list = Object.values((data[name] as VMap) ?? {}) as VMap[]

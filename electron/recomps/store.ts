@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Entry, RecompsSettings } from '../../src/recomps/types'
 
 export function createStore(dir: string, defaultAppsDir: string) {
-  const defaults = (): RecompsSettings => ({ appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, backups: true, keepBackups: 10, syncDir: null, runner: null, romFolders: [], easySetup: true, extraAppsDirs: [], portableMarkers: false, setupDone: false, keepDownloads: false, keepDownloadsGb: 50, musicDir: null, consoleFolders: 'off', ignoredOrphans: [] })
+  const defaults = (): RecompsSettings => ({ appsDir: defaultAppsDir, updateMode: 'ask', maxDownloads: 3, timing: 'wait', prereleases: false, ui: {}, backups: true, keepBackups: 10, syncDir: null, runner: null, romFolders: [], easySetup: true, extraAppsDirs: [], portableMarkers: false, setupDone: false, keepDownloads: false, keepDownloadsGb: 50, musicDir: null, consoleFolders: 'off', ignoredOrphans: [], consoleDirs: [] })
   const file = path.join(dir, 'library.json')
   const read = (f: string) => {
     try {
@@ -26,9 +26,9 @@ export function createStore(dir: string, defaultAppsDir: string) {
     recovered,
     // Choices back to how they started; folders, and having answered the first questions, stay.
     reset() {
-      const { appsDir, extraAppsDirs, romFolders, syncDir, musicDir, setupDone, keepBackups } = settings
+      const { appsDir, extraAppsDirs, romFolders, syncDir, musicDir, setupDone, keepBackups, consoleDirs } = settings
       // Never fewer backups than before: lowering it would delete some.
-      Object.assign(settings, defaults(), { appsDir, extraAppsDirs, romFolders, syncDir, musicDir, setupDone, keepBackups: Math.max(keepBackups, 10) })
+      Object.assign(settings, defaults(), { appsDir, extraAppsDirs, romFolders, syncDir, musicDir, setupDone, consoleDirs, keepBackups: Math.max(keepBackups, 10) })
     },
     get: (key: string) => entries.find(e => e.key === key),
     // Another app whose key differs only in case: on Windows the two would share files.

@@ -138,7 +138,7 @@ export async function download(url: string, file: string, o: DownloadOptions = {
     await handle?.close().catch(() => {})
     await fs.promises.rm(file, { force: true })
     if (stall.signal.aborted) throw new Error('The download stalled. Try again.')
-    if (e instanceof TypeError) throw new Error("The download failed. Check your connection and try again.")
+    if (e instanceof TypeError) throw new Error("The connection dropped before the file arrived. See that you're online, then start it again.")
     throw e
   } finally {
     clearTimeout(timer)

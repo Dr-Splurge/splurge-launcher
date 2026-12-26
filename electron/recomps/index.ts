@@ -257,6 +257,7 @@ export function registerRecomps({ handle, window, headless }: Options) {
       // A program or folder of the user's own only leaves the list; its files stay.
       const theirs = entry.kind === 'local' || entry.kind === 'folder' || !!entry.program
       if (entry.installed && !theirs) throw new Error('Uninstall it first.')
+      setups.drop(entry)
       store.remove(entry.key)
       playlists.drop(entry.key)
       art.drop(entry.key)

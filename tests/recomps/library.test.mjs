@@ -4,6 +4,7 @@ import './ts-resolve.mjs'
 
 const { matches, members, sortEntries, groupEntries, stackByGame, bestPort, portName, releaseTime } = await import('../../src/recomps/match.ts')
 const { matchesFilter } = await import('../../src/recomps/rules.ts')
+const { createMeta } = await import('../../electron/recomps/meta.ts')
 
 const app = (projectName, more = {}) => ({ slug: projectName, name: 'Game', projectName, ...more })
 const entry = (key, more = {}) => ({ key, kind: 'catalog', name: 'Game', addedAt: 1, app: app(key), ...more })
@@ -45,4 +46,12 @@ test('playlists, groups and stacks', () => {
   assert.equal(bestPort(stacks[0]).key, 'b')
   const groups = groupEntries(['n1', 'x', 's1', 'n2'], v => (v === 'x' ? undefined : v[0]), id => id, 's')
   assert.deepEqual(groups.map(g => [g.label, g.items.length]), [['s', 1], ['n', 2], ['Other', 1]])
+})
+
+test('update all leaves an app set up by its installer for the user', async () => {
+  const entry = (key, more) => ({ key, app: { slug: key }, installed: {}, update: { version: '2', releaseId: 'r' }, ...more })
+  const asked = []
+  const meta = createMeta({ store: { entries: [entry('zip'), entry('set-up', { program: 'C:/x.exe' })] }, isRunning: () => false, installer: { busy: () => false, install: async slug => { asked.push(slug); return { ok: true } } } })
+  assert.equal(await meta.updateAll(), 1)
+  assert.deepEqual(asked, ['zip'])
 })

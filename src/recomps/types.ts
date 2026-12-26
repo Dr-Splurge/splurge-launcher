@@ -281,7 +281,7 @@ export interface RecompsApi {
   relocate(key: string): Promise<boolean> // the user points at a folder that was moved
   runSetupStep(key: string): Promise<void> // on the user's click only
 }
-export interface RecompsEvents { notice: { key: string; message: string; detail?: string }; tv: null } // detail: the app's last output
+export interface RecompsEvents { notice: { key: string; message: string; detail?: string } } // detail: the app's last output
 
 // ================= Phase 4 =================
 export interface SaveBackup {
@@ -362,6 +362,7 @@ export interface Entry {
 export interface RecompsSettings {
   consoleFolders: 'off' | 'short' | 'full' // new installs go in a folder per console
   ignoredOrphans: string[] // set with ignoreOrphan
+  consoleDirs: string[] // console folders installs have made: containers, never an app themselves
 }
 export interface RecompsSettings {
   keepDownloads: boolean; keepDownloadsGb: number // off, 50: keep checked downloads so reinstalling works offline

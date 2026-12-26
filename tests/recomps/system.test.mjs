@@ -71,7 +71,7 @@ test('adds and removes our Steam entry, leaving the rest byte for byte; syncStea
 
 test('never rewrites a shortcut file it cannot reproduce', () => {
   for (const bad of [Buffer.from('not a vdf file'), vdf([theirs]).subarray(0, 30)]) {
-    assert.throws(() => applyShortcuts(bad, { a: { name: 'A', exe: '/a', dir: '/', options: '' } }, () => ''), /left alone/)
+    assert.throws(() => applyShortcuts(bad, { a: { name: 'A', exe: '/a', dir: '/', options: '' } }, () => ''), /wasn.t touched/)
   }
 })
 

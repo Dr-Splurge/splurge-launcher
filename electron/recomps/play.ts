@@ -83,6 +83,8 @@ export function createPlayer(files: Files, get: (key: string) => Entry | undefin
     const own = parseLaunchOptions(entry.launchOptions)
     const env = { ...extra.env, ...own.env }, args = [...extra.args, ...own.args]
     if (admin) {
+      // The arguments are only quoted safely for a program: never for a batch file.
+      if (!/\.exe$/i.test(file)) throw new Error('Only a .exe file can be started as administrator.')
       // Windows hands an elevated program over to nobody: it isn't followed, timed or stopped.
       if (await runElevated(file, args) === 'done') {
         entry.lastPlayed = Date.now()

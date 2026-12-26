@@ -120,7 +120,7 @@ export function createInstaller(d: Deps) {
 
       // Already downloaded and only an installer: the window asks what to do with it. Nothing runs by itself.
       const ready = d.store.get(key)?.installer
-      if (ready && ready.releaseId === release.releaseId && fs.existsSync(path.join(ready.dir, ready.file)))
+      if (!opts.assetId && ready && ready.releaseId === release.releaseId && fs.existsSync(path.join(ready.dir, ready.file)))
         return { ok: false, reason: 'installer', canRun: !d.store.get(key)!.installed, file: path.basename(ready.file) }
 
       let asset: Asset
@@ -216,7 +216,9 @@ export function createInstaller(d: Deps) {
     const root = into ?? d.store.settings.appsDir, id = entry.app?.consoles?.[0]
     const how = d.store.settings.consoleFolders
     if (how === 'off' || !id) return root
-    return path.join(root, safeName(how === 'full' ? await d.consoleName(id) : id.toUpperCase(), 'other'))
+    const dir = path.join(root, safeName(how === 'full' ? await d.consoleName(id) : id.toUpperCase(), 'other'))
+    if (!d.store.settings.consoleDirs.includes(dir)) { d.store.settings.consoleDirs.push(dir); d.changed() }
+    return dir
   }
 
   async function unpack(file: string, out: string) {

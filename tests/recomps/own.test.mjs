@@ -224,4 +224,8 @@ test('orphans: a console subfolder is looked into; one can be ignored and brough
   await w.m.ignoreOrphan(o.dir, false)
   assert.equal((await w.m.orphans())[0].ignored, undefined)
   await assert.rejects(w.m.ignoreOrphan(temp(), true), /unlisted/)
+  // With no listed app left in it, a console folder is still not offered as one.
+  w.store.entries.length = 0
+  w.store.settings.consoleDirs = [path.join(w.apps, 'N64')]
+  assert.deepEqual((await w.m.orphans()).map(o => o.name).sort(), ['Loose', 'Mine'])
 })

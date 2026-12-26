@@ -92,8 +92,9 @@ export function createOwn(d: OwnDeps) {
       return names.filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => ({ dir: path.join(root, e.name), name: e.name }))
     }
     const used = [...mine], ignored = new Set((d.store.settings.ignoredOrphans ?? []).map(same))
-    // A folder holding listed apps (a console's subfolder) is looked into, not offered.
-    const holds = (dir: string) => used.some(u => u !== same(dir) && within(dir, u))
+    // A console's subfolder, and any folder holding listed apps, is looked into, not offered.
+    const consoles = new Set(d.store.settings.consoleDirs.map(same))
+    const holds = (dir: string) => consoles.has(same(dir)) || used.some(u => u !== same(dir) && within(dir, u))
     return apps.flatMap(root => folders(root).flatMap(o => holds(o.dir) ? folders(o.dir) : [o]))
       .filter(o => !mine.has(same(o.dir)) && !apps.some(a => within(o.dir, a)) && filled(o.dir))
       .map(o => ignored.has(same(o.dir)) ? { ...o, ignored: true } : o)

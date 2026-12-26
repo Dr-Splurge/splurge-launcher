@@ -60,7 +60,7 @@ export function parsePortSettings(source: string): PortConfig {
 // ---- Finding and replacing values in the three formats ----
 
 interface Json { start: number; end: number; members?: { key: string; at: number; value: Json }[] }
-const badFile = () => new Error("The port's settings file couldn't be read, so it was left alone.")
+const badFile = () => new Error("This port's settings file is laid out in a way that can't be edited, so nothing in it changed.")
 
 function scanJson(text: string): Json {
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0
@@ -275,7 +275,7 @@ export function describe(item: Item, get: (key: string) => string | undefined, c
 
 // The choice or number the window asked for, or an error.
 export function accept(item: Item, value: unknown): { set: Values; chosen: string } {
-  const no = new Error("That isn't one of this setting's values.")
+  const no = new Error("This setting doesn't offer that choice.")
   const s = item.slider
   if (s) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < s.min || value > s.max) throw no
