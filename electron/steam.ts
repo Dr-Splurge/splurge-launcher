@@ -21,9 +21,9 @@ const accounts = (root: string) => fs.readdirSync(path.join(root, 'userdata'))
 
 // --- Steam's binary VDF format: 0x00 map, 0x01 string, 0x02 int32, 0x07 uint64, 0x08 end of map. ---
 type Value = string | number | Buffer | VMap
-interface VMap { [key: string]: Value }
+export interface VMap { [key: string]: Value }
 
-function parseVdf(buf: Buffer): VMap {
+export function parseVdf(buf: Buffer): VMap {
   let i = 0
   const cstr = () => { const end = buf.indexOf(0, i); const s = buf.toString('utf8', i, end); i = end + 1; return s }
   const map = (): VMap => {
@@ -43,7 +43,7 @@ function parseVdf(buf: Buffer): VMap {
   return map()
 }
 
-function writeVdf(root: VMap): Buffer {
+export function writeVdf(root: VMap): Buffer {
   const parts: Buffer[] = []
   const str = (s: string) => Buffer.concat([Buffer.from(s, 'utf8'), Buffer.from([0])])
   const map = (m: VMap) => {
@@ -70,10 +70,10 @@ const crc32 = (s: string) => {
   for (const b of Buffer.from(s)) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8)
   return (c ^ 0xffffffff) >>> 0
 }
-const shortcutId = (exe: string, name: string) => (crc32(`"${exe}"${name}`) | 0x80000000) >>> 0
+export const shortcutId = (exe: string, name: string) => (crc32(`"${exe}"${name}`) | 0x80000000) >>> 0
 
-const field = (s: VMap, name: string) => Object.entries(s).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1]
-const unquote = (v: Value | undefined) => (typeof v === 'string' ? v.replace(/^"|"$/g, '') : '')
+export const field = (s: VMap, name: string) => Object.entries(s).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1]
+export const unquote = (v: Value | undefined) => (typeof v === 'string' ? v.replace(/^"|"$/g, '') : '')
 const tagged = (s: VMap) => Object.values((field(s, 'tags') as VMap) || {}).some(t => OUR_TAGS.includes(t as string))
 // Entries from older versions of the app: Steam added the menu file itself ("urge-…"), not the game, or they
 // start the copy installed under the app's old name.

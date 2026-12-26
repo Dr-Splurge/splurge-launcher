@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import type { UnifiedGame, GameSource, Game, Download, DownloadProgress } from '../types'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { deduplicateLocal, titleKey } from '../utils/dedup'
+import type { UnifiedGame, GameSource, Game, Download, DownloadProgress, SearchResult } from '../types'
 import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from '../components/GameTile'
 import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
+import { cleanError } from './GameDetail'
 
 type DownloadLink = { label: string; url: string; host: string | null }
 
@@ -18,11 +20,27 @@ const rank = (l: DownloadLink) => {
 export default function UnifiedGameDetail() {
   const location = useLocation()
   const navigate = useNavigate()
-  const game = location.state as UnifiedGame | undefined
+  // Saved favorites and collections only carry the title (local-N ids are positional), so rebuild the game from it.
+  const title = useSearchParams()[0].get('title')
+  const [found, setFound] = useState<{ title: string; game?: UnifiedGame }>()
+  const rebuilt = found?.title === title ? found : undefined
+  const game = (location.state as UnifiedGame | null) ?? rebuilt?.game
+  const finding = !game && !!title && !rebuilt
+
+  useEffect(() => {
+    if (location.state || !title || !window.api) return
+    const match = async (list: Promise<SearchResult[]>) => deduplicateLocal(await list).find(g => g.normalized_title === titleKey(title))
+    // The catalog first; games that only came from a live search need the search again.
+    match(window.api.getCatalog())
+      .then(g => g ?? match(window.api.search(title)))
+      .then(g => setFound({ title, game: g && { ...g, title } }))
+      .catch(() => setFound({ title }))
+  }, [title, location.state])
   const [meta, setMeta] = useState<any>(null)
   const [loadingMeta, setLoadingMeta] = useState(false)
   const [links, setLinks] = useState<Record<number, { loading: boolean; list: DownloadLink[] }>>({})
   const [notice, setNotice] = useState<string | null>(null)
+  const [noticeAt, setNoticeAt] = useState<number | null>(null) // which site's button was pressed; null = the big one
   // This game's copy in the library and its latest download, so the page shows progress and "Installed".
   const [owned, setOwned] = useState<{ game: Game; dl: Download | null } | null>(null)
   const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
@@ -46,7 +64,12 @@ export default function UnifiedGameDetail() {
       setNotice(null)
       refreshOwned()
     })
-    const offStatus = window.api.onDownloadStatus(d => { if (d.title === game?.title) setNotice(d.message) })
+    const offStatus = window.api.onDownloadStatus(d => {
+      if (d.title !== game?.title) return
+      setNotice(d.message)
+      // Anything but a progress message means the search is over (nothing found, or a window needs the user).
+      if (!/^(Finding download links|Getting the file from)/.test(d.message)) setBusy(false)
+    })
     const offProgress = window.api.onDownloadProgress(p => setProgress(cur => ({ ...cur, [p.downloadId]: p })))
     // Any change to a download (finished, queued, unpacking, installed...) arrives as one of these.
     const offDone = window.api.onDownloadComplete(() => refreshOwned())
@@ -55,6 +78,14 @@ export default function UnifiedGameDetail() {
   }, [game?.id])
 
   const [busy, setBusy] = useState(false)
+  // Safety net in case no final message ever arrives.
+  useEffect(() => {
+    if (!busy) return
+    const timer = setTimeout(() => setBusy(false), 60000)
+    return () => clearTimeout(timer)
+  }, [busy, notice])
+
+  const failed = (e: unknown) => { setBusy(false); setNotice(cleanError(e)) }
 
   const pages = useRef<Record<string, Promise<any>>>({})
   const loadPage = (url: string) => pages.current[url] ??= window.api.getGamePage(url).catch(() => null)
@@ -80,7 +111,7 @@ export default function UnifiedGameDetail() {
   const openDownload = (url: string, s: GameSource) => {
     if (!game) return
     setNotice('Starting download… If the site needs a click (like a captcha), a window will pop up for it.')
-    window.api.startDownload({ title: game.title, url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) })
+    window.api.startDownload({ title: game.title, url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) }).catch(failed)
   }
 
   // Both Download buttons let the app do everything: find the links, pick a mirror, get the file.
@@ -89,18 +120,19 @@ export default function UnifiedGameDetail() {
     const s = sources[0]
     setNotice('Finding download links…')
     window.api.autoDownload({ title: game.title, url: s.url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) },
-      sources.map(x => ({ site: x.site, url: x.url })))
+      sources.map(x => ({ site: x.site, url: x.url }))).catch(failed)
   }
 
   const downloadFrom = (i: number, s: GameSource) => {
     getLinks(i, s) // also lists this site's mirrors, to pick one by hand
+    setNoticeAt(i)
     autoFrom([s])
   }
 
   const quickDownload = () => {
     if (!game || busy) return
     setBusy(true)
-    setTimeout(() => setBusy(false), 20000)
+    setNoticeAt(null)
     autoFrom(game.sources)
   }
 
@@ -114,6 +146,8 @@ export default function UnifiedGameDetail() {
       setLoadingMeta(false)
     }).catch(() => setLoadingMeta(false))
   }, [game?.title])
+
+  if (finding) return <div className="p-6 text-center text-muted">Loading…</div>
 
   if (!game) {
     return (
@@ -132,9 +166,15 @@ export default function UnifiedGameDetail() {
   const showShot = (i: number) => setShot((i + screenshots.length) % screenshots.length)
   const heroArt = meta?.background || screenshots[0] || coverUrl
   const genres = meta?.genre ? meta.genre.split(', ') : game.genres
-  const rating = meta?.rating
   const metacritic = meta?.metacritic
   const released = meta?.released
+
+  const noticeBox = notice && (
+    <div role="status" className="mt-3 max-w-2xl px-4 py-3 rounded-lg bg-surface-dark/90 border border-accent/40 text-sm text-white flex items-center gap-3">
+      <span className="flex-1">{notice}</span>
+      <button onClick={() => navigate('/downloads')} className="text-accent hover:underline flex-shrink-0">Open Downloads</button>
+    </div>
+  )
 
   return (
     <div className="relative">
@@ -148,6 +188,7 @@ export default function UnifiedGameDetail() {
           <h1 className="text-5xl font-bold text-white mb-5 drop-shadow-lg max-w-4xl">{meta?.name || game.title}</h1>
           <DownloadState owned={owned} progress={owned?.dl ? progress[owned.dl.id] : undefined}
             busy={busy} onDownload={quickDownload} onOpen={to => navigate(to)} />
+          {noticeAt === null && noticeBox}
         </div>
       </section>
 
@@ -172,9 +213,6 @@ export default function UnifiedGameDetail() {
           <div className="flex flex-wrap items-center gap-3 mb-4">
             {released && (
               <span className="px-3 py-1 bg-surface rounded-full text-xs text-gray-300">{released}</span>
-            )}
-            {rating && (
-              <span className="px-3 py-1 bg-surface rounded-full text-xs text-yellow-400">&#9733; {rating}/5</span>
             )}
             {metacritic && (
               <span className={`px-3 py-1 rounded-full text-xs font-bold ${metacritic >= 75 ? 'bg-green-900/50 text-green-400' : metacritic >= 50 ? 'bg-yellow-900/50 text-yellow-400' : 'bg-red-900/50 text-red-400'}`}>
@@ -240,12 +278,6 @@ export default function UnifiedGameDetail() {
             Download Sources
             <span className="text-muted text-sm font-normal ml-2">({game.sources.length} site{game.sources.length > 1 ? 's' : ''})</span>
           </h2>
-          {notice && (
-            <div className="mb-3 px-4 py-3 rounded-lg bg-accent/15 text-sm text-white flex items-center gap-3">
-              <span className="flex-1">{notice}</span>
-              <button onClick={() => navigate('/downloads')} className="text-accent hover:underline flex-shrink-0">Open Downloads</button>
-            </div>
-          )}
           <div className="space-y-3">
             {game.sources.map((s, i) => (
               <div key={i} className="bg-surface rounded-lg p-4">
@@ -271,11 +303,12 @@ export default function UnifiedGameDetail() {
                     {links[i]?.loading ? 'Finding links…' : 'Download'}
                   </button>
                 </div>
+                {noticeAt === i && noticeBox}
                 {links[i] && !links[i].loading && (
                   <div className="mt-3 pl-14 flex flex-wrap gap-2">
                     {links[i].list.length > 0 && <span className="text-sm text-muted self-center">Mirrors:</span>}
                     {links[i].list.map((l, j) => (
-                      <button key={j} onClick={() => openDownload(l.url, s)}
+                      <button key={j} onClick={() => { setNoticeAt(i); openDownload(l.url, s) }}
                         className="px-3 py-1.5 rounded-lg border border-white/10 hover:bg-surface-light text-sm text-white transition-colors">
                         {l.host && !s.url.includes(l.host) ? l.host : l.label}
                       </button>
@@ -386,12 +419,14 @@ function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
 }) {
   const dl = owned?.dl
   const big = 'px-12 py-3.5 rounded-md font-bold text-xl shadow-lg shadow-black/40 transition-colors'
+  const [error, setError] = useState('')
 
   if (owned?.game.exe_path) {
     return (
       <div className="flex items-center gap-4">
-        <button onClick={() => window.api.launchGame(owned.game.id).catch((e: any) => alert(e.message))}
+        <button onClick={() => { setError(''); window.api.launchGame(owned.game.id).catch(e => setError(cleanError(e))) }}
           className={`${big} bg-go hover:bg-go-hover text-white`}>PLAY</button>
+        {error && <span role="alert" className="text-sm text-red-300 max-w-md">{error}</span>}
         <span className="px-3 py-1 rounded-full text-sm font-semibold bg-go/20 text-go-hover">✓ Installed</span>
         <button onClick={() => onOpen(`/game/${owned.game.id}`)} className="text-sm text-gray-300 hover:text-white underline">In your Library</button>
       </div>
@@ -439,7 +474,7 @@ function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
       <button onClick={onDownload} disabled={busy} className={`${big} bg-go hover:bg-go-hover disabled:opacity-50 text-white`}>
         {busy ? 'Finding fastest link…' : dl?.status === 'error' ? 'Try again' : 'Download'}
       </button>
-      {dl?.status === 'error' && dl.error && <span className="text-sm text-red-300 max-w-md">{dl.error}</span>}
+      {dl?.status === 'error' && dl.error && <span className="text-sm text-red-300 max-w-md">{cleanError(dl.error)}</span>}
     </div>
   )
 }

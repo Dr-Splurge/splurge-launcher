@@ -1,27 +1,7 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, sitemapPages } from './http'
-import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
-
-const CATEGORIES: CategoryInfo[] = [
-  { name: 'Action', slug: 'action' },
-  { name: 'Adventure', slug: 'adventure' },
-  { name: 'Anime', slug: 'anime' },
-  { name: 'Building', slug: 'building' },
-  { name: 'FPS', slug: 'fps' },
-  { name: 'Horror', slug: 'horror' },
-  { name: 'Indie', slug: 'indie' },
-  { name: 'Multiplayer', slug: 'multiplayer' },
-  { name: 'Open World', slug: 'open-world' },
-  { name: 'Racing', slug: 'racing' },
-  { name: 'RPG', slug: 'rpg' },
-  { name: 'Sci-fi', slug: 'sci-fi' },
-  { name: 'Shooters', slug: 'shooting' },
-  { name: 'Simulation', slug: 'simulation' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Strategy', slug: 'strategy' },
-  { name: 'Survival', slug: 'survival' },
-  { name: 'VR', slug: 'vr' },
-]
+import { slugToTitle } from './ankergames'
+import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 export const steamrip: Scraper = {
   name: 'SteamRIP',
@@ -29,12 +9,12 @@ export const steamrip: Scraper = {
   browseList: { url: 'https://steamrip.com/games-list-page/', match: 'free-download' },
 
   // Game pages block apps, but the sitemap (made for search engines) lists every game; it all comes back as
-  // page 1, since new games are added at the end. Names come from the address ("hades-ii-free-download" → "Hades Ii").
+  // page 1, since new games are added at the end. Names come from the address ("hades-ii-free-download" → "Hades II").
   async listPage(page: number): Promise<SearchResult[]> {
     if (page > 1) return []
     const pages = await sitemapPages('https://steamrip.com/wp-sitemap.xml', /wp-sitemap-posts-post-\d+\.xml$/)
     return pages.filter(p => /-free-download/.test(p.url)).map(p => ({
-      title: (p.url.split('/').filter(Boolean).pop() || '').replace(/-free-download.*$/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      title: slugToTitle((p.url.split('/').filter(Boolean).pop() || '').replace(/-free-download.*$/, '')),
       url: p.url, image_url: null, source_site: 'SteamRIP', size: null, genre: null,
     }))
   },
@@ -55,15 +35,6 @@ export const steamrip: Scraper = {
       { label: 'Top Games', games: parseGameList(topHtml) },
       { label: 'Recently Updated', games: parseGameList(updatedHtml) },
     ]
-  },
-
-  async getCategories(): Promise<CategoryInfo[]> {
-    return CATEGORIES
-  },
-
-  async getCategory(slug: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://steamrip.com/category/${slug}/`)
-    return parseGameList(html)
   },
 
   async getGamePage(url: string): Promise<GamePage | null> {

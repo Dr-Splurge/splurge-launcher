@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { setBackdrop } from './Backdrop'
+import { Glyph } from './Glyph'
 
 const STEAM = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/'
 
@@ -70,6 +71,7 @@ export function GameTile({ title, cover: given, subtitle, onClick, onSelect, cla
   }
   return (
     <button onClick={onClick} onFocus={select} onMouseEnter={select}
+      onKeyDown={e => { if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat) onFavorite?.() }}
       className={`tile group text-left rounded-lg ${className}`}>
       <div className="relative aspect-[3/4] rounded-lg overflow-hidden bg-surface-light shadow-lg shadow-black/40">
         {cover ? (
@@ -85,15 +87,18 @@ export function GameTile({ title, cover: given, subtitle, onClick, onSelect, cla
           </div>
         )}
         {onFavorite && (
-          <span onClick={e => { e.stopPropagation(); onFavorite() }}
+          <span data-fav onClick={e => { e.stopPropagation(); onFavorite() }}
             className={`absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full transition-all cursor-pointer ${
-              favorited ? 'bg-accent text-white opacity-100' : 'bg-black/50 text-white/70 opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-white'
+              favorited ? 'bg-accent text-white opacity-100' : 'bg-black/50 text-white/70 opacity-0 group-hover:opacity-100 group-focus:opacity-100 hover:bg-accent hover:text-white'
             }`}
-            title={favorited ? 'Remove from favorites' : 'Add to favorites'}>
+            title={favorited ? 'Remove from favorites (X or F)' : 'Add to favorites (X or F)'}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
             </svg>
           </span>
+        )}
+        {onFavorite && (
+          <span className="absolute top-3 right-11 hidden [html[data-gamepad]_.tile:focus_&]:block"><Glyph k="X" /></span>
         )}
       </div>
       <p className="mt-2 text-sm font-medium text-gray-200 truncate group-hover:text-white group-focus:text-white">{title}</p>

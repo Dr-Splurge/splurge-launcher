@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { links, tabIndexFor } from '../components/TopBar'
+import { isRecomps, recompsLinks } from '../recomps/nav'
 
 // Standard gamepad layout (Xbox names; PlayStation is the same positions).
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15
@@ -41,7 +42,7 @@ function focusEl(el: HTMLElement | undefined) {
     el.readOnly = true
   }
   el.focus({ preventScroll: true })
-  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth' })
 }
 
 const region = (el: Element) => el.closest('nav, main, [data-gamepad-trap]')
@@ -119,7 +120,7 @@ export function useGamepad() {
   const [active, setActive] = useState(false)
 
   useEffect(() => {
-    const navigate = (to: any) => nav.current(to)
+    const navigate = (to: any, options?: any) => nav.current(to, options)
     const prev: boolean[] = []
     let held: Dir | null = null, heldSince = 0, lastRepeat = 0
     let frame = 0
@@ -174,6 +175,8 @@ export function useGamepad() {
     }
 
     const press = (b: number) => {
+      // A screen with its own use for a button (TV mode) takes it here.
+      if (!window.dispatchEvent(new CustomEvent('gamepad-button', { detail: b, cancelable: true }))) return
       const el = document.activeElement as HTMLElement | null
       const inPopup = !!el?.closest('[data-gamepad-trap]')
       if (b === A && el && el !== document.body) {
@@ -200,13 +203,18 @@ export function useGamepad() {
         else navigate(-1)
       } else if (b === X && inPopup) {
         key(el!, 'Backspace')
+      } else if (b === X && el !== document.body) { // body would match the first heart on the page
+        // The heart sits inside the game tile, so it can't be selected on its own.
+        el?.querySelector<HTMLElement>('[data-fav]')?.click()
       } else if (b === START && inPopup) {
         key(el!, 'Enter')
       } else if (b === Y && !inPopup) {
-        navigate('/search')
+        if (isRecomps(window.location.hash.slice(1))) navigate('/recomps/discover', { state: { search: Date.now() } })
+        else navigate('/search')
       } else if (b === LB || b === RB) {
-        const i = tabIndexFor(window.location.hash.slice(1) || '/')
-        navigate(links[(i + (b === RB ? 1 : links.length - 1)) % links.length].to)
+        const path = window.location.hash.slice(1) || '/'
+        const tabs = isRecomps(path) ? recompsLinks : links
+        navigate(tabs[(tabIndexFor(path, tabs) + (b === RB ? 1 : tabs.length - 1)) % tabs.length].to)
       }
     }
 

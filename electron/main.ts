@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
 import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -16,6 +16,12 @@ import { enableAdblock } from './adblock'
 import { launch, isLinux, onDeck, listProtons } from './launch'
 import { ModManager, type ModQuery } from './mod-manager'
 import { initUpdater } from './updater'
+import { registerRecomps } from './recomps'
+import { registerMediaScheme } from './recomps/media'
+import { recompArg } from './recomps/shortcuts'
+import { waitForHandover, writeHandover } from './recomps/handover'
+
+registerMediaScheme(protocol) // before the app is ready
 
 let mainWindow: BrowserWindow | null = null
 let db: Database
@@ -25,6 +31,9 @@ let catalog: Catalog
 let features: Features
 let genres: Genres
 let modManager: ModManager
+
+// Every setting the app uses; the page can't store anything else.
+const SETTING_KEYS = /^(download_path|max_concurrent_downloads|disabled_sites|custom_sites|fmhy_sites|fmhy_fetched|nexus_api_key|mods_auto_deps|mods_links|mods_ts_[a-z0-9]+)$/
 
 function getDisabledSites(): Set<string> {
   try { return new Set(JSON.parse(db.getSettings().disabled_sites || '[]')) } catch { return new Set() }
@@ -80,13 +89,54 @@ const openModLink = (url: string) => {
   })).response === 0
   modManager.handleLink(url, send, ask).catch(e => send(null, `Mod install failed: ${e.message}`))
 }
-if (!launchId && !process.argv.includes('--steam-sync') && !app.requestSingleInstanceLock()) app.exit(0)
-app.on('second-instance', (_, argv) => {
+// Recomps shortcuts start the app as `--recomp <key>`. The key is passed along separately, as Chromium reorders arguments.
+const recompKey = recompArg(process.argv)
+const handoverDir = path.join(app.getPath('userData'), 'recomps', 'handover')
+const token = `${process.pid}-${Date.now()}`
+const solo = !launchId && !process.argv.includes('--steam-sync')
+// false: another copy is running and has been told.
+const primary = !solo || app.requestSingleInstanceLock({ recomp: recompKey, token })
+if (!primary) {
+  // Steam counts this process as the running game, so it stays until the other copy says the app closed.
+  if (recompKey) waitForHandover(path.join(handoverDir, token)).then(() => app.exit(0))
+  else app.exit(0)
+} else if (solo) fs.rmSync(handoverDir, { recursive: true, force: true })
+let recomps: ReturnType<typeof registerRecomps> | undefined
+let startUi: (() => void) | undefined // opens the window, when this copy was started without one
+const early: [string, unknown][] = [] // handed over before recomps was ready
+function handedOver(key: string, from: unknown) {
+  if (!recomps) return void early.push([key, from])
+  writeHandover(handoverDir, from, process.pid)
+  playRecomp(key).finally(() => writeHandover(handoverDir, from, 0))
+}
+app.on('second-instance', (_, argv, _cwd, data) => {
+  const { recomp, token: from } = (data ?? {}) as { recomp?: string | null; token?: string }
+  if (recomp) return handedOver(recomp, from)
   const link = linkIn(argv)
+  if (!mainWindow) startUi?.()
   if (link && modManager) openModLink(link)
+  const web = mainWindow?.webContents
+  if (web && argv.includes('--tv-mode')) {
+    const tv = () => web.executeJavaScript(`dispatchEvent(new Event('tv-mode'))`) // heard in src/recomps/tv/entry.ts
+    if (web.isLoading()) web.once('did-finish-load', tv)
+    else tv()
+  }
   mainWindow?.show()
   mainWindow?.focus()
 })
+
+// Plays a library app; the window only comes up when a question needs answering.
+async function playRecomp(key: string) {
+  const result = await recomps!.open(key)
+  if (result.ok) return result.closed
+  if (!mainWindow) startUi?.()
+  const win = mainWindow!
+  const go = () => win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(result.route)}`)
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', go)
+  else go()
+  win.show()
+  win.focus()
+}
 
 // Electron says yes to every permission unless told otherwise: camera, location, opening other programs...
 // Websites only get what their pages need to work (human checks use storage-access).
@@ -97,6 +147,7 @@ function limitPermissions(ses: Electron.Session) {
 }
 
 app.whenReady().then(async () => {
+  if (!primary) return
   db = new Database()
   await db.waitReady()
   // install.sh runs `--steam-sync` once to add the app (and any games) to Steam, then it quits.
@@ -108,6 +159,8 @@ app.whenReady().then(async () => {
     return launch(game.exe_path, game.id, () => app.quit(), game.launch_options, game.proton)
       .then(() => { if (!isLinux) app.quit() }, () => app.quit())
   }
+  startUi = () => {
+  startUi = undefined
   downloadManager = new DownloadManager(db)
   modManager = new ModManager(db, app.getPath('userData'))
   scraperRegistry = new ScraperRegistry()
@@ -129,6 +182,9 @@ app.whenReady().then(async () => {
   if (startLink) mainWindow!.webContents.once('did-finish-load', () => openModLink(startLink))
   downloadManager.start(mainWindow!)
   initUpdater(mainWindow!, handle)
+  if (recomps) recomps.startChecks()
+  else recomps = registerRecomps({ handle, window: () => mainWindow })
+  for (const [key, from] of early.splice(0)) handedOver(key, from)
   refreshFmhy()
   catalog.refreshAll()
   features.refresh()
@@ -139,6 +195,15 @@ app.whenReady().then(async () => {
     features.refresh()
     genres.refresh()
   }, 60 * 60 * 1000)
+  }
+  if (!recompKey) return startUi()
+  recomps = registerRecomps({ handle, window: () => mainWindow, headless: true })
+  const first = playRecomp(recompKey)
+  for (const [key, from] of early.splice(0)) handedOver(key, from)
+  await first
+  await recomps.allClosed() // others handed over meanwhile
+  // Still without a window once it has closed: nothing is left to do.
+  if (!mainWindow) app.quit()
 })
 
 app.on('window-all-closed', () => {
@@ -334,15 +399,17 @@ function registerIpcHandlers() {
   })
 
   // Downloads
+  const downloadFailed = (title: string) => (e: Error) => mainWindow?.webContents.send('download:status', { title, message: e.message })
   handle('download:start', async (_, gameInfo: GameInfo) => {
     if (!/^https?:\/\//i.test(gameInfo?.url || '')) throw new Error('Invalid download link')
-    downloadManager.openHost(gameInfo, mainWindow!)
+    downloadManager.openHost(gameInfo, mainWindow!).catch(downloadFailed(gameInfo.title))
   })
   // The big Download button: the app finds the links, picks a mirror and gets the file by itself.
   handle('download:auto', (_, gameInfo: GameInfo, sources: { site: string; url: string }[]) => {
     const ok = (sources || []).filter(s => /^https?:\/\//i.test(s?.url || ''))
     if (!ok.length) throw new Error('No sources')
     downloadManager.autoDownload(gameInfo, ok, mainWindow!, url => scraperRegistry.getGamePage(url))
+      .catch(downloadFailed(gameInfo.title))
   })
   // The game's page on its site, in the user's own web browser.
   handle('site:open', (_, url: string) => {
@@ -362,6 +429,7 @@ function registerIpcHandlers() {
   handle('download:resume', (_, id: string) => downloadManager.resume(id, mainWindow!))
   handle('download:cancel', (_, id: string) => downloadManager.cancel(id))
   handle('download:getAll', () => downloadManager.getAll())
+  handle('downloads:clear', (_, id: string) => downloadManager.clear(id))
 
   handle('folder:open', (_, folderPath: string) => {
     // A folder only: opening a file would run it.
@@ -382,7 +450,10 @@ function registerIpcHandlers() {
 
   // Settings
   handle('settings:get', () => db.getSettings())
-  handle('settings:set', (_, key: string, value: string) => db.setSetting(key, value))
+  handle('settings:set', (_, key: string, value: string) => {
+    if (typeof key !== 'string' || !SETTING_KEYS.test(key) || typeof value !== 'string') throw new Error('Invalid setting')
+    db.setSetting(key, value)
+  })
 
   // File dialog
   handle('dialog:selectFile', async () => {

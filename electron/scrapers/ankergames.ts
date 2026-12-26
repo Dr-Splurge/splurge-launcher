@@ -1,20 +1,6 @@
 import * as cheerio from 'cheerio'
 import { fetchPage, sitemapPages } from './http'
-import type { Scraper, SearchResult, GamePage, HomepageSection, CategoryInfo } from './types'
-
-const CATEGORIES: CategoryInfo[] = [
-  { name: 'Action', slug: 'action' },
-  { name: 'Adventure', slug: 'adventure' },
-  { name: 'Horror', slug: 'horror' },
-  { name: 'Indie', slug: 'indie' },
-  { name: 'Open World', slug: 'open-world' },
-  { name: 'RPG', slug: 'rpg' },
-  { name: 'Racing', slug: 'racing' },
-  { name: 'Shooter', slug: 'shooter' },
-  { name: 'Simulation', slug: 'simulation' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Strategy', slug: 'strategy' },
-]
+import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
 export const ankergames: Scraper = {
   name: 'AnkerGames',
@@ -43,15 +29,6 @@ export const ankergames: Scraper = {
     const html = await fetchPage('https://ankergames.net')
     const games = parseGames(html)
     return [{ label: 'Latest Games', games }]
-  },
-
-  async getCategories(): Promise<CategoryInfo[]> {
-    return CATEGORIES
-  },
-
-  async getCategory(slug: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://ankergames.net/games-list?genre=${slug}`)
-    return parseGames(html)
   },
 
   async getGamePage(url: string): Promise<GamePage | null> {
@@ -86,6 +63,7 @@ export function slugToTitle(slug: string): string {
     .replace(/\b\w/g, c => c.toUpperCase())
     .replace(/\b(Of|The|And|In|On|At|To|For|A|An)\b/g, m => m.toLowerCase())
     .replace(/^./, c => c.toUpperCase())
+    .replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv|Xvi)\b/g, m => m.toUpperCase())
 }
 
 function parseGames(html: string, query?: string): SearchResult[] {

@@ -36,6 +36,7 @@ export interface Download {
   started_at: string
   ask?: boolean
   note?: string
+  cleared?: boolean
 }
 
 export interface DownloadProgress {
@@ -193,6 +194,7 @@ declare global {
       resumeDownload: (id: string) => Promise<void>
       cancelDownload: (id: string) => Promise<void>
       getDownloads: () => Promise<Download[]>
+      clearDownload: (id: string) => Promise<void>
       getSettings: () => Promise<Record<string, string>>
       setSetting: (key: string, value: string) => Promise<void>
       listDrives: () => Promise<{ path: string; label: string; free: number; total: number; games: string }[]>

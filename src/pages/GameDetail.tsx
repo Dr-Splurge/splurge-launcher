@@ -6,11 +6,16 @@ import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { FileBrowser } from '../components/FileBrowser'
 
+// Electron wraps errors from the app's main process in its own wording, which means nothing to players.
+export const cleanError = (e: any) => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '')
+
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [game, setGame] = useState<Game | null>(null)
+  const [missing, setMissing] = useState(false)
   const [armed, setArmed] = useState(false)
+  const [error, setError] = useState('')
   const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
   const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
   const [picking, setPicking] = useState(false)
@@ -24,18 +29,31 @@ export function GameDetail() {
   useEffect(() => {
     if (!id || !window.api) return
     // No .exe set yet: let the app find it (unpacking first if needed); only ask if it can't tell.
+    setMissing(false)
     window.api.getGame(id).then(async g => {
+      if (!g) return setMissing(true)
       setGame(g)
-      if (g?.exe_path) return
+      if (g.exe_path) return
       setInstalling(true)
       const found = await window.api.autoExe(id).catch(() => g)
       setInstalling(false)
       setGame(found)
       if (!found?.exe_path) { setPicking(true); loadChoices() }
-    })
+    }).catch(() => setMissing(true))
     if (linux) window.api.listProtons().then(setProtons)
   }, [id])
 
+  if (missing) {
+    return (
+      <div className="p-6 text-center">
+        <p className="text-muted mb-4">Not in your library.</p>
+        <div className="flex justify-center gap-6">
+          <button onClick={() => navigate(-1)} className="text-accent hover:underline">Back</button>
+          <button onClick={() => navigate('/search')} className="text-accent hover:underline">Search for it</button>
+        </div>
+      </div>
+    )
+  }
   if (!game) return <div className="text-muted">Loading...</div>
 
   const pickExe = async (path: string) => {
@@ -74,10 +92,11 @@ export function GameDetail() {
   }
 
   const handleLaunch = async () => {
+    setError('')
     try {
       await window.api.launchGame(game.id)
-    } catch (err: any) {
-      alert(err.message || 'Failed to launch game')
+    } catch (err) {
+      setError(cleanError(err) || 'Failed to launch game')
     }
   }
 
@@ -88,8 +107,13 @@ export function GameDetail() {
       setTimeout(() => setArmed(false), 5000)
       return
     }
-    await window.api.uninstallGame(game.id)
-    navigate('/library')
+    setArmed(false)
+    try {
+      await window.api.uninstallGame(game.id)
+      navigate('/library')
+    } catch (err) {
+      setError(cleanError(err))
+    }
   }
 
   const saveOptions = async (opts: { launch_options?: string; proton?: string }) => {
@@ -169,7 +193,9 @@ export function GameDetail() {
             </button>
           </div>
 
-          {installing && !picking && <p className="mt-3 text-sm text-muted">Finding the file that starts the game…</p>}
+          {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+
+          {installing && !picking &&<p className="mt-3 text-sm text-muted">Finding the file that starts the game…</p>}
 
           {picking && (
             <div className="mt-5 bg-surface/80 rounded-lg p-4 max-w-2xl">

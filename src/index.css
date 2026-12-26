@@ -89,3 +89,33 @@ html[data-gamepad] .tile:focus > :first-child {
 ::-webkit-scrollbar-thumb:hover {
   background: #5c3a7c;
 }
+
+/* Cleaned README and release notes in Recomps and Ports. */
+.readme { font-size: 0.9rem; line-height: 1.6; color: #d6cfe0; overflow-wrap: anywhere; }
+.readme > * + *, .readme details > * + *, .readme div > * + * { margin-top: 0.75rem; }
+.readme h1, .readme h2, .readme h3, .readme h4 { color: #fff; font-weight: 700; line-height: 1.3; margin-top: 1.5rem; }
+.readme h1 { font-size: 1.5rem; }
+.readme h2 { font-size: 1.25rem; }
+.readme h3 { font-size: 1.05rem; }
+.readme ul { list-style: disc; padding-left: 1.4rem; }
+.readme ol { list-style: decimal; padding-left: 1.4rem; }
+.readme a { color: theme('colors.accent.DEFAULT'); text-decoration: underline; }
+.readme img { display: inline-block; max-width: 100%; height: auto; border-radius: 6px; }
+.readme img[tabindex] { cursor: zoom-in; }
+.readme code { background: rgba(0, 0, 0, 0.35); border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.85em; }
+.readme pre { background: rgba(0, 0, 0, 0.35); border-radius: 8px; padding: 0.75rem; overflow-x: auto; overflow-wrap: normal; }
+.readme pre code { background: none; padding: 0; }
+.readme blockquote { border-left: 3px solid theme('colors.accent.DEFAULT'); padding-left: 0.75rem; color: #b3a8c2; }
+.readme table { display: block; overflow-x: auto; border-collapse: collapse; }
+.readme th, .readme td { border: 1px solid rgba(255, 255, 255, 0.12); padding: 0.3rem 0.6rem; }
+.readme summary { cursor: pointer; color: #fff; font-weight: 600; }
+.readme hr { border-color: rgba(255, 255, 255, 0.12); }
+
+/* TV mode: a clearer focus, tiles that grow, and larger small print in dialogs. */
+html.tv :focus { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 24px 4px rgba(194, 82, 255, 0.45); }
+html.tv .tv-tile { transition: transform 0.12s ease; scroll-margin: 2.5rem; }
+html.tv .tv-tile:focus { transform: scale(1.07); outline: none; box-shadow: none; z-index: 1; }
+html.tv .tv-tile:focus > :first-child { box-shadow: 0 0 0 3px #fff, 0 0 28px 6px rgba(194, 82, 255, 0.55); }
+html.tv [role='dialog'] { max-width: 52rem; }
+html.tv [role='dialog'] .text-xs, html.tv .tv-reuse .text-xs { font-size: 0.85rem; line-height: 1.3rem; }
+html.reduce-motion * { transition: none !important; animation: none !important; }

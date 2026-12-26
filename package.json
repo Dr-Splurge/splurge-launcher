@@ -1,6 +1,6 @@
 {
   "name": "game-launcher",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "description": "Game launcher with library management and multi-site search",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -10,13 +10,16 @@
     "electron:dev": "vite",
     "electron:build": "tsc && vite build && node scripts/make-seed.js && electron-builder",
     "electron:build:linux": "vite build && node scripts/make-seed.js && electron-builder --linux --config.directories.output=release-linux && node scripts/pack-linux.js release-linux",
-    "release": "node scripts/release.js"
+    "release": "node scripts/release.js",
+    "test": "node --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "axios": "^1.7.9",
     "cheerio": "^1.0.0",
+    "dompurify": "^3.5.2",
     "electron-updater": "^6.8.11",
+    "marked": "^18.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7",

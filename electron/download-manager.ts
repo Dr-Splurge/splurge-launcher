@@ -159,7 +159,7 @@ export class DownloadManager {
 
   // The user pressed Install themselves.
   confirm(id: string, skipScan = false) {
-    this.db.updateDownload(id, { ask: false })
+    this.db.updateDownload(id, { ask: false, cleared: false }) // back on the list, so its notes are seen
     return this.install(id, skipScan)
   }
 
@@ -413,7 +413,15 @@ export class DownloadManager {
   }
 
   private track(item: DownloadItem, gameInfo: GameInfo, hostWin: BrowserWindow | null) {
-    const { gameId, downloadId, filePath } = this.prepare(gameInfo, item.getFilename(), item.getURL())
+    let prepared
+    try {
+      prepared = this.prepare(gameInfo, item.getFilename(), item.getURL())
+    } catch (e: any) {
+      item.cancel()
+      hostWin?.close()
+      return this.status(gameInfo.title, e.message)
+    }
+    const { gameId, downloadId, filePath } = prepared
     item.setSavePath(filePath)
     if (PROGRAM.test(filePath) || (hostWin && this.popups.has(hostWin.webContents.id))) this.db.updateDownload(downloadId, { ask: true })
     hostWin?.close()
@@ -483,16 +491,26 @@ export class DownloadManager {
   private prepare(gameInfo: GameInfo, fileName: string, url: string) {
     const settings = this.db.getSettings()
     const downloadPath = settings.download_path || path.join(app.getPath('home'), 'Games')
-    const gameId = uuid()
     const downloadId = uuid()
 
     const sanitized = folderName(gameInfo.title)
     const gamePath = path.join(downloadPath, sanitized)
-    fs.mkdirSync(gamePath, { recursive: true })
+    try {
+      fs.mkdirSync(gamePath, { recursive: true })
+    } catch {
+      throw new Error(`Download folder not available: ${downloadPath}`)
+    }
 
     const filePath = path.join(gamePath, path.basename(fileName) || `${sanitized}.zip`)
 
-    this.db.addGame({
+    // A second try at a game reuses its library entry: two entries for one folder stop uninstall deleting it.
+    const key = (p: string) => process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p)
+    const existing = this.db.getAllGames().find(g => g.install_path && key(g.install_path) === key(gamePath))
+    const gameId = existing?.id ?? uuid()
+
+    // The newest source matters: unpacking takes the archive password from it.
+    if (existing) this.db.updateGame(gameId, { source_site: gameInfo.source_site, source_url: gameInfo.source_url })
+    else this.db.addGame({
       id: gameId,
       title: gameInfo.title,
       cover_url: gameInfo.cover_url || null,
@@ -676,6 +694,13 @@ export class DownloadManager {
   }
 
   getAll() {
-    return this.db.getAllDownloads()
+    return this.db.getAllDownloads().filter(d => !d.cleared)
+  }
+
+  // Takes a finished download off the list. Files stay.
+  clear(id: string) {
+    const dl = this.db.getAllDownloads().find(d => d.id === id)
+    const busy = /^(Scanning|Unpacking|Running|Windows Defender)/.test(dl?.note || '') // installing, or waiting on "Install anyway"
+    if (dl?.status === 'completed' && !dl.ask && !busy) this.db.updateDownload(id, { cleared: true })
   }
 }

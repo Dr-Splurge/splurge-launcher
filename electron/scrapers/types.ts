@@ -28,11 +28,6 @@ export interface HomepageSection {
   games: SearchResult[]
 }
 
-export interface CategoryInfo {
-  name: string
-  slug: string
-}
-
 export interface Scraper {
   name: string
   baseUrl: string
@@ -43,8 +38,6 @@ export interface Scraper {
   listPage?(page: number): Promise<SearchResult[]>
   /** For sites that block apps: a list page the user opens themselves, and the link text that marks a game. */
   browseList?: { url: string; match: string }
-  getCategories?(): Promise<CategoryInfo[]>
-  getCategory?(slug: string): Promise<SearchResult[]>
 }
 
 export interface UnifiedGame {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { isRecomps } from '../recomps/nav'
 import { setNativeValue, useGamepad } from '../hooks/useGamepad'
 import { Glyph } from './Glyph'
 
@@ -71,9 +72,11 @@ function OnScreenKeyboard() {
 
 // Controller support for the whole app, plus Big Picture style button hints along the bottom.
 // The hints are also buttons, so mouse users get Back and Search there too.
-export function GamepadLayer() {
+// `bare`: without the hint bar (TV mode draws its own).
+export function GamepadLayer({ bare = false }: { bare?: boolean }) {
   useGamepad()
   const navigate = useNavigate()
+  const recomps = isRecomps(useLocation().pathname)
   const hint = (k: string[], label: string, onClick?: () => void) => (
     <button tabIndex={-1} onClick={onClick} disabled={!onClick}
       className="flex items-center gap-2 px-2 py-1 rounded-md text-sm text-gray-200 enabled:hover:bg-white/10 disabled:cursor-default">
@@ -84,12 +87,13 @@ export function GamepadLayer() {
   return (
     <>
       <OnScreenKeyboard />
-      <footer className="relative z-20 h-12 flex items-center justify-end gap-3 px-6 bg-gradient-to-t from-black/60 to-transparent select-none">
+      {!bare && <footer className="relative z-20 h-12 flex items-center justify-end gap-3 px-6 bg-gradient-to-t from-black/60 to-transparent select-none">
         {hint(['A'], 'Select')}
         {hint(['B'], 'Back', () => navigate(-1))}
-        {hint(['Y'], 'Search', () => navigate('/search'))}
+        {!recomps && hint(['X'], 'Favorite')}
+        {hint(['Y'], 'Search', () => (recomps ? navigate('/recomps/discover', { state: { search: Date.now() } }) : navigate('/search')))}
         {hint(['LB', 'RB'], 'Switch tab')}
-      </footer>
+      </footer>}
     </>
   )
 }

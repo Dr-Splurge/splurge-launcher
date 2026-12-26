@@ -66,15 +66,16 @@ export function parseLaunchOptions(text = '') {
 export const PROTON_MISSING = 'Proton is needed to run Windows games. In Steam, search your Library for "Proton Experimental" and install it.'
 
 // Runs a Windows program through Proton (`protonDir`, or the best one installed).
-export function runWithProton(exe: string, gameId: string, args: string[] = [], env: Record<string, string> = {}, protonDir?: string): ChildProcess {
+export function runWithProton(exe: string, gameId: string, args: string[] = [], env: Record<string, string> = {}, protonDir?: string, at: { prefix?: string; detached?: boolean } = {}): ChildProcess {
   const proton = protonDir && fs.existsSync(path.join(protonDir, 'proton')) ? protonDir : findProton()
   const root = steamRoot()
   if (!proton || !root) throw new Error(PROTON_MISSING)
-  const prefix = path.join(app.getPath('userData'), 'prefixes', gameId)
+  const prefix = at.prefix || path.join(app.getPath('userData'), 'prefixes', gameId)
   fs.mkdirSync(prefix, { recursive: true })
   return spawn(path.join(proton, 'proton'), ['run', exe, ...args], {
     cwd: path.dirname(exe),
     stdio: 'ignore',
+    detached: at.detached,
     env: { ...process.env, ...env, STEAM_COMPAT_DATA_PATH: prefix, STEAM_COMPAT_CLIENT_INSTALL_PATH: root },
   })
 }

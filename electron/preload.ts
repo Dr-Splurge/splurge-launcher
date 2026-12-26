@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('api', {
   resumeDownload: (id: string) => ipcRenderer.invoke('download:resume', id),
   cancelDownload: (id: string) => ipcRenderer.invoke('download:cancel', id),
   getDownloads: () => ipcRenderer.invoke('download:getAll'),
+  clearDownload: (id: string) => ipcRenderer.invoke('downloads:clear', id),
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -147,5 +148,18 @@ contextBridge.exposeInMainWorld('api', {
     const listener = (_: any, data: any) => cb(data)
     ipcRenderer.on('updater:error', listener)
     return () => ipcRenderer.removeListener('updater:error', listener)
+  },
+})
+
+// Recomps and Ports: one pair of calls; the main process checks every argument.
+contextBridge.exposeInMainWorld('recomps', {
+  call: (method: string, ...args: unknown[]) => /^[a-zA-Z]{1,40}$/.test(method)
+    ? ipcRenderer.invoke(`recomps:${method}`, ...args)
+    : Promise.reject(new Error('Unknown call')),
+  on: (event: string, cb: (data: any) => void) => {
+    if (event !== 'library' && event !== 'jobs' && event !== 'playlists' && event !== 'notice') throw new Error('Unknown event')
+    const listener = (_: any, name: string, data: any) => { if (name === event) cb(data) }
+    ipcRenderer.on('recomps:event', listener)
+    return () => ipcRenderer.removeListener('recomps:event', listener)
   },
 })

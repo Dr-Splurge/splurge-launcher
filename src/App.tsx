@@ -1,4 +1,9 @@
-import { Routes, Route } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import RecompsApp from './recomps/RecompsApp'
+import { RecompsBar } from './recomps/components/RecompsBar'
+import { isRecomps } from './recomps/nav'
+import { isTv } from './recomps/tv/entry'
 import { TopBar } from './components/TopBar'
 import { Backdrop } from './components/Backdrop'
 import { GamepadLayer } from './components/Gamepad'
@@ -21,33 +26,40 @@ import { UpdateBanner } from './components/UpdateBanner'
 
 export default function App() {
   useScrollReset()
+  const { pathname } = useLocation()
+  const recomps = isRecomps(pathname)
+  const tv = isTv(pathname) // full screen, with its own tabs and hints
+  // Remembered so the app opens in the mode it was left in (see main.tsx).
+  useEffect(() => localStorage.setItem('mode', recomps ? 'recomps' : 'games'), [recomps])
   return (
     <div className="relative flex flex-col h-screen text-white">
       <Backdrop />
-      <TopBar />
+      {tv ? null : recomps ? <RecompsBar /> : <TopBar />}
       <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden">
-        <UpdateBanner />
-        <div className="px-10 pt-4 pb-10">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/library" element={<Library />} />
-            <Route path="/mods" element={<Mods />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/favorites" element={<Favorites />} />
-            <Route path="/collections" element={<Collections />} />
-            <Route path="/all" element={<AllGames />} />
-            <Route path="/trending" element={<Trending />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/category/:slug" element={<Categories />} />
-            <Route path="/downloads" element={<Downloads />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/game/:id" element={<GameDetail />} />
-            <Route path="/unified/:id" element={<UnifiedGameDetail />} />
-          </Routes>
+        {!tv && <UpdateBanner />}
+        <div className={tv ? '' : 'px-10 pt-4 pb-10'}>
+          {recomps ? <RecompsApp /> : (
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/library" element={<Library />} />
+              <Route path="/mods" element={<Mods />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/favorites" element={<Favorites />} />
+              <Route path="/collections" element={<Collections />} />
+              <Route path="/all" element={<AllGames />} />
+              <Route path="/trending" element={<Trending />} />
+              <Route path="/categories" element={<Categories />} />
+              <Route path="/category/:slug" element={<Categories />} />
+              <Route path="/downloads" element={<Downloads />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/game/:id" element={<GameDetail />} />
+              <Route path="/unified/:id" element={<UnifiedGameDetail />} />
+            </Routes>
+          )}
         </div>
       </main>
       <ModToast />
-      <GamepadLayer />
+      <GamepadLayer bare={tv} />
     </div>
   )
 }
