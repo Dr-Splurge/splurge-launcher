@@ -117,3 +117,6 @@ export function useGamePage(id: string | undefined) {
     uninstall: handleUninstall, saveOptions, remakeSteam, openFiles, closeFiles: () => setBrowsing(false),
   }
 }
+
+// As the old game page wrote it, so every look says the same.
+export const gameSize = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`

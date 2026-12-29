@@ -5,7 +5,7 @@ import { useLibrary, type LibraryItem } from '../../core/useLibrary'
 import { useModOverview } from '../../core/useModOverview'
 import { useDownloads } from '../../core/useDownloads'
 import { useGamePage } from '../../core/useGamePage'
-import { Art, Fan, ground } from './common'
+import { Art, Fan, ground, useShape } from './common'
 
 const when = (i: LibraryItem) => i.lastPlayed || ''
 export const byRecency = (items: LibraryItem[]) =>
@@ -36,13 +36,14 @@ export function Home() {
   const [hero, ...rest] = byRecency(items)
   const next = rest.slice(0, 3)
   const [dice, setDice] = useState(0)
+  const shape = useShape()
   const surprise = () => { if (items.length) { const i = (dice + 1 + Math.floor(Math.random() * items.length)) % items.length; setDice(i); open(items[i]) } else navigate('/all') }
   const d = downloads.find(x => x.dl.status === 'downloading') || downloads.find(x => x.dl.status !== 'completed')
 
   return (
     <div className="ht-home">
       {hero ? (
-        <section className="ht-hero" style={ground(hero.title)}>
+        <section className="ht-hero" style={ground(hero.title)} {...shape}>
           <button type="button" className="ht-hero-art" aria-label={`Open ${hero.title}`} onClick={() => open(hero)}><Art title={hero.title} cover={hero.cover_url} /></button>
           <div className="ht-say">
             <div><h1 title={hero.title}>{hero.title}</h1><p>{ago(hero.lastPlayed)}</p></div>

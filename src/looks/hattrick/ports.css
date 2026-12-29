@@ -1,0 +1,37 @@
+/* Recomps and Ports: the shared pages in Hat Trick's shapes. */
+html[data-look='hattrick'][data-theme] {
+  .ht-screen :is(.p-card .ui-tile, .p-row) { border-radius: 20px; }
+  .ht-screen .p-card .ui-tile { padding: 8px; }
+  .ht-plib .grid { grid-auto-flow: dense; }
+  /* The selection bar and last row stay clear of the band. */
+  :is(.ht-plib, .ht-pdisc) [role='toolbar'] { border-radius: 20px; }
+  :is(.ht-plib, .ht-pdisc, .ht-port) :is(input[type='search'], select) { min-height: 48px; border-radius: 999px; font-weight: 700; }
+  :is(.ht-plib, .ht-pdisc) input[type='search'] { background: var(--white); color: var(--brand-ink); }
+  .ht-port .p-doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; border: 0; padding: 0; }
+  .ht-port .p-doors > button { min-height: 80px; display: flex; align-items: flex-end; padding: 14px; border: 0; border-radius: 20px; background: var(--brand-ink); color: var(--white); font-size: 18px; font-weight: 850; text-align: left; cursor: pointer; }
+  .ht-port .p-doors > button:hover { background: #35196B; }
+  .ht-port .p-doors > button[aria-selected='true'] { background: var(--white); color: var(--brand-ink); --focus: var(--brand-ink); }
+  .ht-pmods { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .ht-pmods a { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 88px; padding: 14px 20px; border-radius: 28px; background: var(--ground); color: var(--white); }
+  .ht-pmods strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 20px; font-weight: 850; }
+  .ht-screen > :not(.ht-head) > .mx-auto, .ht-settings > .mx-auto, .ht-downloads > .mx-auto { width: 100%; max-width: 980px; margin-inline: auto; }
+  .ht-settings > section { width: 100%; max-width: 980px; margin-inline: auto; }
+
+  /* Ratings: a symbol beside the word, so colour is never the only sign. */
+  .ui-rating[data-tone] .ui-rating-word::before { content: '?'; margin-right: 4px; font-weight: 900; }
+  .ui-rating[data-tone='good'] .ui-rating-word::before { content: '✓'; }
+  .ui-rating[data-tone='warn'] .ui-rating-word::before { content: '!'; }
+  .ui-rating[data-tone='bad'] .ui-rating-word::before { content: '✕'; }
+
+  /* The shared pages' small grey type and accent buttons, brought up to Hat Trick's sizes and colours. */
+  .ht-screen [class*='text-xs'] { font-size: 13px !important; }
+  .ht-screen .ui-button { font-size: max(13px, 1em); }
+  .ht-screen :is(.text-muted, .text-gray-300, .text-gray-400) { color: #E4DAFF; }
+  .ht-screen button:is(.bg-accent, .bg-go) { background: var(--lemon); color: var(--brand-ink); --focus: var(--white); }
+  .ht-screen :is(button.rounded, a.rounded) { min-height: 32px; }
+  .ht-screen button.rounded:not(.bg-accent, .bg-go) { color: var(--white); }
+  /* Play shrinks to its column so the menu button never sits on it; long names get a second line. */
+  .ht-screen .p-card .ui-button[data-kind] { min-width: 0; padding-inline: 6px; }
+  .ht-screen .p-card :is(.ui-tile-title, .ui-tile-sub) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+  .ht-plib .w-72 { width: 22rem; }
+}

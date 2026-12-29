@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useGamePage } from '../../core/useGamePage'
+import { gameSize, useGamePage } from '../../core/useGamePage'
 import { useFavorites } from '../../hooks/useFavorites'
 import { CollectionMenu, ExePicker, FileBrowser, GameMods, LaunchSettings } from '../../panels/games'
 import type { Game as GameData } from '../../types'
@@ -13,7 +13,7 @@ const facts = (g: GameData): [string, string][] => [
   ['Last played', ago(g.last_played)],
   ['Added', ago(g.added_at)],
   ...(g.source_site ? [['Source', g.source_site]] as [string, string][] : []),
-  ...(g.size_bytes ? [['Size', `${(g.size_bytes / 1e9).toFixed(1)} GB`]] as [string, string][] : []),
+  ...(g.size_bytes ? [['Size', gameSize(g.size_bytes)]] as [string, string][] : []),
   ...(g.genre ? [['Genre', g.genre]] as [string, string][] : []),
 ]
 

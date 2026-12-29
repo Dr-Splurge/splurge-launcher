@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { Button, Cover, CoverTile, Dialog, Icon } from '../../ui'
 import { useCover } from '../../core/covers'
 
@@ -8,6 +8,16 @@ export const ground = (title: string) => {
   let h = 0
   for (const c of title) h = (h * 31 + c.codePointAt(0)!) >>> 0
   return { '--ground': GROUNDS[h % GROUNDS.length] } as CSSProperties
+}
+
+// Wide art fills its box; a tall cover gets a box of its own shape, on the game's colour.
+export function useShape() {
+  const [wide, setWide] = useState(false)
+  const onLoadCapture = (e: SyntheticEvent) => {
+    const img = e.target as HTMLImageElement
+    setWide(img.naturalWidth > img.naturalHeight)
+  }
+  return { 'data-wide': wide || undefined, onLoadCapture }
 }
 
 export function Art({ title, cover, shape }: { title: string; cover: string | null; shape?: 'box' | 'wide' }) {

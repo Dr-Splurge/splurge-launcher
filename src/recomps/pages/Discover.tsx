@@ -4,6 +4,7 @@ import { entryFor, setDiscover } from '../store'
 import { groupByGame } from '../discover'
 import { hideApp } from '../../panels/ports/menus'
 import { Front } from './discover/Front'
+import { Rating } from '../../ui'
 import { DiscoverFilters } from '../../panels/ports/DiscoverFilters'
 import { AppCard, gridClass, useOpenApp } from '../../panels/ports/AppCard'
 import { Art, Button, Credit, Empty, Failed, Offline, Spinner } from '../components/ui'
@@ -46,6 +47,7 @@ function GameCard({ ports }: { ports: CatalogApp[] }) {
         <Art sources={[game.art, ports[0].libraryArt?.capsule, ports[0].artwork]} name={game.title} className="aspect-[2/3] w-full rounded-xl border border-white/10" />
         <p className="mt-2 truncate text-sm font-bold">{game.title}</p>
         <p className="truncate text-xs text-gray-400">{one ? ports[0].projectName : `${ports.length} ports`}</p>
+        {one && <Rating app={ports[0]} className="mt-1" />}
       </button>
     </div>
   )

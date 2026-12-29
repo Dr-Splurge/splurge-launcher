@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Empty, Icon, IconButton, Menu, Spinner, type IconName } from '../../ui'
-import { useGamePage } from '../../core/useGamePage'
+import { gameSize, useGamePage } from '../../core/useGamePage'
 import { useFavorites } from '../../hooks/useFavorites'
 import { AboutGame, CollectionMenu, ExePicker, FileBrowser, GameMods, LaunchSettings } from '../../panels/games'
-import { Art, Popup, ground, useFlag } from './common'
+import { Art, Popup, ground, useFlag, useShape } from './common'
 import { ago } from './Home'
 
 export const BackLink = () => {
@@ -13,6 +13,7 @@ export const BackLink = () => {
 }
 
 export function Poster({ title, cover, facts, actions, below }: { title: string; cover: string | null; facts: ReactNode[]; actions: ReactNode; below?: ReactNode }) {
+  const shape = useShape()
   return (
     <div className="ht-poster">
       <div className="ht-words">
@@ -21,7 +22,7 @@ export function Poster({ title, cover, facts, actions, below }: { title: string;
         <div className="ht-acts">{actions}</div>
         {below}
       </div>
-      <div className="ht-pic"><Art title={title} cover={cover} /></div>
+      <div className="ht-pic" {...shape}><Art title={title} cover={cover} /></div>
     </div>
   )
 }
@@ -68,7 +69,7 @@ function View({ id }: { id: string | undefined }) {
   const fav = isFav(game.title)
   const remove = game.install_path ? 'Uninstall' : 'Remove'
   const startUninstall = () => { if (!armed) uninstall(); ask() }
-  const size = game.size_bytes ? `${(game.size_bytes / 1024 ** 3).toFixed(1)} GB` : null
+  const size = game.size_bytes ? gameSize(game.size_bytes) : null
 
   return (
     <div className="ht-screen ht-game" style={ground(game.title)}>

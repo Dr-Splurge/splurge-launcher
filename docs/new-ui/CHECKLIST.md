@@ -88,7 +88,7 @@
 | G84 | A selects, B goes back | useGamepad | all screens | [x] | [x] |
 | G85 | X favorite, Y search, bumpers tabs | useGamepad, core/nav | all screens | [x] | [x] |
 | G86 | Delete actions need a second step | action after confirm | Dialog confirm | [x] | [x] |
-| P1 | Ports places with LB and RB | usePortsBar places/step | Frame | [ ] | [ ] |
+| P1 | Ports places with LB and RB | usePortsBar places/step | Frame | [ ] | [x] |
 | P2 | Tool buttons with order and More | usePortsBar buttons | Frame | [ ] | [ ] |
 | P3 | Downloads badge counts jobs and updates | usePortsBar badge | Frame | [ ] | [ ] |
 | P4 | Optional labels beside tool buttons | usePortsBar buttons | Frame | [ ] | [ ] |
@@ -99,33 +99,33 @@
 | P9 | Toast with Undo and one popup | actions ask/showToast | ui Dialog, Toast | [ ] | [ ] |
 | P10 | Last played art behind the page | core/backdrop | Frame (design may omit) | [ ] | [ ] |
 | P11 | Search games and ports, paste links | useDiscover text/games | discover | [ ] | [ ] |
-| P12 | Sort by newest, updated, rating, name | useDiscover sort | discover | [ ] | [ ] |
+| P12 | Sort by newest, updated, rating, name | useDiscover sort | discover | [ ] | [x] |
 | P13 | Filters panel with count and selects | useDiscover filters | DiscoverFilters | [ ] | [ ] |
 | P14 | Maker, console, genre and hidden switches | useDiscover toggle | DiscoverFilters | [ ] | [ ] |
 | P15 | Removable filter chips and Clear all | useDiscover chips/clear | discover | [ ] | [ ] |
 | P16 | Show games cards and Front page | useDiscover browse/games | discover | [ ] | [ ] |
 | P17 | Select mode with bulk actions bar | useDiscover selection/addChosen | discover | [ ] | [ ] |
 | P18 | Loading, nothing, retry, offline, look further | useDiscover results | discover | [ ] | [ ] |
-| P19 | Featured slides of top apps | useFeatured | discover | [ ] | [ ] |
+| P19 | Featured slides of top apps | useFeatured | discover | [ ] | [x] |
 | P20 | Shelves with See all and editor | useShelf, setDiscover | discover, Shelves | [ ] | [ ] |
 | P21 | Catalog card details and menu | catalogMenu | PortCard | [ ] | [ ] |
 | P22 | Card state button through install states | store jobs, install/play | AppState | [ ] | [ ] |
 | P23 | Empty library with three ways in | useLib | portLibrary | [ ] | [ ] |
-| P24 | Search your library box | useLib search | portLibrary | [ ] | [ ] |
+| P24 | Search your library box | useLib search | portLibrary | [ ] | [x] |
 | P25 | Views and playlists with counts, reorder | useLib views/lists | Playlists | [ ] | [ ] |
 | P26 | Continue playing and updates ready banners | useLib last/fresh | portLibrary | [ ] | [ ] |
-| P27 | Sort list and reverse button | useLib sort | portLibrary | [ ] | [ ] |
+| P27 | Sort list and reverse button | useLib sort | portLibrary | [ ] | [x] |
 | P28 | Group by with collapse and pin | useLib groups | portLibrary | [ ] | [ ] |
 | P29 | Library filters, tags, save smart playlist | useLib filters | FilterFields | [ ] | [ ] |
 | P30 | View popup: layout, pictures, sizes, ports | setUi | ViewOptions | [ ] | [ ] |
 | P31 | Multi select toolbar with bulk actions | useLib selection/bulk | portLibrary | [ ] | [ ] |
 | P32 | Card badges, clicks and port picker | useLib act | PortCard | [ ] | [ ] |
-| P33 | List layout with page beside it | useLib open, useAppPage | portLibrary, port | [ ] | [ ] |
+| P33 | List layout with page beside it | useLib open, useAppPage | portLibrary, port | [ ] | [x] |
 | P34 | Playlist header and followed list view | useLib lists | portLibrary | [ ] | [ ] |
 | P35 | Library loading and nothing here states | useLib | portLibrary | [ ] | [ ] |
 | P36 | Port header, facts, chips and links | useAppPage facts/chips | port | [ ] | [ ] |
 | P37 | Header buttons for state and menus | useAppPage | AppState, port | [ ] | [ ] |
-| P38 | Port tabs and top alerts | useAppPage tabs/withdrawn | port | [ ] | [ ] |
+| P38 | Port tabs and top alerts | useAppPage tabs/withdrawn | port | [ ] | [x] |
 | P39 | About tab with project description page | recomps.readme | Markdown | [ ] | [ ] |
 | P40 | Releases tab with filters and install | useAppPage, install | Releases | [ ] | [ ] |
 | P41 | Player reports with rating bar, filters | recomps.reviews | Reports | [ ] | [ ] |
@@ -136,8 +136,8 @@
 | P46 | Manage name, folder, updates, Steam, options | recomps.setEntry/setMeta | Manage | [ ] | [ ] |
 | P47 | Uninstall, remove and game file setup | uninstall/remove, setup | Manage, Setup | [ ] | [ ] |
 | P48 | Ways to play and previous next | useAppPage prevNext | port | [ ] | [ ] |
-| P49 | Game group header and Back | useGameGroup | gameGroup | [ ] | [ ] |
-| P50 | Game facts and its ports cards | useGameGroup | gameGroup | [ ] | [ ] |
+| P49 | Game group header and Back | useGameGroup | gameGroup | [ ] | [x] |
+| P50 | Game facts and its ports cards | useGameGroup | gameGroup | [ ] | [x] |
 | P51 | Developer header, badges, links, hide | useDeveloper | developer | [ ] | [ ] |
 | P52 | Developer's apps with Show more | useDeveloper apps | developer | [ ] | [ ] |
 | P53 | Active downloads with queue and cancel | usePortDownloads active | PortDownloadRow | [ ] | [ ] |
@@ -184,7 +184,7 @@
 | T14 | Each TV page remembers its focus | places maps | TvApp, tiles | [ ] | [ ] |
 | T15 | Controller buttons and footer hints | useTvTabs, tv/actions | TvApp | [ ] | [ ] |
 | T16 | Hint names follow controller and settings | tv/logic padStyle/buttonName | TvApp Key | [ ] | [ ] |
-| R1 | Rating under port name on cards | reportTiers, verdict | ui Rating, PortCard | [ ] | [ ] |
-| R2 | Rating in library list layout rows | reportTiers, verdict | ui Rating line, ListRow | [ ] | [ ] |
+| R1 | Rating under port name on cards | reportTiers, verdict | ui Rating, PortCard | [ ] | [x] |
+| R2 | Rating in library list layout rows | reportTiers, verdict | ui Rating line, ListRow | [ ] | [x] |
 | R3 | Rating under name on TV tiles | reportTiers, verdict | ui Rating tv, TV tiles | [ ] | [ ] |
-| R4 | Port page rating click opens reports | useAppPage showReports | ui Rating full, port | [ ] | [ ] |
+| R4 | Port page rating click opens reports | useAppPage showReports | ui Rating full, port | [ ] | [x] |

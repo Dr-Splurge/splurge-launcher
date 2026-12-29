@@ -1,4 +1,5 @@
 // Discover's front page: featured slides, then shelves that load as they scroll near.
+import { useState } from 'react'
 import { heroFor } from '../../format'
 import { entryFor, setDiscover, useStore } from '../../store'
 import { orderShelves, type Shelf } from '../../discover'
@@ -13,11 +14,12 @@ import { useNearShelf } from '../../../core/ports/shelf'
 
 function Slides() {
   const { open, ui, library, data, error, retry, slides, at, setAt, setHeld, n, step } = useFeatured()
+  const [paused, setPaused] = useState(false)
   if (!n) return <div className="h-64 rounded-2xl border border-white/10 bg-surface/60">{error ? <Failed message={error} retry={retry} /> : !data && <Spinner />}</div>
   const app = slides[at % n]
   return (
     <section aria-label="Featured" className="relative h-64 overflow-hidden rounded-2xl border border-white/10"
-      onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
+      onFocus={() => setHeld(true)} onBlur={() => setHeld(paused)} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(paused)}>
       <img key={app.slug} src={heroFor(app).find(Boolean)} alt="" className="fade-in absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-r from-surface-dark via-surface-dark/70 to-transparent" />
       <div className="relative flex h-full max-w-[60%] flex-col justify-end p-6">
@@ -33,6 +35,7 @@ function Slides() {
                 className={`h-2 rounded-full transition-all ${s === app ? 'w-5 bg-accent' : 'w-2 bg-white/40 hover:bg-white/70'}`} />)}
             </div>
             <Button className="!px-3" aria-label="Next" onClick={() => step(1)}>›</Button>
+            <Button aria-pressed={paused} onClick={() => { setPaused(!paused); setHeld(true) }}>{paused ? 'Resume slides' : 'Pause slides'}</Button>
           </>}
         </div>
       </div>
