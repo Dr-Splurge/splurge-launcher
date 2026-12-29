@@ -1,0 +1,40 @@
+{
+ "look": "today",
+ "size": "1280x800",
+ "date": "2026-12-29",
+ "scroll": [
+  {
+   "frames": 293,
+   "avg": 20.4,
+   "p95": 33.4,
+   "worst": 133.5,
+   "over33": 58,
+   "tiles": 720,
+   "scrolledPx": 35117,
+   "domNodes": 7406,
+   "heapMB": 38.9
+  },
+  {
+   "frames": 297,
+   "avg": 20.2,
+   "p95": 33.4,
+   "worst": 133.3,
+   "over33": 55,
+   "tiles": 720,
+   "scrolledPx": 34157,
+   "domNodes": 7406,
+   "heapMB": 49.9
+  },
+  {
+   "frames": 283,
+   "avg": 21.1,
+   "p95": 33.4,
+   "worst": 183.3,
+   "over33": 66,
+   "tiles": 720,
+   "scrolledPx": 34037,
+   "domNodes": 7406,
+   "heapMB": 49.9
+  }
+ ]
+}
