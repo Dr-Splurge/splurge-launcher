@@ -6,3 +6,4 @@ release*/
 cover-diag.json
 seed/
 .tools/
+.build-lock/
