@@ -1,0 +1,12 @@
+/* Hat Trick. Values from the demo's playful/RULES.md. One set for both themes. The ground is violet for games, plum for ports. */
+@font-face { font-family: 'Gabarito'; src: url('./fonts/Gabarito.ttf'); font-weight: 400 900; }
+
+html[data-look='hattrick'] {
+  --violet: #5B1BD0; --plum: #7A1470; --brand-ink: #1D0A44; --lilac: #CDB2FF; --white: #FFFFFF; --lemon: #FFDF3D; --pink: #FF8AC4; --mint: #7FF0C5;
+  --page: var(--violet);
+  /* The hat: progress, the wipe between pages, empty states and drawn covers. Nowhere else. */
+  --stripes: repeating-linear-gradient(105deg, #FFDF3D 0 9px, #FFFFFF 9px 18px);
+  --stripes-quiet: repeating-linear-gradient(105deg, #ffffff1f 0 14px, #0000 14px 34px);
+  color-scheme: dark;
+}
+html[data-look='hattrick'][data-side='ports'] { --page: var(--plum); }

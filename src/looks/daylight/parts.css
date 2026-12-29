@@ -1,0 +1,65 @@
+/* Daylight: compact, flat, 6px corners, accent only for the main button, the selection and focus. */
+html[data-look='daylight'][data-theme] {
+  --body: .941rem; --small: .824rem; --head: 1.06rem; --head-weight: 650; --bold: 600;
+  --icon: 1.06rem; --gap: .47rem; --ring: 3px; --ring-gap: 2px; --focus: var(--accent-text); --bar: .25rem;
+  --control-ink: var(--ink); --control-soft: var(--soft); --control-hover-line: var(--edge); --field-ink: var(--ink); --field-soft: var(--soft); --field-hover: var(--accent-text);
+  --main: var(--accent); --main-ink: var(--on-accent); --main-hover: var(--accent-hover); --main-press: var(--accent-press);
+  --danger: transparent; --danger-ink: var(--bad); --danger-line: var(--bad);
+  --selected: var(--on-bg); --selected-ink: var(--ink); --selected-line: var(--on-line);
+  --disabled-bg: transparent; --disabled-line: var(--line);
+  --switch-off: var(--field); --switch-knob: var(--soft); --switch-on: var(--accent); --switch-on-line: var(--accent); --switch-on-knob: var(--on-accent);
+  --track: var(--line); --progress-fill: var(--mark); --thumb-line: var(--page); --slider-track: .3rem; --slider-thumb: .95rem; --link: var(--accent-text);
+  --tier-runs: var(--good); --tier-minor: var(--warn); --tier-broken: var(--bad);
+  --menu-item: transparent; --menu-item-ink: var(--ink);
+  --row: 3.53rem; --r-row: 6px; --row-bg: transparent; --row-hover: var(--hover); --row-press: var(--press); --row-selected: var(--wash); --row-selected-ink: var(--accent-text);
+  --r-cover: 3px; --tile-m: 8.5rem; --shelf-gap: .7rem; --tile-bg: transparent; --tile-hover: var(--hover); --tile-press: var(--press); --tile-selected: var(--wash); --tile-selected-ink: var(--accent-text);
+  --fav: 1.65rem; --fav-bg: var(--popup); --fav-ink: var(--ink);
+  --name-bg: var(--sunken); --name-ink: var(--soft); --name-align: center;
+
+  body { font: 400 var(--body)/1.45 'Instrument Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  button, input, select { font: inherit; }
+
+  .ui-button { height: 2rem; padding: 0 .7rem; border-radius: 6px; flex: none; }
+  .ui-button[data-kind='main'], .ui-button[data-size='big'] { height: 2.82rem; min-width: 8.95rem; padding: 0 1.41rem; font-weight: 650; }
+  .ui-button[data-size='small'] { height: 1.76rem; font-size: var(--small); }
+  .ui-icon-button { width: 2rem; height: 2rem; border-radius: 6px; flex: none; }
+  .ui-chip { height: 1.76rem; padding: 0 .6rem; border-radius: 6px; font-size: var(--small); }
+  :is(.ui-chip, .ui-tabs button, .ui-segmented button):is([aria-pressed='true'], [aria-selected='true'], [data-state~='selected']) { font-weight: 650; }
+
+  .ui-switch { min-height: 2rem; min-width: 14rem; padding: 0 .47rem; border-radius: 6px; }
+  .ui-switch-track { width: 2.6rem; height: 1.41rem; border-radius: 12px; padding: 0 .2rem; }
+  .ui-switch-knob { width: .82rem; height: .82rem; }
+  .ui-choice select { height: 2rem; padding: 0 .7rem; border-radius: 6px; min-width: 10rem; }
+  .ui-field { height: 2rem; padding: 0 .7rem; border-radius: 6px; min-width: 15rem; }
+
+  .ui-tabs { gap: .25rem; border-bottom: 1px solid var(--line); }
+  .ui-tabs button { height: 2.2rem; padding: 0 .82rem; border-radius: 6px 6px 0 0; border: 0; border-bottom: 2px solid transparent; }
+  .ui-tabs button:is([aria-selected='true'], [data-state~='selected']) { color: var(--accent-text); border-bottom-color: var(--accent-text); }
+  .ui-segmented { gap: 2px; padding: 2px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--field); }
+  .ui-segmented button { height: 1.76rem; min-width: 4.24rem; padding: 0 .7rem; border-radius: 4px; }
+  .ui-segmented button:is([aria-pressed='true'], [data-state~='selected']) { background: var(--accent); color: var(--on-accent); }
+  .ui-segmented button:is(:disabled, [data-state~='disabled']) { background: transparent; color: var(--disabled); }
+
+  .ui-backdrop { align-items: center; justify-content: center; padding: 1.4rem; }
+  .ui-backdrop[data-menu] { background: transparent; }
+  .ui-dialog { width: min(30.6rem, 90vw); max-height: 84vh; padding: 1.41rem; border: 1px solid var(--popup-line); border-radius: 10px; --control: var(--popup-control); --control-hover: var(--popup-control); }
+  .ui-dialog[data-wide] { width: min(53rem, 90vw); }
+  .ui-sheet-title { font-size: var(--head); font-weight: 650; line-height: 1.25; }
+  [data-menu] .ui-dialog { width: max-content; min-width: 13rem; max-width: 22rem; max-height: 60vh; padding: .25rem; }
+  /* Placed under the button that opened it; centred until that is measured, or when nothing did. */
+  [data-menu] .ui-dialog[style] { position: fixed; left: var(--menu-x); top: var(--menu-y); }
+  [data-menu] :is(.ui-sheet-title, .ui-menu-close) { display: none; }
+  .ui-menu button { min-height: 2rem; padding: 0 .7rem; border: 0; border-radius: 6px; }
+  .ui-menu button:focus { outline-offset: -3px; }
+  .ui-toast { bottom: 3.06rem; padding: .7rem .94rem; border: 1px solid var(--popup-line); border-radius: 10px; --control: transparent; --control-ink: var(--toast-ink); --control-hover: transparent; }
+
+  .ui-badge { gap: .3rem; font-size: var(--small); font-weight: 650; }
+  .ui-progress { height: 3px; border-radius: 2px; }
+  .ui-row { min-height: var(--row); padding: .3rem .7rem; border-bottom: 1px solid var(--line); }
+  .ui-empty, .ui-failed { padding: 2.8rem .7rem; max-width: 25rem; }
+  .ui-facts { gap: .7rem 1.9rem; }
+  .ui-tile { gap: .25rem; padding: 3px 3px .25rem; border-radius: 6px; }
+  .ui-tile-fav { border: 1px solid var(--popup-line); border-radius: 6px; }
+  .ui-tile-fav .ui-icon { width: .9rem; height: .9rem; }
+  .ui-clock { color: var(--soft); font-size: var(--small); }
+}
