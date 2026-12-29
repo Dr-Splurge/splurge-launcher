@@ -76,9 +76,10 @@ export async function start({ dir = tempProfile(), offline = true, look, size = 
   const used = Object.values(JSON.parse(fs.readFileSync(paths, 'utf8')))
   if (!used.every(p => p.startsWith(dir + path.sep))) { child.kill(); throw new Error('the app is using real folders: ' + used) }
 
-  let picture = null
+  let pictures = null
+  const pictureFor = url => pictures[(Number(/(\d+)\D*$/.exec(url)?.[1]) || url.length) % pictures.length]
   onEvent = ({ method, params }) => {
-    if (method === 'Fetch.requestPaused') cdp('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/jpeg' }], body: picture }).catch(() => {})
+    if (method === 'Fetch.requestPaused') cdp('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/jpeg' }], body: pictureFor(params.request.url) }).catch(() => {})
     if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description?.split('\n').slice(0, 2).join(' ') || params.exceptionDetails.text)
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map(a => a.value ?? a.description).join(' '))
     if (method === 'Log.entryAdded' && params.entry.level === 'error') errors.push(params.entry.text + ' ' + (params.entry.url || ''))
@@ -88,9 +89,15 @@ export async function start({ dir = tempProfile(), offline = true, look, size = 
 
   // Offline, every web picture is answered with one made here, so covers cost what real ones do to draw.
   if (offline) {
-    picture = await run(`(()=>{const c=document.createElement('canvas');c.width=460;c.height=640;const x=c.getContext('2d');
-      for(let i=0;i<600;i++){x.fillStyle='hsl('+(i*47%360)+' 50% '+(20+i%50)+'%)';x.fillRect(i*83%460,i*131%640,20+i%60,20+i%90)}
-      return c.toDataURL('image/jpeg',.8).split(',')[1]})()`)
+    pictures = await run(`Array.from({length:20},(_,n)=>{const c=document.createElement('canvas'),W=c.width=460,H=c.height=640,x=c.getContext('2d');
+      let r=n*7919+13;const R=()=>(r=(r*16807)%2147483647)/2147483647,h=n*137.5%360,P=Math.PI*2;
+      const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'hsl('+h+' 60% 16%)');g.addColorStop(.7,'hsl('+(h+50)+' 75% 60%)');x.fillStyle=g;x.fillRect(0,0,W,H);
+      for(let i=0;i<260;i++){x.fillStyle='hsl('+h+' 60% 90% / '+R()*.7+')';x.fillRect(R()*W,R()*H*.6,1+R()*2,1+R()*2)}
+      x.fillStyle='hsl('+(h+70)+' 90% 82%)';x.beginPath();x.arc(90+R()*280,130+R()*140,35+R()*60,0,P);x.fill();
+      for(let k=0;k<5;k++){x.fillStyle='hsl('+(h+20)+' 45% '+(42-k*8)+'%)';x.beginPath();x.moveTo(0,H);let y=300+k*65,j=n%3?R()*90:0;
+        for(let i=0;i<=W;i+=n%3?46:23){y+=(R()-.5)*(n%3?j:0);x.lineTo(i,n%3?y:300+k*65+Math.sin(i/60+k*2+n)*28)}x.lineTo(W,H);x.fill();
+        for(let i=0;i<50;i++){const t=R()*W,b=330+k*65+R()*60,z=8+R()*22;x.beginPath();x.moveTo(t,b-z);x.lineTo(t+z/3,b);x.lineTo(t-z/3,b);x.fill()}}
+      return c.toDataURL('image/jpeg',.9).split(',')[1]})`)
     await cdp('Fetch.enable', { patterns: [{ urlPattern: 'http*', resourceType: 'Image' }] })
   }
 
