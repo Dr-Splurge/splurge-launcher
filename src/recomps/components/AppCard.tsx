@@ -1,7 +1,8 @@
 import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ago, aiName, osName, typeName, verdict } from '../format'
+import { ago, aiName, osName, typeName } from '../format'
 import { Picture, shapes } from './Picture'
+import { Rating } from './Rating'
 import { AppState } from './AppState'
 import { catalogMenu } from './menus'
 import { MoreIcon } from './Icons'
@@ -37,7 +38,6 @@ export const AppCard = memo(function AppCard({ app, entry, selected, selecting, 
   const line = look?.wrap ? 'break-words' : 'truncate'
   const consoleName = useConsoleName()
   const console = app.consoles?.map(consoleName)[0]
-  const v = verdict(app)
   const released = app.verified?.releasedAt ?? app.lastReleaseAt
   const labels = [app.launcher?.setupFiles?.length ? 'Easy setup' : null, aiName(app.aiLevel)].filter(Boolean)
   const game = app.games?.[0]?.title ?? app.name
@@ -67,7 +67,7 @@ export const AppCard = memo(function AppCard({ app, entry, selected, selecting, 
         {show('kind') && <p className={`mt-2 ${line} text-[0.65rem] font-semibold uppercase tracking-wider text-muted`}>{[typeName[app.projectType ?? ''], console].filter(Boolean).join(' · ') || ' '}</p>}
         <p className={`${show('kind') ? '' : 'mt-2 '}${line} text-sm font-bold`}>{app.projectName}</p>
         {show('game') && <p className={`${line} text-xs text-gray-400`}>{game}</p>}
-        {show('verdict') && <p className={`${line} text-xs ${v.color}`}>{v.text}</p>}
+        {show('verdict') && <Rating app={app} className="mt-1" />}
         {show('updated') && <p className={`${line} text-xs text-muted`}>{released ? `Updated ${ago(released)}` : ' '}</p>}
       </button>
       <div className="mt-2 flex gap-1.5">

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { recomps } from '../../api'
 import { date } from '../../format'
 import { reportTiers } from '../../discover'
+import { RatingBar, tierBars as bars } from '../../components/Rating'
 import { Toggle } from '../../components/menus'
 import { Button, Failed, Offline, Spinner } from '../../components/ui'
 import { usePaged } from './usePaged'
@@ -35,8 +36,6 @@ function Report({ r }: { r: Review }) {
   )
 }
 
-const bars = { runs: 'bg-emerald-500', minor: 'bg-amber-400', major: 'bg-orange-500', broken: 'bg-red-500' }
-
 export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
   const [tier, setTier] = useState('')
   const counts = reportTiers(app)
@@ -45,9 +44,7 @@ export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
     <div className="space-y-3">
       {list.stale && <Offline />}
       {counts.total > 0 && <>
-        <div className="flex h-2.5 overflow-hidden rounded-full bg-black/40" role="img" aria-label="How it runs">
-          {(Object.keys(bars) as (keyof typeof bars)[]).map(k => <div key={k} className={bars[k]} style={{ width: `${(counts[k] / counts.total) * 100}%` }} />)}
-        </div>
+        <RatingBar app={app} className="h-2.5" />
         <div className="flex flex-wrap gap-1.5">
           <Toggle on={!tier} onClick={() => setTier('')}>All {counts.total}</Toggle>
           {(Object.keys(bars) as (keyof typeof bars)[]).map(k => <Toggle key={k} on={tier === k} onClick={() => setTier(tier === k ? '' : k)}>{tiers[k][0]} {counts[k]}</Toggle>)}

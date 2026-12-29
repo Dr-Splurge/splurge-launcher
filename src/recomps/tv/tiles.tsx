@@ -3,6 +3,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, ty
 import { useLocation, useNavigate } from 'react-router-dom'
 import { jobFraction, portName } from '../format'
 import { Picture } from '../components/Picture'
+import { Rating } from '../components/Rating'
 import { Progress } from '../components/ui'
 import { entryFor, hasUpdate, jobFor, useStore } from '../store'
 import { letterJump } from './logic'
@@ -17,7 +18,7 @@ export const appItem = (app: CatalogApp, library: Entry[]): Item => {
 export const pageOf = (item: Item) => `/recomps/tv/app/${item.app?.slug ?? item.id}`
 
 // In rem. Fixed sizes, so what is off screen can be replaced by empty space.
-const W = 8.5, GAP = 1, STRIDE = W + GAP, ROW = 16.5
+const W = 8.5, GAP = 1, STRIDE = W + GAP, ROW = 18
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize)
 const places = new Map<string, number>() // page|row -> the tile the controller was last on
 
@@ -33,6 +34,7 @@ const Tile = memo(function Tile({ item, focusId, index }: { item: Item; focusId:
         {job && <div className="absolute inset-x-1.5 bottom-1.5"><Progress value={jobFraction(job)} /></div>}
       </div>
       <p className="mt-1.5 h-6 truncate text-sm font-semibold">{item.name}</p>
+      {item.app && <Rating app={item.app} />}
     </button>
   )
 })
@@ -79,7 +81,7 @@ export function Row({ id, title, items, onFocus }: { id: string; title: string; 
     <section data-row={id}>
       <h2 className="px-10 text-lg font-bold">{title}</h2>
       <div ref={box} onFocus={focus} onScroll={e => setFirst(Math.floor(e.currentTarget.scrollLeft / (STRIDE * rem())))}
-        className="shelf flex h-[16.5rem] items-start overflow-x-auto overflow-y-hidden px-10 pt-3" style={{ gap: `${GAP}rem` }}>
+        className="shelf flex h-[18rem] items-start overflow-x-auto overflow-y-hidden px-10 pt-3" style={{ gap: `${GAP}rem` }}>
         {start > 0 && <div className="shrink-0" style={{ width: `${start * STRIDE - GAP}rem` }} />}
         {items.slice(start, end).map((item, i) => <Tile key={item.id} item={item} index={start + i} focusId={`${id}/${item.id}`} />)}
         {end < items.length && <div className="h-px shrink-0" style={{ width: `${(items.length - end) * STRIDE - GAP}rem` }} />}

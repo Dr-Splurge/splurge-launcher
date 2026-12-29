@@ -1,11 +1,12 @@
 import { memo, type MouseEvent } from 'react'
 import { ask, Sheet } from '../../actions'
-import { gameName, portName } from '../../format'
+import { gameName, portName, verdict } from '../../format'
 import { bestPort } from '../../match'
 import { hasUpdate, useStore } from '../../store'
 import { AppState } from '../../components/AppState'
 import { appMenu } from '../../components/menus'
 import { Picture, shapes, type PictureKind } from '../../components/Picture'
+import { Rating } from '../../components/Rating'
 import { dragSort } from '../../components/Playlists'
 import { MoreIcon } from '../../components/Icons'
 import { Button } from '../../components/ui'
@@ -44,6 +45,7 @@ export const Card = memo(function Card({ ports, picture, act, selected, selectin
         </div>
         <p className="mt-2 truncate text-sm font-bold">{portName(entry)}</p>
         <p className="truncate text-xs text-gray-400">{gameName(entry) || ' '}</p>
+        {entry.app && <Rating app={entry.app} className="mt-1" />}
       </button>
       <div className="mt-2 flex gap-1.5">
         <div className="min-w-0 flex-1"><AppState app={entry.app} entry={entry} slug={slug} /></div>
@@ -66,7 +68,7 @@ export const ListRow = memo(function ListRow({ ports, act, selected, selecting, 
       <Picture entry={entry} kind="icon" name="" className="h-10 w-10 shrink-0 rounded-md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{portName(entry)}</span>
-        <span className="block truncate text-xs text-gray-400">{[ports.length > 1 ? `${ports.length} ports` : '', gameName(entry)].filter(Boolean).join(' · ')}</span>
+        <span className="block truncate text-xs text-gray-400">{!!entry.app?.reviewCount && <span className={`font-semibold ${verdict(entry.app).color}`}>{verdict(entry.app).label} · </span>}{[ports.length > 1 ? `${ports.length} ports` : '', gameName(entry)].filter(Boolean).join(' · ')}</span>
       </span>
       {state && <span className={`shrink-0 text-[0.65rem] font-bold ${state === 'Update' ? 'text-go' : 'text-muted'}`}>{state}</span>}
     </button>
@@ -84,6 +86,7 @@ function Ports({ keys, open, done }: { keys: string[]; open: (e: Entry) => void;
           <button onClick={() => { done(); open(e) }} className="min-w-0 flex-1 rounded text-left">
             <span className="block truncate font-semibold text-white">{portName(e)}</span>
             <span className="block truncate text-xs text-muted">{e.installed ? `Installed ${e.installed.version}` : 'Not installed'}</span>
+            {e.app && <Rating app={e.app} className="mt-0.5 max-w-[12rem]" />}
           </button>
           {e.app && <div className="w-24 shrink-0"><AppState app={e.app} entry={e} slug={e.app.slug} /></div>}
           <Button className="shrink-0 !px-2 !py-1.5" aria-label={`Menu for ${portName(e)}`} onClick={() => { done(); setTimeout(() => appMenu(e, [], () => open(e))) }}><MoreIcon /></Button>

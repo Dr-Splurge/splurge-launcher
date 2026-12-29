@@ -14,6 +14,7 @@ import { appMenu, appPlaylists } from '../components/menus'
 import { Logo, Picture, useHero } from '../components/Picture'
 import { setBackdrop } from '../../components/Backdrop'
 import { AppState } from '../components/AppState'
+import { Rating } from '../components/Rating'
 import { Markdown } from '../components/Markdown'
 import { Art, Button, Chip, Failed, Link, Offline, Spinner } from '../components/ui'
 import { BackIcon } from '../components/Icons'
@@ -171,6 +172,7 @@ export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }
               <p className="text-sm text-gray-300">by <button className="rounded text-accent hover:underline" onClick={() => navigate(`/recomps/developer/${app.developer!.key}`)}>{app.developer.name}</button></p>
             )}
             {app.description && <p className="mt-1 line-clamp-2 max-w-3xl text-sm text-gray-200">{app.description}</p>}
+            <button aria-label="Player reports" onClick={() => show('Player reports')} className="mt-2 block w-52 rounded text-left"><Rating app={app} /></button>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {(allChips ? chips : chips.slice(0, 3)).map((c, i) => <Chip key={i}>{c}</Chip>)}
               {!allChips && chips.length > 3 && <button onClick={() => setAllChips(true)} className="rounded-full bg-white/10 px-2.5 text-xs hover:bg-white/20">+{chips.length - 3}</button>}
