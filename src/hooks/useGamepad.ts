@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { across, isRecomps, links, recompsLinks, tabIndexFor } from '../core/nav'
+import { across, isRecomps, stepPlace } from '../core/nav'
 
 // Standard gamepad layout (Xbox names; PlayStation is the same positions).
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15
@@ -119,7 +119,7 @@ function scrollArea(): HTMLElement | null {
 }
 
 // Lets the whole app be used with a controller: D-pad/left stick moves, A selects, B goes back,
-// LB/RB switch pages, right stick scrolls. Returns whether a controller is being used.
+// LB/RB switch places, right stick scrolls. Returns whether a controller is being used.
 export function useGamepad() {
   const navigateNow = useNavigate()
   const pageKey = useLocation().key
@@ -220,9 +220,7 @@ export function useGamepad() {
         if (isRecomps(window.location.hash.slice(1))) navigate('/recomps/discover', { state: { search: Date.now() } })
         else navigate('/search')
       } else if (b === LB || b === RB) {
-        const path = window.location.hash.slice(1) || '/'
-        const tabs = isRecomps(path) ? recompsLinks : links
-        navigate(tabs[(tabIndexFor(path, tabs) + (b === RB ? 1 : tabs.length - 1)) % tabs.length].to)
+        navigate(stepPlace(window.location.hash.slice(1).split('?')[0] || '/', b === RB ? 1 : -1))
       }
     }
 

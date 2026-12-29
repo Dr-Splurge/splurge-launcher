@@ -1,5 +1,8 @@
 // node tests/ui/check.mjs [--look daylight-dark|daylight-light|hattrick] [--sizes 1280x800,1920x1080] [--routes /all,/recomps/tv] [--shots dir]
 // Audits every screen of the built app on a seeded, offline, throwaway profile. Exit 1 on failures.
+// By design, so not failures: keyboard Escape never goes back (it only closes popups and menus); Home has nowhere to go
+// back to and TV home answers B with its menu; text over a picture, a reach search that ran out of time and offline
+// network errors are only listed to check by eye.
 import fs from 'node:fs'
 import path from 'node:path'
 import { start, tempProfile, sleep, SCRATCH } from './app.mjs'
@@ -13,7 +16,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true })
 const WORKERS = 4
 const started = Date.now()
 
-// Where each screen is reached from, so Escape and B have somewhere to go back to.
+// Where each screen is reached from, so B have somewhere to go back to.
 const games = ['/', '/library', '/mods', '/search', '/favorites', '/collections', '/all', '/trending', '/categories', '/category/action', '/downloads', '/settings', '/game/g0', '/unified']
 const recomps = ['/library', '/discover', '/app/star-hopper-64', '/game/original-1', '/developer/testdev', '/downloads', '/settings'].map(r => '/recomps' + r)
 const tv = ['', '/all', '/console/n64', '/playlists', '/discover', '/downloads', '/settings', '/app/star-hopper-64'].map(r => '/recomps/tv' + r)
@@ -134,7 +137,14 @@ function audit(minFont) {
 }
 
 /* State of the focused element after a real arrow press. */
-function focusState() {
+async function focusState() {
+  // Wait for smooth scrolling to stop: the element must hold still for a few frames (1 s at most).
+  for (let last = '', still = 0, until = Date.now() + 1000; still < 3 && Date.now() < until;) {
+    await new Promise(r => setTimeout(r, 40));
+    const b = document.activeElement?.getBoundingClientRect(), now = b ? b.x + ',' + b.y : '';
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
   const el = document.activeElement;
   if (!el || el === document.body) return ['nothing is focused'];
   const label = el.tagName.toLowerCase() + ' "' + (el.textContent || el.getAttribute('aria-label') || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 30) + '"';
@@ -203,7 +213,6 @@ async function check(app, size, route) {
   const bad = new Set()
   for (const c of 'DDRRDLLDRUDDRRRUULDLRDURD') {
     await app.key('Arrow' + { U: 'Up', D: 'Down', L: 'Left', R: 'Right' }[c])
-    await sleep(20)
     for (const p of await app.run(`(${focusState})()`)) bad.add(p)
   }
   for (const p of bad) add('focus', p)
@@ -228,13 +237,11 @@ async function check(app, size, route) {
 
   // TV home answers B with its menu, and the home page has nowhere to go back to by design.
   if (route !== '/recomps/tv' && route !== '/') {
-    for (const [type, press] of [['escape', () => app.key('Escape')], ['gamepad-back', () => app.pad(1)]]) {
-      await arrive()
-      await press()
-      await sleep(300)
-      const now = await hash()
-      if (now.split('?')[0] !== back) add(type, `did not go back (now ${now})`)
-    }
+    await arrive()
+    await app.pad(1)
+    await sleep(300)
+    const now = await hash()
+    if (now.split('?')[0] !== back) add('gamepad-back', `did not go back (now ${now})`)
   }
   for (const e of new Set(app.errors())) add(/Couldn't reach|offline|ERR_PROXY|ERR_TUNNEL/.test(e) ? 'offline-noise' : 'console-error', e.split('\n')[0].slice(0, 160), /Couldn't reach|offline|ERR_PROXY|ERR_TUNNEL/.test(e))
 }

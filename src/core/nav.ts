@@ -1,5 +1,7 @@
 // Where things are, for every bar and for the controller.
-export { isRecomps, recompsLinks } from '../recomps/nav'
+import { isRecomps } from '../recomps/nav'
+export { recompsLinks } from '../recomps/nav'
+export { isRecomps }
 
 // Today's Games tabs, in LB / RB order (the old bar).
 export const links = [
@@ -57,3 +59,10 @@ export const places = (side: keyof typeof sides) => sides[side]
 // Which place a path is in (undefined for a path that is in none).
 export const placeFor = (side: keyof typeof sides, path: string) =>
   sides[side].find(p => p.match.some(m => path === m || (m !== '/' && path.startsWith(m + '/'))))
+
+// Where LB (-1) and RB (1) go: the next place on this side, wrapping. A path in no place counts as the first.
+export function stepPlace(path: string, step: 1 | -1) {
+  const side = isRecomps(path) ? 'ports' : 'games', list = sides[side]
+  const at = Math.max(0, list.indexOf(placeFor(side, path)!))
+  return list[(at + step + list.length) % list.length].to
+}
