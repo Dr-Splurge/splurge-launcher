@@ -103,11 +103,11 @@
 | P13 | Filters panel with count and selects | useDiscover filters | DiscoverFilters | [x] | [ ] |
 | P14 | Maker, console, genre and hidden switches | useDiscover toggle | DiscoverFilters | [ ] | [ ] |
 | P15 | Removable filter chips and Clear all | useDiscover chips/clear | discover | [x] | [ ] |
-| P16 | Show games cards and Front page | useDiscover browse/games | discover | [x] | [ ] |
+| P16 | Show games cards and Front page | useDiscover browse/games | discover | [x] | [x] |
 | P17 | Select mode with bulk actions bar | useDiscover selection/addChosen | discover | [x] | [ ] |
 | P18 | Loading, nothing, retry, offline, look further | useDiscover results | discover | [ ] | [ ] |
 | P19 | Featured slides of top apps | useFeatured | discover | [x] | [x] |
-| P20 | Shelves with See all and editor | useShelf, setDiscover | discover, Shelves | [x] | [ ] |
+| P20 | Shelves with See all and editor | useShelf, setDiscover | discover, Shelves | [x] | [x] |
 | P21 | Catalog card details and menu | catalogMenu | PortCard | [x] | [ ] |
 | P22 | Card state button through install states | store jobs, install/play | AppState | [ ] | [ ] |
 | P23 | Empty library with three ways in | useLib | portLibrary | [x] | [ ] |
@@ -123,7 +123,7 @@
 | P33 | List layout with page beside it | useLib open, useAppPage | portLibrary, port | [x] | [x] |
 | P34 | Playlist header and followed list view | useLib lists | portLibrary | [ ] | [ ] |
 | P35 | Library loading and nothing here states | useLib | portLibrary | [ ] | [ ] |
-| P36 | Port header, facts, chips and links | useAppPage facts/chips | port | [x] | [ ] |
+| P36 | Port header, facts, chips and links | useAppPage facts/chips | port | [x] | [x] |
 | P37 | Header buttons for state and menus | useAppPage | AppState, port | [ ] | [ ] |
 | P38 | Port tabs and top alerts | useAppPage tabs/withdrawn | port | [ ] | [x] |
 | P39 | About tab with project description page | recomps.readme | Markdown | [x] | [ ] |
@@ -138,12 +138,12 @@
 | P48 | Ways to play and previous next | useAppPage prevNext | port | [x] | [ ] |
 | P49 | Game group header and Back | useGameGroup | gameGroup | [x] | [x] |
 | P50 | Game facts and its ports cards | useGameGroup | gameGroup | [x] | [x] |
-| P51 | Developer header, badges, links, hide | useDeveloper | developer | [x] | [ ] |
+| P51 | Developer header, badges, links, hide | useDeveloper | developer | [x] | [x] |
 | P52 | Developer's apps with Show more | useDeveloper apps | developer | [ ] | [ ] |
 | P53 | Active downloads with queue and cancel | usePortDownloads active | PortDownloadRow | [ ] | [ ] |
 | P54 | Updates waiting with notes and Update all | usePortDownloads updates | portDownloads | [ ] | [ ] |
 | P55 | Failed and finished with Retry, Play | usePortDownloads failed/finished | portDownloads | [ ] | [ ] |
-| P56 | Search settings box with Ctrl F | usePortSettings search | portSettings | [x] | [ ] |
+| P56 | Search settings box with Ctrl F | usePortSettings search | portSettings | [x] | [x] |
 | P57 | Updates, timing, pre-releases, concurrent downloads | usePortSettings save | PortSettingsRows | [ ] | [ ] |
 | P58 | Easy setup and game file folders | usePortSettings save | PortSettingsRows | [ ] | [ ] |
 | P59 | Apps folders, missing apps, console folders | usePortSettings pickDir | PortSettingsRows | [ ] | [ ] |
@@ -186,5 +186,5 @@
 | T16 | Hint names follow controller and settings | tv/logic padStyle/buttonName | TvApp Key | [x] | [x] |
 | R1 | Rating under port name on cards | reportTiers, verdict | ui Rating, PortCard | [x] | [x] |
 | R2 | Rating in library list layout rows | reportTiers, verdict | ui Rating line, ListRow | [x] | [x] |
-| R3 | Rating under name on TV tiles | reportTiers, verdict | ui Rating tv, TV tiles | [x] | [x] |
+| R3 | Rating under name on TV tiles | reportTiers, verdict | ui Rating tv, TV tiles | [x] | [ ] |
 | R4 | Port page rating click opens reports | useAppPage showReports | ui Rating full, port | [x] | [x] |

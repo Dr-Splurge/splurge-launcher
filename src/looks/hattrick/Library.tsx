@@ -21,13 +21,13 @@ const SMALL: [Slot[], Slot | null][] = [
   ...[0, 1, 2, 3, 4].map((n): [Slot[], Slot | null] => [[XL, L1, L2, [8, 1, 1, 1], [8, 2, 1, 1], ...row3(n)], n < 5 ? [4 + n, 3, 5 - n, 1] : null]),
 ]
 const TEN: Slot[] = [XL, L1, L2, [8, 1, 1, 1], [8, 2, 1, 1], ...row3(5)]
-const area = ([c, r, w, h]: Slot): CSSProperties => ({ gridColumn: `${c} / span ${w}`, gridRow: `${r} / span ${h}` })
+export const area = ([c, r, w, h]: Slot): CSSProperties => ({ gridColumn: `${c} / span ${w}`, gridRow: `${r} / span ${h}` })
 const restArea = (n: number, row: number | 'auto'): CSSProperties | null => {
   const span = (8 - (n % 8)) % 8
   return span ? { gridColumn: `${9 - span} / span ${span}`, gridRow: row } : null
 }
 
-function layout(n: number, same: boolean) {
+export function layout(n: number, same: boolean) {
   if (same) return { slots: [] as Slot[], rest: restArea(n, 'auto') }
   if (n < 10) { const [slots, rest] = SMALL[n - 1]; return { slots, rest: rest && area(rest) } }
   return { slots: TEN, rest: restArea(n - 10, 4 + Math.floor((n - 10) / 8)) }

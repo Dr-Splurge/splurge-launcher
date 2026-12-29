@@ -1,21 +1,13 @@
-/* Recomps and Ports: the shared pages in Hat Trick's shapes. */
+/* The Ports screens: the same blocks and big type as the Games screens (screens.css). */
 html[data-look='hattrick'][data-theme] {
-  .ht-screen :is(.p-card .ui-tile, .p-row) { border-radius: 20px; }
-  .ht-screen .p-card .ui-tile { padding: 8px; }
-  .ht-plib .grid { grid-auto-flow: dense; }
-  /* The selection bar and last row stay clear of the band. */
-  :is(.ht-plib, .ht-pdisc) [role='toolbar'] { border-radius: 20px; }
-  :is(.ht-plib, .ht-pdisc, .ht-port) :is(input[type='search'], select) { min-height: 48px; border-radius: 999px; font-weight: 700; }
-  :is(.ht-plib, .ht-pdisc) input[type='search'] { background: var(--white); color: var(--brand-ink); }
-  .ht-port .p-doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; border: 0; padding: 0; }
-  .ht-port .p-doors > button { min-height: 80px; display: flex; align-items: flex-end; padding: 14px; border: 0; border-radius: 20px; background: var(--brand-ink); color: var(--white); font-size: 18px; font-weight: 850; text-align: left; cursor: pointer; }
-  .ht-port .p-doors > button:hover { background: #35196B; }
-  .ht-port .p-doors > button[aria-selected='true'] { background: var(--white); color: var(--brand-ink); --focus: var(--brand-ink); }
-  .ht-pmods { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-  .ht-pmods a { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 88px; padding: 14px 20px; border-radius: 28px; background: var(--ground); color: var(--white); }
-  .ht-pmods strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 20px; font-weight: 850; }
-  .ht-screen > :not(.ht-head) > .mx-auto, .ht-settings > .mx-auto, .ht-downloads > .mx-auto { width: 100%; max-width: 980px; margin-inline: auto; }
-  .ht-settings > section { width: 100%; max-width: 980px; margin-inline: auto; }
+  .ht-ports { gap: 16px; }
+  .ht-ports h1 { font-size: 40px; font-weight: 900; line-height: 1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .ht-ports h2 { font-size: 26px; font-weight: 900; margin: 6px 0 10px; }
+  .ht-ports :is(button.rounded, a.rounded) { min-height: 32px; color: var(--white); }
+  .ht-ports h3 { font-size: 18px; font-weight: 850; margin: 8px 0 6px; }
+  .ht-ports p { font-weight: 650; }
+  .ht-ports .ht-head h2 { margin: 0; }
+  .ht-ports ul { display: flex; flex-direction: column; gap: 8px; }
 
   /* Ratings: a symbol beside the word, so colour is never the only sign. */
   .ui-rating[data-tone] .ui-rating-word::before { content: '?'; margin-right: 4px; font-weight: 900; }
@@ -23,15 +15,112 @@ html[data-look='hattrick'][data-theme] {
   .ui-rating[data-tone='warn'] .ui-rating-word::before { content: '!'; }
   .ui-rating[data-tone='bad'] .ui-rating-word::before { content: '✕'; }
 
-  /* The shared pages' small grey type and accent buttons, brought up to Hat Trick's sizes and colours. */
-  .ht-screen [class*='text-xs'] { font-size: 13px !important; }
-  .ht-screen .ui-button { font-size: max(13px, 1em); }
-  .ht-screen :is(.text-muted, .text-gray-300, .text-gray-400) { color: #E4DAFF; }
-  .ht-screen button:is(.bg-accent, .bg-go) { background: var(--lemon); color: var(--brand-ink); --focus: var(--white); }
-  .ht-screen :is(button.rounded, a.rounded) { min-height: 32px; }
-  .ht-screen button.rounded:not(.bg-accent, .bg-go) { color: var(--white); }
-  /* Play shrinks to its column so the menu button never sits on it; long names get a second line. */
-  .ht-screen .p-card .ui-button[data-kind] { min-width: 0; padding-inline: 6px; }
-  .ht-screen .p-card :is(.ui-tile-title, .ui-tile-sub) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
-  .ht-plib .w-72 { width: 22rem; }
+  /* Pills, search and banners. */
+  .ht-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .ht-pills { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .ht-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--brand-ink); color: var(--white); font: inherit; font-size: 17px; font-weight: 850; overflow-wrap: anywhere; cursor: pointer; }
+  .ht-pill[aria-pressed='true'], .ht-pill[aria-current='true'] { background: var(--white); color: var(--brand-ink); --focus: var(--lemon); }
+  .ht-ports .ht-search { flex: 1 1 280px; min-width: 0; }
+  .ht-ports .ht-bar > .ui-button { min-height: 48px; }
+  .ht-ports .ht-bar .ht-search { height: 56px; }
+  .ht-ports .ht-bar .ht-search input { font-size: 20px; }
+  .ht-ports .ui-rating { --soft: #E4DAFF; }
+  .ht-ports a.ui-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--white); font-weight: 800; }
+  .ht-notes { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ht-notes:empty { display: none; }
+  .ht-notes > .ht-note { flex: 1 1 auto; }
+  .ht-ports .ui-button[aria-pressed='true'] { background: var(--white); color: var(--brand-ink); }
+  .ht-ports .ht-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ht-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 24px; background: var(--brand-ink); overflow-wrap: anywhere; }
+  .ht-note[data-tone='bad'] { background: var(--pink); color: var(--brand-ink); }
+  .ht-select { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 24px; background: var(--brand-ink); box-shadow: 0 0 0 3px var(--lemon); }
+  .ht-select strong { margin-right: auto; font-size: 20px; }
+
+  /* Cover blocks. */
+  .ht-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-items: start; }
+  .ht-row { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; gap: 14px; overflow-x: auto; padding: 4px; margin: -4px; scroll-padding: 4px; }
+  .ht-tile, .ht-pcell { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 24px; background: var(--brand-ink); overflow: hidden; }
+  .ht-tile:has([aria-pressed='true']), .ht-pcell:has([aria-pressed='true']) { box-shadow: 0 0 0 4px var(--lemon); }
+  .ht-cover { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: inherit; background: none; color: var(--white); font: inherit; text-align: left; cursor: pointer; }
+  .ht-cover:focus-visible { outline-offset: -4px; }
+  .ht-art { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #35196B; }
+  .ht-art img, .ht-art > * { width: 100%; height: 100%; object-fit: cover; }
+  .ht-art[data-wide] { aspect-ratio: 16 / 9; }
+  .ht-art[data-off] { display: none; }
+  .ht-marks { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+  .ht-marks > * { padding: 2px 10px; border-radius: 999px; background: var(--lemon); color: var(--brand-ink); font-size: 13px; font-weight: 850; }
+  .ht-cap { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; min-width: 0; }
+  .ht-cap strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 18px; font-weight: 850; line-height: 1.15; overflow-wrap: anywhere; }
+  .ht-cap > span { font-size: 13px; font-weight: 650; color: #E4DAFF; }
+  .ht-tile[data-wrap='false'] .ht-cap strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .ht-under { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 10px 10px; min-width: 0; }
+  .ht-under > :first-child { flex: 1; min-width: 0; }
+  .ht-custom { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 18px; border-radius: 24px; background: var(--brand-ink); overflow-wrap: anywhere; }
+
+  /* The library wall: cells are all cover, the caption sits on the foot, the actions come on hover or focus. */
+  .ht-pcell > .ht-cover { flex: 1; min-height: 0; }
+  .ht-wall .ht-pcell .ht-art, .ht-wall .ht-pcell > .ht-cover { height: 100%; }
+  .ht-wall .ht-pcell .ht-art { flex: 1; min-height: 0; aspect-ratio: auto; }
+  .ht-wall .ht-pcell .ht-cap { position: absolute; inset: auto 0 0; background: rgb(29 10 68 / .92); }
+  .ht-over { position: absolute; top: 8px; right: 8px; left: 8px; display: flex; justify-content: flex-end; gap: 8px; opacity: 0; pointer-events: none; }
+  .ht-over > * { pointer-events: auto; }
+  .ht-pcell:is(:hover, :focus-within, :has(.p-state, [role='alert'])) > .ht-over { opacity: 1; }
+  .ht-wall.ht-same { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190px * var(--ht-size, 1)), 1fr)); grid-template-areas: none; grid-auto-rows: auto; gap: var(--gap, 14px); }
+  .ht-wall.ht-same .ht-pcell .ht-art { flex: none; height: auto; aspect-ratio: 3 / 4; }
+  .ht-ports .ht-wall { --wall-row: max(180px, calc((100vh - 370px) / 3)); }
+  .ht-wall .ht-pcell[data-size='s'] .ht-cap > span:last-child:not(.ui-rating) { display: none; }
+  .ht-wall .ht-pcell[data-size='s'] .ht-cap { padding: 6px 10px; }
+  .ht-wall .ht-pcell[data-size='s'] .ht-cap strong { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; }
+  .ht-grouphead { display: flex; align-items: center; gap: 10px; }
+
+  /* Discover: the slide block, console blocks, found games. */
+  .ht-slide { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: 300px; height: clamp(300px, 42vh, 440px); flex: none; border-radius: 32px; overflow: hidden; background: var(--ground); }
+  .ht-slide-words { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; min-width: 0; padding: 24px 32px; }
+  .ht-slide-words h2 { margin: 0; font-size: 44px; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .ht-slide-words p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 18px; }
+  .ht-slide-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .ht-slide-art { min-width: 0; min-height: 0; }
+  .ht-slide-art img { width: 100%; height: 100%; object-fit: cover; }
+  .ht-dots { display: flex; gap: 6px; }
+  .ht-dots button { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .4); cursor: pointer; }
+  .ht-dots button[aria-current='true'] { background: var(--white); }
+  .ht-consoles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 10px; }
+  .ht-consoles button { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 110px; padding: 18px; border: 0; border-radius: 28px; background: var(--brand-ink); color: var(--white); font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+  .ht-consoles button[data-big] { min-height: 190px; background: var(--lilac); color: var(--brand-ink); --focus: var(--white); }
+  .ht-consoles strong { font-size: 24px; font-weight: 900; overflow-wrap: anywhere; }
+  .ht-consoles span { font-weight: 700; }
+  .ht-consoles .ht-fan { margin-top: auto; }
+  .ht-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .ht-games button { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px; border: 0; border-radius: 24px; background: var(--brand-ink); color: var(--white); font: inherit; text-align: left; cursor: pointer; }
+  .ht-games button > span:first-child { flex: none; width: 64px; height: 84px; border-radius: 14px; overflow: hidden; background: #35196B; }
+  .ht-games img { width: 100%; height: 100%; object-fit: cover; }
+  .ht-games button > span + span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+
+  /* Port, game and developer pages. */
+  .ht-portpage .ht-poster { height: auto; min-height: max(320px, calc(100vh - 470px)); }
+  .ht-portpage .ht-pic { max-height: max(320px, calc(100vh - 470px)); align-self: center; }
+  .ht-portpage .ht-doors { height: 130px; }
+  .ht-portpage .ht-words { gap: 14px; }
+  .ht-portpage .ht-words h1:not([data-len='long'], [data-len='mid']) { font-size: 64px; }
+  .ht-portpage .ht-acts { flex-wrap: wrap; }
+  .ht-portpage .ht-acts .ui-button[data-kind='main'] { min-width: 120px; min-height: 120px; border-radius: 999px; background: var(--lemon); color: var(--brand-ink); font-size: 24px; font-weight: 900; --focus: var(--white); }
+  .ht-bigrating { align-self: stretch; max-width: 620px; padding: 10px 16px; border: 0; border-radius: 20px; background: var(--brand-ink); color: var(--white); font: inherit; font-size: 17px; text-align: left; }
+  button.ht-bigrating { cursor: pointer; }
+  .ht-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 850; text-decoration: underline; cursor: pointer; }
+  .ht-factlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
+  .ht-factlist dt { font-size: 13px; font-weight: 700; color: var(--lilac); }
+  .ht-factlist dd { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+  .ht-panel { padding: 20px; border-radius: 28px; background: var(--brand-ink); }
+  .ht-about { display: flex; flex-direction: column; gap: 14px; }
+  .ht-blurb { max-width: 75ch; font-size: 18px; overflow-wrap: anywhere; }
+
+  /* Port downloads, mods, settings. */
+  .ht-pdl > * { width: 100%; max-width: 980px; margin-inline: auto; }
+  .ht-psettings .ht-search { flex: 0 1 420px; height: 56px; }
+  .ht-psettings .ht-search input { font-size: 20px; }
+  .ht-pdl .ui-row { padding: 14px 18px; border-radius: 24px; background: var(--brand-ink); }
+  .ht-moddoors { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .ht-moddoors a { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 170px; padding: 20px; border-radius: 28px; background: var(--ground); color: var(--white); }
+  .ht-moddoors strong { margin-top: auto; font-size: 24px; font-weight: 900; overflow-wrap: anywhere; }
+  .ht-moddoors span { font-weight: 700; }
 }

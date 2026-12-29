@@ -1,6 +1,4 @@
-import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import type { Entry } from '../types'
 import { recomps } from '../api'
 import { run } from '../actions'
 import { AppCard } from '../../panels/ports/AppCard'
@@ -57,7 +55,7 @@ function WaysToPlay({ game, slug }: { game: string; slug: string }) {
 export const AppPage = () => { const slug = useParams().slug!; return <AppView key={slug} slug={slug} /> }
 
 // `embedded`: beside the library's list, without Back and with the facts under the header.
-export function AppView({ slug, embedded, doors }: { slug: string; embedded?: boolean; doors?: (entry?: Entry) => ReactNode }) {
+export function AppView({ slug, embedded }: { slug: string; embedded?: boolean }) {
   const { navigate, fromHistory, list, at, hiddenApps, library, detail, error, consoles, allChips, setAllChips, tab, load, app, entry, backdrop, port, loadPort, step, info } = useAppPage(slug)
   const back = !embedded && (
     <div className="mb-2 flex items-center gap-2">
@@ -123,12 +121,11 @@ export function AppView({ slug, embedded, doors }: { slug: string; embedded?: bo
       {entry && <Setup entry={entry} />}
       {entry && <NativeOffer entry={entry} />}
 
-      <div className="p-doors mt-4 flex gap-1 border-b border-white/10 pb-2" role="tablist">
+      <div className="mt-4 flex gap-1 border-b border-white/10 pb-2" role="tablist">
         {names.map(n => (
           <button key={n} role="tab" aria-selected={open === n} onClick={() => show(n)}
             className={`rounded-lg px-4 py-2 text-sm font-semibold ${open === n ? 'bg-accent/25 text-white' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}>{n}</button>
         ))}
-        {doors?.(entry)}
       </div>
 
       <div className={`mt-4 flex items-start gap-4 ${embedded ? 'flex-col' : ''}`}>
