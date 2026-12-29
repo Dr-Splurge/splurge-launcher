@@ -1,5 +1,5 @@
 // Pure library rules (type-only imports, so node can test them): smart filters, playlists, sorting, grouping, stacking.
-import type { Entry, Game, LibraryFilter, Playlist } from './types'
+import type { Entry, Game, Playlist } from './types'
 
 export type SortId = 'recent' | 'played' | 'added' | 'installed' | 'updated' | 'playtime' | 'name' | 'game' | 'release' | 'rating' | 'installedFirst'
 export type GroupId = 'none' | 'console' | 'maker' | 'genre'

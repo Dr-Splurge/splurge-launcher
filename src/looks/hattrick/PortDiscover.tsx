@@ -14,7 +14,7 @@ import { Credit } from '../../recomps/components/ui'
 import type { AppQuery, CatalogApp } from '../../recomps/types'
 import { Button, Chip, Dialog, Empty, Failed, Icon, IconButton, Rating, Sheet, Spinner } from '../../ui'
 import { Fan, ground } from './common'
-import { Tile, Tiles } from './portTile'
+import { Tile,  } from './portTile'
 
 const Old = () => <p className="ht-note">Can't reach the catalog, so this may be out of date.</p>
 
@@ -121,7 +121,7 @@ function HiddenOnly() {
 
 export function PortDiscover() {
   const d = useDiscover()
-  const { library, saved, navigate, selection, setSelection, text, setText, term, sort, setSort, panel, setPanel, results, setResults, facets, games, input, sentinel, f, current, front, load, onlyHidden, toggle1, seeAll, chosen, addChosen, shown, set, chips, clear, toggleGames, toggleFront } = d
+  const { library, saved, navigate, selection, setSelection, text, setText, term, sort, setSort, panel, setPanel, setResults, facets, games, input, sentinel, f, current, front, load, onlyHidden, toggle1, seeAll, chosen, addChosen, shown, set, chips, clear, toggleGames, toggleFront } = d
   const openApp = useOpenApp()
   const card = (a: CatalogApp) => <Tile key={a.slug} app={a} entry={entryFor(library, a)} selecting={!!selection} selected={selection?.has(a.slug)} onToggle={toggle1} />
 

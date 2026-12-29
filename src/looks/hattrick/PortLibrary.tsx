@@ -1,5 +1,5 @@
 // Ports library: ink pills, a wall of blocks sized by real playtime, list layout, playlists, select many.
-import { useState, type CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
 import { ago, canInstall, gameName, portName } from '../../recomps/format'
 import { bestPort, sorts, type GroupId, type SortId } from '../../recomps/match'
 import { entryFor, hasUpdate, setUi, useStore, type LibraryUi } from '../../recomps/store'

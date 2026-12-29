@@ -49,7 +49,7 @@ function PlaylistForm({ playlist, kind, keys, filter, done }: { playlist?: Playl
 }
 export const newPlaylist = (kind: 'manual' | 'smart', keys: string[] = [], filter?: LibraryFilter) =>
   ask<Playlist>(done => <PlaylistForm kind={kind} keys={keys} filter={filter} done={done} />)
-export const editPlaylist = (p: Playlist) => ask<Playlist>(done => <PlaylistForm playlist={p} kind="manual" keys={[]} done={done} />)
+const editPlaylist = (p: Playlist) => ask<Playlist>(done => <PlaylistForm playlist={p} kind="manual" keys={[]} done={done} />)
 
 function Paste({ title, label, submit, work, done }: { title: string; label: string; submit: string; work: (text: string) => Promise<ReactNode | void>; done: () => void }) {
   const [text, setText] = useState('')
@@ -94,14 +94,14 @@ function Share({ code, done }: { code: string; done: () => void }) {
     </Sheet></div>
   )
 }
-export async function sharePlaylist(p: Playlist) {
+async function sharePlaylist(p: Playlist) {
   try {
     const code = await recomps.sharePlaylist(p.id)
     await ask(done => <Share code={code} done={() => done()} />)
   } catch (e) { await showError(errorText(e)) }
 }
 
-export async function deletePlaylist(p: Playlist) {
+async function deletePlaylist(p: Playlist) {
   if (await confirm(`Delete ${p.name}?`, <p>{p.kind === 'followed' ? 'You stop following this list.' : 'The playlist is deleted.'} The apps stay in your library.</p>, 'Delete', true))
     await run(recomps.deletePlaylist(p.id))
 }

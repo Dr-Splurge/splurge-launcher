@@ -50,7 +50,7 @@ function Uninstall({ entry, done }: { entry: Entry; done: () => void }) {
 
 export function AppScreen() {
   const slug = useParams().slug!
-  const { library, own, app, entry, view, box, error, load, consoleName, options, closePart, afterUninstall } = useTvApp(slug)
+  const { app, entry, view, box, error, load, consoleName, options, closePart, afterUninstall } = useTvApp(slug)
 
   // Hat Trick's tabs are under the page: down past the options goes to them, up to Leave TV mode.
   const band = useLook().look === 'hattrick'

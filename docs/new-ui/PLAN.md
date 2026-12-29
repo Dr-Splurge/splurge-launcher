@@ -3,6 +3,15 @@
 Designs: `E:\Claude Code\splurge-ui-designs` (PLAN.md A/B; clean/, playful/ RULES + WHERE; features.md). Tick `CHECKLIST.md` per feature and look.
 Layers: `src/core` (hooks, no JSX) <- `src/panels` (long tail) and `src/looks/*` (frame, main screens) -> `src/ui` (parts). Look files hold layout only.
 
+## As built
+Sections 1 to 6 are the plan as written before the work; where they differ from this, this wins.
+- `src/pages`, `src/components`, `src/recomps/pages`, the old bars, `Backdrop` (and `setBackdrop`), `useIsOld` and the old-page fallback in `looks/Screens.tsx` are gone. A look without a screen id shows nothing.
+- Games screens: `src/looks/<look>/*.tsx` on `src/core/use*.ts` and `src/panels/{games,shared}`. Ports screens: the same looks on `src/core/ports/*` and `src/panels/ports/*`.
+- TV: `src/recomps/tv/*` (markup) on `src/core/tv/*`, styled by `looks/<look>/tv.css`; no `TvFrame.tsx`. TV has its own `Downloads.tsx`.
+- `src/recomps/components/ui.tsx` keeps only `Art`, `StopButton`, `Offline`, `Credit`; `Rating` is in `src/ui`.
+- The parts gallery (`#/gallery`) loads only in dev or when a test sets `splurge-gallery`.
+- The Games artwork backdrop is not drawn; the Ports "Library background" picture is drawn by each look's Ports library.
+
 ## 0. Rules every worker follows
 - Exactly ONE scrolling `<main>` per screen: `usePageMemory`, `useKeptPlace`, every IntersectionObserver and `useGamepad` use `document.querySelector('main')`. Navigation is a `<nav>`, popups carry `data-gamepad-trap`.
 - Only the active look is mounted (never hide both with CSS). All look CSS is scoped `html[data-look=x]` (lazy CSS stays loaded after a switch).

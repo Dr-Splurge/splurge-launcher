@@ -35,14 +35,14 @@ export const playtime = (ms?: number) => {
   return min < 60 ? `${min} min` : `${(min / 60).toFixed(1)} hours`
 }
 
-export function verdict(app: CatalogApp): { text: string; label: string; players: string; color: string } {
+export function verdict(app: CatalogApp): { label: string; players: string } {
   const n = app.reviewCount ?? 0
-  if (!n) return { text: 'No player reports yet', label: 'No reports yet', players: '', color: 'text-muted' }
+  if (!n) return { label: 'No reports yet', players: '' }
   const players = `${n} player${n > 1 ? 's' : ''}`
   const broken = app.reportBroken ?? 0
   const trouble = broken + (app.reportIssues ?? 0)
-  const [label, color] = broken * 2 > n ? ['Not working', 'text-red-400'] : trouble * 3 > n ? ['Has problems', 'text-amber-300'] : ['Runs well', 'text-emerald-400']
-  return { text: `${label} · ${players}`, label, players, color }
+  const label = broken * 2 > n ? 'Not working' : trouble * 3 > n ? 'Has problems' : 'Runs well'
+  return { label, players }
 }
 
 export { gameName, portName } from './match'

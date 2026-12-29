@@ -15,14 +15,6 @@ import type { Entry } from '../../recomps/types'
 
 // Kept while the app is open.
 const kept = { search: '', view: 'all', picked: '', own: true }
-const openers = new Set<(id: string) => void>()
-
-// Shows a playlist from anywhere: a library that is up switches now, a new one starts on it.
-export function openPlaylist(id: string) {
-  kept.view = id
-  openers.forEach(open => open(id))
-  location.hash = '/recomps/library' // HashRouter follows this
-}
 
 // `front` lets a look move some cards first (only in the plain grid), so selection and prev/next agree with it.
 export function useLib(front?: (items: Entry[][]) => Entry[][]) {
@@ -37,11 +29,6 @@ export function useLib(front?: (items: Entry[][]) => Entry[][]) {
   const [selection, setSelection] = useState<Set<string> | null>(null)
   Object.assign(kept, { search, view: viewId, picked, own: ownOrder })
   useKeptPlace('library', loaded && !!ui)
-  useEffect(() => {
-    const open = (id: string) => { setView(id); setSelection(null) }
-    openers.add(open)
-    return () => { openers.delete(open) }
-  }, [])
   useEffect(() => { recomps.refreshLists().catch(e => console.error(e)) }, [])
   const [background, setBackground] = useState<string | null>(null)
   useEffect(() => { recomps.background().then(setBackground, () => {}) }, [])

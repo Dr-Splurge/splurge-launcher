@@ -1,17 +1,6 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { recomps } from '../api'
-import { Badge, Button as UiButton } from '../../ui'
-
-const kinds = {
-  plain: 'bg-white/10 hover:bg-white/15 text-white',
-  primary: 'bg-accent hover:bg-accent-hover text-white',
-  go: 'bg-go hover:bg-go-hover text-white',
-  danger: 'bg-red-600/80 hover:bg-red-600 text-white',
-  quiet: 'text-gray-300 hover:text-white hover:bg-white/5',
-}
-export function Button({ kind = 'plain', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof kinds }) {
-  return <button {...props} className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none ${kinds[kind]} ${className}`} />
-}
+import { Badge, Button } from '../../ui'
 
 // Ending a running app loses anything it hasn't saved, so it takes a second press.
 export function StopButton({ appKey, className = '' }: { appKey: string; className?: string }) {
@@ -22,10 +11,10 @@ export function StopButton({ appKey, className = '' }: { appKey: string; classNa
     return () => clearTimeout(t)
   }, [armed])
   return (
-    <UiButton kind={armed ? 'danger' : 'plain'} className={className} title="Running. Stops the app." onBlur={() => setArmed(false)}
+    <Button kind={armed ? 'danger' : 'plain'} className={className} title="Running. Stops the app." onBlur={() => setArmed(false)}
       onClick={() => { if (!armed) return setArmed(true); setArmed(false); recomps.stopApp(appKey).catch(e => console.error(e)) }}>
       {armed ? 'Press again' : 'Stop'}
-    </UiButton>
+    </Button>
   )
 }
 

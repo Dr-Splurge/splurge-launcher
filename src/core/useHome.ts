@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HomepageSection, SearchResult, UnifiedGame } from '../types'
 import { deduplicateLocal } from '../utils/dedup'
-import { setBackdrop } from '../components/Backdrop'
 import { useGameActions } from './useGameActions'
 
 interface SiteData {
@@ -63,10 +62,6 @@ export function useHome() {
       setEnriched(prev => new Map([...prev, ...Object.entries(covers)]))
     }).catch(() => {})
   }, [trending.length, newGames.length, unified.length])
-
-  useEffect(() => {
-    if (!featured && hero) setBackdrop(cover(hero))
-  }, [hero?.id, enriched.size])
 
   const shelves = siteData.flatMap(site => site.sections.map(section => ({
     key: `${site.site}-${section.label}`, title: section.label, site: site.site, games: deduplicateLocal(section.games),

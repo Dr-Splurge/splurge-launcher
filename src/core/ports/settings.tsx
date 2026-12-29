@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorText, recomps } from '../../recomps/api'
 import { run, showError, confirm, showToast } from '../../recomps/actions'
-import { bytes } from '../../recomps/format'
 import { useStore, reloadUi, setWindow } from '../../recomps/store'
 import type { RecompsSettings } from '../../recomps/types'
 import { loadMusic, play, useMusic } from '../../recomps/music'

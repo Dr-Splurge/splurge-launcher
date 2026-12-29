@@ -1,7 +1,7 @@
 import { setDiscover, useStore } from '../../recomps/store'
 import { orderShelves } from '../../recomps/discover'
 import { Sheet } from '../../recomps/actions'
-import { Button, IconButton } from '../../ui'
+import { Button,  } from '../../ui'
 import { move } from './Playlists'
 import { Toggle } from './menus'
 

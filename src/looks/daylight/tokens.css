@@ -6,7 +6,7 @@ html[data-look='daylight'] {
   --popup: #352956; --popup-control: #41336A; --popup-line: #54437F; --field: #100B1D; --sunken: #100B1D; --hover: #2A1F46; --press: #1B1330;
   --ink: #F5F1FD; --soft: #BCB0DB; --disabled: #7D729B; --line: #362B54; --control-line: #8E7FBC; --edge: #8E7FBC; --rule: #55457F;
   --accent: #7C3AED; --accent-hover: #8A4BF4; --accent-press: #6A2BD9; --on-accent: #FFFFFF; --accent-text: #C4A8FF; --wash: #3B2670;
-  --on-bg: #3B2670; --on-line: #C4A8FF; --mark: #C4A8FF; --mark-ink: #1A0F33;
+  --on-bg: #3B2670; --on-line: #C4A8FF; --mark: #C4A8FF;
   --good: #74D8A2; --warn: #F6C063; --bad: #FF96AB; --info: #C4A8FF;
   /* The rating's third step has no colour in the rules: an orange between warn and bad. */
   --tier-major: #FF9A5C;
@@ -25,7 +25,7 @@ html[data-look='daylight'][data-theme='light'] {
   --popup: #FFFFFF; --popup-control: #FFFFFF; --popup-line: #DAD4E8; --field: #FFFFFF; --sunken: #ECE8F5; --hover: #ECE8F5; --press: #ECE8F5;
   --ink: #1C1533; --soft: #5A5273; --disabled: #847C9E; --line: #DAD4E8; --control-line: #DAD4E8; --edge: #847C9E; --rule: #1C1533;
   --accent: #6B21D8; --accent-hover: #6B21D8; --accent-press: #6B21D8; --accent-text: #6B21D8; --wash: #EBE0FD;
-  --on-bg: #ECE8F5; --on-line: #847C9E; --mark: #1C1533; --mark-ink: #FFFFFF;
+  --on-bg: #ECE8F5; --on-line: #847C9E; --mark: #1C1533;
   --good: #1D6A3A; --warn: #855000; --bad: #A91D38; --info: #6B21D8; --tier-major: #C2501A;
   --scrim: rgba(28, 21, 51, .45); --shadow: 0 12px 32px rgba(28, 21, 51, .18);
   --toast: #1C1533; --toast-ink: #F6F4FB; --main-filter: brightness(1.1);

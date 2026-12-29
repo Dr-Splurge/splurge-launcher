@@ -5,7 +5,7 @@ import { useLibrary, type LibraryItem } from '../../core/useLibrary'
 import { useModOverview } from '../../core/useModOverview'
 import { useDownloads } from '../../core/useDownloads'
 import { useGamePage } from '../../core/useGamePage'
-import { Art, Fan, ground, useShape } from './common'
+import { Art, ground, useShape } from './common'
 
 const when = (i: LibraryItem) => i.lastPlayed || ''
 export const byRecency = (items: LibraryItem[]) =>

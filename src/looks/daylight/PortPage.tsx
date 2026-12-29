@@ -50,7 +50,7 @@ export function PortPage() {
 
 // `embedded`: the pane beside the library's list, so no Back and one column.
 export function PortView({ slug, embedded }: { slug: string; embedded?: boolean }) {
-  const { navigate, fromHistory, list, at, hiddenApps, library, detail, error, consoles, allChips, setAllChips, load, app, entry, backdrop, port, loadPort, step, info } = useAppPage(slug)
+  const { navigate, fromHistory, list, at, hiddenApps, detail, error, consoles, allChips, setAllChips, load, app, entry, backdrop, port, loadPort, step, info } = useAppPage(slug)
   const back = !embedded && (
     <div className="dp-back">
       <Button kind="quiet" icon="chevronLeft" onClick={() => (fromHistory ? navigate(-1) : navigate('/recomps/discover'))}>Back</Button>

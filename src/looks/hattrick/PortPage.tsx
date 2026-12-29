@@ -69,7 +69,7 @@ export function PortView({ slug, embedded }: { slug: string; embedded?: boolean 
   const slots = useSlots(entry?.installed ? entry.key : undefined)
 
   if (!app) return <div className="ht-screen">{!embedded && <Back />}{error ? <Failed message={error} retry={load} /> : <Spinner />}</div>
-  const { projectUrl, project, hidden, game, withdrawn, isWithdrawn, chips, names, open, show, facts } = page.info!
+  const { projectUrl, project, hidden, game, withdrawn, isWithdrawn, chips, names, show, facts } = page.info!
   const name = entry ? portName(entry) : app.projectName
   const toggle = (tab: string) => show(current === tab ? 'About' : tab)
   const missing = slots.filter(s => s.state === 'missing').length

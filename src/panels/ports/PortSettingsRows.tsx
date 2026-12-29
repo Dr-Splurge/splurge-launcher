@@ -14,7 +14,7 @@ import { Item, Only, Row, Search, Section, Switch } from './settingsParts'
 import { SettingsMore } from './SettingsMore'
 
 // The typed token is held by the page, so it survives a change of section or a search.
-function Tokens({ hosts, host, setHost, token, setToken, load, save, add }: ReturnType<typeof useTokens>) {
+function Tokens({ hosts, host, setHost, token, setToken, save, add }: ReturnType<typeof useTokens>) {
   return (
     <Row title="Access tokens" note="For private projects or higher limits on GitHub, GitLab and similar. Stored encrypted, only sent to that host, and never shown again."
       below={<>
@@ -31,7 +31,7 @@ function Tokens({ hosts, host, setHost, token, setToken, load, save, add }: Retu
 const cardParts = [['kind', 'Type and console'], ['game', 'Game name'], ['verdict', 'Player verdict'], ['updated', 'Updated'], ['systems', 'Systems'], ['labels', 'Easy setup and AI']]
 
 export function PortSettingsRows({ section = '', search }: { section?: string; search: string }) {
-  const { settings, error, checking, setChecking, library, discover, consoles, load, save, pickDir, missing } = usePortSettings()
+  const { settings, error, checking, setChecking, discover, consoles, load, save, pickDir, missing } = usePortSettings()
   const tokens = useTokens()
   if (error) return <Failed message={error} retry={load} />
   if (!settings || !discover) return <Spinner />

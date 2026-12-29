@@ -163,7 +163,7 @@ export function Grid({ id, items, letters, onEnd, children }: { id: string; item
       {children}
       <div ref={grid} className="tv-gridpad" style={{ paddingTop: `${start * tall + 0.75}rem`, paddingBottom: `${(rows - end) * tall + 0.75}rem` }}>
         <div className="tv-grid" style={{ gridTemplateColumns: list ? '1fr' : `repeat(${cols}, ${widthOf(wide)}rem)`, gridAutoRows: `${tall}rem`, columnGap: `${GAP}rem` }}>
-          {items.slice(start * cols, end * cols).map((item, i) => <div key={item.id}><Tile line={list} wide={wide} item={item} index={start * cols + i} focusId={`${id}/${item.id}`} /></div>)}
+          {items.slice(start * cols, end * cols).map((item, i) => <div key={item.id} data-pad-end={(i > 0 && start * cols + i === items.length - 1) || undefined}><Tile line={list} wide={wide} item={item} index={start * cols + i} focusId={`${id}/${item.id}`} /></div>)}
         </div>
       </div>
     </div>

@@ -14,7 +14,7 @@ import type { CatalogApp, Entry } from '../../recomps/types'
 
 export const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-2 gap-y-4 -mx-2'
 // Off-screen cards are skipped when painting; the padding keeps the focus ring inside the card.
-export const cardClass = 'flex min-w-0 flex-col p-2 [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'
+const cardClass = 'flex min-w-0 flex-col p-2 [content-visibility:auto] [contain-intrinsic-size:auto_24rem]'
 
 // Opens an app, telling its page which apps were beside it, for the previous and next arrows.
 export function useOpenApp() {

@@ -14,6 +14,7 @@ html[data-look='hattrick'].tv :is(.tv-tile, .tv-option, .tv-setting) { border-ra
 html[data-look='hattrick'].tv .tv-badge { color: var(--brand-ink); background: var(--lilac); }
 html[data-look='hattrick'].tv .tv-badge[data-tone='update'] { background: var(--pink); }
 html[data-look='hattrick'].tv .tv-badge[data-tone='running'] { background: var(--mint); }
+html[data-look='hattrick'].tv .tv-tile .ui-rating-word { border-radius: .8rem; padding-inline: .45rem; }
 /* Home: one big block for the picked game with a round Play, its neighbours lying below. */
 html[data-look='hattrick'].tv .tv-hero { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; margin: 0 .75rem; padding: 0; grid-template-columns: minmax(0, 1fr) auto 40%; grid-auto-flow: row dense; align-content: center; column-gap: 1.5rem; border-radius: 1.8rem; background: var(--violet); }
 html[data-look='hattrick'].tv .tv-hero > * { grid-column: 1; padding-left: 2rem; }

@@ -168,14 +168,14 @@
 | P78 | Button capture, file browser, rename popups | captureButton, setChooser | PadCapture, Browser | [x] offline: call checked | [x] offline: call checked |
 | W1 | Welcome: apps folder and game folders | welcome | Welcome | [ ] | [ ] |
 | W2 | Welcome: update timing and library look | welcome, setUi | Welcome | [ ] | [ ] |
-| T1 | Full screen in TV mode, restored after | useTvTabs fullscreen | TvApp | [ ] | [ ] |
+| T1 | Full screen in TV mode, restored after | useTvTabs fullscreen | TvApp | [x] | [x] |
 | T2 | Enter and leave TV mode ways | enterTv/leaveTv/startTv | Frame, TvApp | [x] | [x] |
 | T3 | TV tab strip with console tabs | useTvTabs tabs | TvApp | [x] | [x] |
 | T4 | Downloading button, TV downloads, clock | useTvTabs, usePortDownloads | TvApp | [x] | [x] |
 | T5 | TV Home hero and title rows | useTvHome rows | TV home | [x] | [x] |
 | T6 | TV library grid with jumps, sorting | useTvLibrary | TV grid | [x] | [x] |
 | T7 | TV Playlists tab rows | store playlists | TV playlists | [x] | [x] |
-| T8 | TV Discover search, shelves, results | useTvDiscover | TV discover | [ ] | [ ] |
+| T8 | TV Discover search, shelves, results | useTvDiscover | TV discover | [x] | [x] |
 | T9 | TV app screen with big button | useTvApp | TV app | [x] | [x] |
 | T10 | TV app options and hold uninstall | useTvApp options | TV app, Hold | [x] | [x] |
 | T11 | TV tile badges, progress and pinning | useTvHome pin | TV tiles | [x] | [x] |
@@ -186,5 +186,5 @@
 | T16 | Hint names follow controller and settings | tv/logic padStyle/buttonName | TvApp Key | [x] | [x] |
 | R1 | Rating under port name on cards | reportTiers, verdict | ui Rating, PortCard | [x] | [x] |
 | R2 | Rating in library list layout rows | reportTiers, verdict | ui Rating line, ListRow | [x] | [x] |
-| R3 | Rating under name on TV tiles | reportTiers, verdict | ui Rating tv, TV tiles | [x] | [ ] |
+| R3 | Rating under name on TV tiles | reportTiers, verdict | ui Rating tv, TV tiles | [x] | [x] |
 | R4 | Port page rating click opens reports | useAppPage showReports | ui Rating full, port | [x] | [x] |

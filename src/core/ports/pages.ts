@@ -4,7 +4,6 @@ import { errorText, recomps } from '../../recomps/api'
 import { date } from '../../recomps/format'
 import { releaseTime } from '../../recomps/match'
 import { useStore } from '../../recomps/store'
-import { setBackdrop } from '../../components/Backdrop'
 import { usePaged } from './usePaged'
 
 export function useGameGroup(slug: string) {
@@ -15,7 +14,6 @@ export function useGameGroup(slug: string) {
   useEffect(load, [load])
   const game = found?.data.game
   const hero = game?.libraryArt?.hero
-  useEffect(() => { setBackdrop(hero ?? game?.artwork) }, [hero, game?.artwork])
 
   const info = game && (() => {
     const released = releaseTime(game)

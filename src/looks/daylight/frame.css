@@ -24,7 +24,6 @@ html[data-look='daylight'] {
   .dl-download { display: flex; flex-direction: column; gap: .24rem; padding: 0 .7rem .24rem; font-size: .82rem; }
   .dl-download > span:first-child { display: flex; gap: .47rem; }
   .dl-download > span > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dl-icons { display: flex; flex-wrap: wrap; gap: .47rem; }
   .dl-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .47rem; }
   .dl-bar { grid-area: bar; display: flex; justify-content: flex-end; align-items: center; gap: .94rem; min-height: 2.12rem; -webkit-app-region: drag; }
   .dl-hints { grid-area: hints; display: flex; align-items: center; min-height: 2.12rem; padding: 0 1.88rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .82rem; }

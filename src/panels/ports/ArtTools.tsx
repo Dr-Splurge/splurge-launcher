@@ -1,6 +1,5 @@
 // Two helpers of the Artwork popup: crop your picture, or take another app's.
 import { useEffect, useRef, useState } from 'react'
-import { recomps } from '../../recomps/api'
 import { artFor, heroFor, portName } from '../../recomps/format'
 import { Slider } from './settingsParts'
 import { cropRect } from '../../recomps/pure'

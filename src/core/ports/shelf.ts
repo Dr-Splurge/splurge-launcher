@@ -11,7 +11,7 @@ import type { AppQuery, CatalogApp } from '../../recomps/types'
 const kept = new Map<string, { items: CatalogApp[]; stale: boolean }>()
 const hiddenDevs = () => useStore(s => s.discover!.hiddenDevs).map(d => d.key).join() || undefined
 
-export function useShelf(query: AppQuery, near: boolean) {
+function useShelf(query: AppQuery, near: boolean) {
   const key = JSON.stringify(query)
   const [data, setData] = useState(kept.get(key))
   const [error, setError] = useState('')

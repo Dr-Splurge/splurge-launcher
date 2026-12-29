@@ -1,8 +1,6 @@
-import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { bulkActions } from '../../core/ports/bulk'
 import { useLib } from '../../core/ports/library'
-import { setBackdrop } from '../../components/Backdrop'
 import { addApp } from '../../panels/ports/AddApp'
 import { AppCard } from '../../panels/ports/AppCard'
 import { Card, ListRow } from '../../panels/ports/Cards'
@@ -27,7 +25,6 @@ const baseWidth = { box: 10, wide: 15, icon: 8 }
 function Continue({ entry }: { entry: Entry }) {
   const navigate = useNavigate() // not useLib: a second copy overwrites what the library keeps
   const hero = useHero(entry)
-  useEffect(() => { setBackdrop(hero) }, [hero])
   return (
     <section className="dp-slide dp-continue" aria-label="Continue playing">
       {hero && <img src={hero} alt="" />}

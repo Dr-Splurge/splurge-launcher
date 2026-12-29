@@ -4,7 +4,7 @@ import { recomps } from '../api'
 import { ask, Sheet } from '../actions'
 import { isRecomps } from '../nav'
 import { getState, setWindow } from '../store'
-import { Button } from '../components/ui'
+import { Button } from '../../ui'
 import { tvDefaults, type TvUi } from './logic'
 
 export const isTv = (path: string) => path === '/recomps/tv' || path.startsWith('/recomps/tv/')
@@ -63,7 +63,7 @@ export function useTvOffer(on: boolean) {
         actions: [
           createElement(Button, { key: 'never', kind: 'quiet', onClick: () => done('never') }, "Don't ask again"),
           createElement(Button, { key: 'no', onClick: () => done(), 'data-autofocus': true } as object, 'Not now'),
-          createElement(Button, { key: 'yes', kind: 'primary', onClick: () => done('yes') }, 'TV mode'),
+          createElement(Button, { key: 'yes', kind: 'main', onClick: () => done('yes') }, 'TV mode'),
         ],
         children: createElement('p', null, 'A full screen made for a controller. The TV button at the top (or F11) opens it any time.'),
       })).then(choice => {

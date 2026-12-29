@@ -52,11 +52,6 @@ export interface HomepageSection {
   games: SearchResult[]
 }
 
-export interface CategoryInfo {
-  name: string
-  slug: string
-}
-
 export interface UnifiedGame {
   id: string
   title: string

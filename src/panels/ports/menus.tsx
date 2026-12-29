@@ -146,7 +146,7 @@ async function openProject(source: Entry['source'], slug?: string) {
     await recomps.openLink(projectUrl(data.project) ?? catalogUrl(slug!))
   } catch (e) { await showError(errorText(e)) }
 }
-export async function fileFilter(entry: Entry) {
+async function fileFilter(entry: Entry) {
   const filter = await askText('Which files?', 'File name contains', entry.source!.assetFilter, 'Only files whose name contains this are installed. Leave empty for all.')
   if (filter !== undefined) await run(recomps.setSource(entry.key, filter || null))
 }

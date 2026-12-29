@@ -65,6 +65,7 @@ function restore(tries = 6) {
 // Picks the closest element in the pressed direction, preferring ones lined up with the current one.
 // Moves stay in the same area (tab bar or page); up from the top of a page reaches the tabs.
 // Left/right only move along the same row, except to and from a side nav.
+// Down past a list's last item (data-pad-end) stays there; from the rest of its row the tabs below are still reached.
 function move(dir: Dir, last: HTMLElement | null) {
   const items = candidates()
   const cur = document.activeElement as HTMLElement | null
@@ -75,7 +76,7 @@ function move(dir: Dir, last: HTMLElement | null) {
   const vertical = dir === 'up' || dir === 'down'
   const area = region(cur)
   const pick = (anyArea: boolean) => best(cur, dir, items.filter(el => anyArea || region(el) === area))
-  focusEl(pick(false) || (vertical ? pick(true) : sideways(cur, dir as 'left' | 'right', items)))
+  focusEl(pick(false) || (vertical ? (dir === 'down' && cur.closest('[data-pad-end]') ? undefined : pick(true)) : sideways(cur, dir as 'left' | 'right', items)))
 }
 
 // A side nav (data-pad-side) is its own area: when left/right finds nothing, look there, and from there back to the page.
@@ -140,6 +141,7 @@ export function useGamepad() {
   useEffect(() => {
     const navigate = (to: any, options?: any) => nav.current(to, options)
     const prev: boolean[] = []
+    let read = navigator.getGamepads
     let held: Dir | null = null, heldSince = 0, lastRepeat = 0
     let frame = 0
 
@@ -249,13 +251,16 @@ export function useGamepad() {
       frame = requestAnimationFrame(loop)
       // A download or Collect window in front has its own controller support.
       if (!document.hasFocus()) return
+      // Swapping buttons changes the mapping mid-press: what is down then is not a new press.
+      const remapped = read !== navigator.getGamepads
+      read = navigator.getGamepads
       const pad = [...navigator.getGamepads()].find(p => p?.connected)
       if (!pad) return
       const btn = (i: number) => !!pad.buttons[i]?.pressed
       const [lx = 0, ly = 0, , ry = 0] = pad.axes
 
       for (const b of [A, B, X, Y, LB, RB, START]) {
-        if (btn(b) && !prev[b]) { markActive(); press(b) }
+        if (btn(b) && !prev[b] && !remapped) { markActive(); press(b) }
         prev[b] = btn(b)
       }
 

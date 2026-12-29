@@ -21,7 +21,7 @@ export interface Filters {
   easy: boolean; ai: '' | 'no-generated' | 'no-ai'; developer: string; developerName: string
   makers: string[]; mine: '' | 'in' | 'out' // mine is checked here, not by the catalog
 }
-export const noFilters: Filters = { consoles: [], platforms: '', projectTypes: '', genres: [], formats: '', verdicts: '', easy: false, ai: '', developer: '', developerName: '', makers: [], mine: '' }
+const noFilters: Filters = { consoles: [], platforms: '', projectTypes: '', genres: [], formats: '', verdicts: '', easy: false, ai: '', developer: '', developerName: '', makers: [], mine: '' }
 interface Results { key: string; items: CatalogApp[]; cursor?: string | null; done: boolean; stale: boolean; error?: string }
 
 // Kept while the app is open, so leaving Discover and coming back changes nothing.

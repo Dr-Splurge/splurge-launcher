@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { deduplicateLocal, titleKey } from '../utils/dedup'
 import type { UnifiedGame, GameSource, Game, Download, DownloadProgress, SearchResult } from '../types'
-import { setBackdrop } from '../components/Backdrop'
 import { fixCover } from './covers'
 import { cleanError } from './errors'
 
@@ -134,10 +133,8 @@ export function useStoreGame(state: UnifiedGame | null, title: string | null) {
   useEffect(() => {
     if (!game || !window.api) return
     setLoadingMeta(true)
-    setBackdrop(fixCover(game.cover_url))
     window.api.fetchMetadata(game.title).then(m => {
       setMeta(m)
-      setBackdrop(m?.background || m?.cover_url)
       setLoadingMeta(false)
     }).catch(() => setLoadingMeta(false))
   }, [game?.title])

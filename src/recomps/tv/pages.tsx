@@ -10,7 +10,7 @@ import type { AppQuery, Facets } from '../types'
 import { catalogSorts, kept, useTvDiscover, useTvHome, useTvLibrary, useTvPlaylists, useTvResults, useTvShelf } from '../../core/tv/pages'
 
 export function Home() {
-  const { library, loaded, setFocused, scroller, shown, current, entry } = useTvHome()
+  const { loaded, setFocused, scroller, shown, current,  } = useTvHome()
   const navigate = useNavigate()
   const blocks = useLook().look === 'hattrick'
   if (!shown.length) return loaded ? <div className="tv-pad"><Empty title="Nothing here yet"><p>Open Discover to find something to play.</p><Button kind="main" onClick={() => navigate('/recomps/tv/discover')}>Open Discover</Button></Empty></div> : <Spinner />
@@ -29,13 +29,13 @@ export function Home() {
 }
 
 export function LibraryGrid() {
-  const { id, library, sort, list } = useTvLibrary()
+  const { sort, list } = useTvLibrary()
   if (!list.length) return <div className="tv-pad"><Empty title="Nothing here yet"><p>Apps you add from Discover show up here.</p></Empty></div>
   return <Grid key={sort} id={`library-${sort}`} items={list.map(entryItem)} letters={sort === 'name'} />
 }
 
 export function Playlists() {
-  const { playlists, library, rows } = useTvPlaylists()
+  const { rows } = useTvPlaylists()
   if (!rows.length) return <div className="tv-pad"><Empty title="No playlists yet"><p>Choose Playlists on an app to start one.</p></Empty></div>
   return (
     <div className="tv-scroll">
@@ -80,7 +80,7 @@ function choosePanel(consoles: Facets['consoles'], changed: () => void) {
 }
 
 export function Discover() {
-  const { saved, text, setText, term, consoles, input, scroller, name, type, panel, front, query, clear } = useTvDiscover(choosePanel)
+  const { saved, text, setText, term, input, scroller, name, panel, front, query, clear } = useTvDiscover(choosePanel)
   return (
     <>
       <div className="tv-search">

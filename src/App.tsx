@@ -3,18 +3,17 @@ import { Routes, Route, useLocation } from 'react-router-dom'
 import RecompsApp from './recomps/RecompsApp'
 import { isRecomps } from './recomps/nav'
 import { isTv } from './recomps/tv/entry'
-import { Backdrop } from './components/Backdrop'
 import { ModToast } from './panels/shared/ModToast'
 import { OnScreenKeyboard } from './panels/shared/OnScreenKeyboard'
 import { UpdateBanner } from './panels/shared/UpdateBanner'
 import { useGamepad } from './hooks/useGamepad'
 import { useScrollReset } from './hooks/usePageMemory'
-import { gameRoutes, Screen, useIsOld, useLookModule } from './looks/Screens'
-// Every part in every state: development, or a test that asked for it.
-const galleryAllowed = () => import.meta.env.DEV || !!localStorage.getItem('splurge-gallery')
+import { gameRoutes, Screen, useLookModule } from './looks/Screens'
 import { Dialogs } from './panels/Dialogs'
 
+// Every part in every state, for judging the looks. Never for users: only dev, or a test that set the flag.
 const Gallery = lazy(() => import('./looks/gallery'))
+const galleryAllowed = () => import.meta.env.DEV || !!localStorage.getItem('splurge-gallery')
 
 export default function App() {
   useScrollReset()
@@ -24,7 +23,6 @@ export default function App() {
   const tv = isTv(pathname) // full screen, with its own tabs and hints
   const gallery = pathname === '/gallery' && galleryAllowed()
   const bare = tv || gallery
-  const old = useIsOld(pathname)
   const Frame = useLookModule()?.Frame
   // Remembered so the app opens in the mode it was left in (see main.tsx).
   useEffect(() => localStorage.setItem('mode', recomps ? 'recomps' : 'games'), [recomps])
@@ -32,13 +30,12 @@ export default function App() {
   return (
     <div className="shell" data-bare={bare || undefined}>
       {!bare && Frame && <Frame at="before" />}
-      {old && <div className="shell-under"><Backdrop /></div>}
-      <main className={old ? 'shell-old' : ''}>
+      <main>
         {!bare && <UpdateBanner />}
-        <div className={old ? 'px-10 pt-4 pb-10' : ''}>
+        <div>
           {gallery ? <Suspense><Gallery /></Suspense> : recomps ? <RecompsApp /> : (
             <Routes>
-              {gameRoutes.map(([path, id, Old]) => <Route key={path} path={path} element={<Screen id={id} old={Old} />} />)}
+              {gameRoutes.map(([path, id]) => <Route key={path} path={path} element={<Screen id={id} />} />)}
             </Routes>
           )}
         </div>

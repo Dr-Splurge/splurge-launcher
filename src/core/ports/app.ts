@@ -2,14 +2,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { errorText, recomps } from '../../recomps/api'
-import { useOpenApp } from '../../panels/ports/AppCard'
 import { appTabs } from '../../recomps/nav'
 import { visible } from '../../recomps/discover'
 import { ago, aiName, bytes, osName, playtime, projectUrl as urlOf, thisOs, typeName, words } from '../../recomps/format'
 import { entryFor, getState, setUi, useStore } from '../../recomps/store'
 import { releaseTime } from '../../recomps/match'
 import { useHero } from '../../panels/ports/Picture'
-import { setBackdrop } from '../../components/Backdrop'
 import { hasMods } from '../../recomps/mods'
 import type { AppDetail, CatalogApp, Facets, Fetched, Page, PortSetting, Release } from '../../recomps/types'
 
@@ -37,7 +35,6 @@ export function useAppPage(slug: string) {
   const fromHistory = location.key !== 'default'
   const list = (location.state as { list?: string[] } | null)?.list ?? []
   const at = list.indexOf(slug)
-  const openApp = useOpenApp()
   const hiddenApps = useStore(s => s.discover?.hiddenApps)
   const library = useStore(s => s.library)
   const [detail, setDetail] = useState<Fetched<AppDetail>>()
@@ -64,7 +61,6 @@ export function useAppPage(slug: string) {
   const app = detail?.data.entry ?? library.find(e => e.app?.slug === slug)?.app
   const entry = entryFor(library, app ?? { catalogId: '', slug })
   const backdrop = useHero(entry, app)
-  useEffect(() => { setBackdrop(backdrop) }, [backdrop])
   const installedKey = entry?.installed ? entry.key : ''
   useEffect(() => {
     setSize(0)
