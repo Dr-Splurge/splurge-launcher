@@ -89,83 +89,83 @@
 | G85 | X favorite, Y search, bumpers tabs | useGamepad, core/nav | all screens | [x] | [x] |
 | G86 | Delete actions need a second step | action after confirm | Dialog confirm | [x] | [x] |
 | P1 | Ports places with LB and RB | usePortsBar places/step | Frame | [x] | [x] |
-| P2 | Tool buttons with order and More | usePortsBar buttons | Frame | [ ] | [ ] |
-| P3 | Downloads badge counts jobs and updates | usePortsBar badge | Frame | [ ] | [ ] |
-| P4 | Optional labels beside tool buttons | usePortsBar buttons | Frame | [ ] | [ ] |
+| P2 | Tool buttons with order and More | usePortsBar buttons | Frame | [x] | [x] |
+| P3 | Downloads badge counts jobs and updates | usePortsBar badge | Frame | [x] | [x] |
+| P4 | Optional labels beside tool buttons | usePortsBar buttons | Frame | [x] | [x] |
 | P5 | Music play, pause and next | useMusic | MusicControls | [ ] | [ ] |
-| P6 | TV button and F11 key | enterTv | Frame | [ ] | [ ] |
-| P7 | Back to Games button or switch | core/nav side | Frame | [x] | [ ] |
-| P8 | Notice banner with details and dismiss | onRecomps notice | NoticeBanner | [ ] | [ ] |
-| P9 | Toast with Undo and one popup | actions ask/showToast | ui Dialog, Toast | [x] | [ ] |
+| P6 | TV button and F11 key | enterTv | Frame | [x] | [x] |
+| P7 | Back to Games button or switch | core/nav side | Frame | [x] | [x] |
+| P8 | Notice banner with details and dismiss | onRecomps notice | NoticeBanner | [x] | [x] |
+| P9 | Toast with Undo and one popup | actions ask/showToast | ui Dialog, Toast | [x] | [x] |
 | P10 | Last played art behind the page | core/backdrop | Frame (design may omit) | [ ] | [ ] |
-| P11 | Search games and ports, paste links | useDiscover text/games | discover | [x] | [ ] |
+| P11 | Search games and ports, paste links | useDiscover text/games | discover | [x] | [x] |
 | P12 | Sort by newest, updated, rating, name | useDiscover sort | discover | [x] | [x] |
-| P13 | Filters panel with count and selects | useDiscover filters | DiscoverFilters | [x] | [ ] |
-| P14 | Maker, console, genre and hidden switches | useDiscover toggle | DiscoverFilters | [ ] | [ ] |
-| P15 | Removable filter chips and Clear all | useDiscover chips/clear | discover | [x] | [ ] |
+| P13 | Filters panel with count and selects | useDiscover filters | DiscoverFilters | [x] | [x] |
+| P14 | Maker, console, genre and hidden switches | useDiscover toggle | DiscoverFilters | [x] | [x] |
+| P15 | Removable filter chips and Clear all | useDiscover chips/clear | discover | [x] | [x] |
 | P16 | Show games cards and Front page | useDiscover browse/games | discover | [x] | [x] |
-| P17 | Select mode with bulk actions bar | useDiscover selection/addChosen | discover | [x] | [ ] |
-| P18 | Loading, nothing, retry, offline, look further | useDiscover results | discover | [ ] | [ ] |
+| P17 | Select mode with bulk actions bar | useDiscover selection/addChosen | discover | [x] | [x] |
+| P18 | Loading, nothing, retry, offline, look further | useDiscover results | discover | [x] | [x] |
 | P19 | Featured slides of top apps | useFeatured | discover | [x] | [x] |
 | P20 | Shelves with See all and editor | useShelf, setDiscover | discover, Shelves | [x] | [x] |
-| P21 | Catalog card details and menu | catalogMenu | PortCard | [x] | [ ] |
-| P22 | Card state button through install states | store jobs, install/play | AppState | [ ] | [ ] |
-| P23 | Empty library with three ways in | useLib | portLibrary | [x] | [ ] |
+| P21 | Catalog card details and menu | catalogMenu | PortCard | [x] | [x] |
+| P22 | Card state button through install states | store jobs, install/play | AppState | [x] offline: call checked | [x] offline: call checked |
+| P23 | Empty library with three ways in | useLib | portLibrary | [x] | [x] |
 | P24 | Search your library box | useLib search | portLibrary | [x] | [x] |
-| P25 | Views and playlists with counts, reorder | useLib views/lists | Playlists | [ ] | [ ] |
-| P26 | Continue playing and updates ready banners | useLib last/fresh | portLibrary | [x] | [ ] |
+| P25 | Views and playlists with counts, reorder | useLib views/lists | Playlists | [x] | [x] |
+| P26 | Continue playing and updates ready banners | useLib last/fresh | portLibrary | [x] | [x] |
 | P27 | Sort list and reverse button | useLib sort | portLibrary | [x] | [x] |
-| P28 | Group by with collapse and pin | useLib groups | portLibrary | [x] | [ ] |
-| P29 | Library filters, tags, save smart playlist | useLib filters | FilterFields | [x] | [ ] |
-| P30 | View popup: layout, pictures, sizes, ports | setUi | ViewOptions | [ ] | [ ] |
-| P31 | Multi select toolbar with bulk actions | useLib selection/bulk | portLibrary | [ ] | [ ] |
-| P32 | Card badges, clicks and port picker | useLib act | PortCard | [ ] | [ ] |
+| P28 | Group by with collapse and pin | useLib groups | portLibrary | [x] | [x] |
+| P29 | Library filters, tags, save smart playlist | useLib filters | FilterFields | [x] | [x] |
+| P30 | View popup: layout, pictures, sizes, ports | setUi | ViewOptions | [x] | [x] |
+| P31 | Multi select toolbar with bulk actions | useLib selection/bulk | portLibrary | [x] | [x] |
+| P32 | Card badges, clicks and port picker | useLib act | PortCard | [x] | [x] |
 | P33 | List layout with page beside it | useLib open, useAppPage | portLibrary, port | [x] | [x] |
-| P34 | Playlist header and followed list view | useLib lists | portLibrary | [ ] | [ ] |
-| P35 | Library loading and nothing here states | useLib | portLibrary | [ ] | [ ] |
+| P34 | Playlist header and followed list view | useLib lists | portLibrary | [x] | [x] |
+| P35 | Library loading and nothing here states | useLib | portLibrary | [x] | [x] |
 | P36 | Port header, facts, chips and links | useAppPage facts/chips | port | [x] | [x] |
-| P37 | Header buttons for state and menus | useAppPage | AppState, port | [ ] | [ ] |
-| P38 | Port tabs and top alerts | useAppPage tabs/withdrawn | port | [ ] | [x] |
-| P39 | About tab with project description page | recomps.readme | Markdown | [x] | [ ] |
-| P40 | Releases tab with filters and install | useAppPage, install | Releases | [ ] | [ ] |
-| P41 | Player reports with rating bar, filters | recomps.reviews | Reports | [ ] | [ ] |
-| P42 | Browse and install mods for a port | recomps.mods | PortMods | [ ] | [ ] |
-| P43 | Installed mods manage, update, mod page | recomps.toggleMod/removeMod | PortMods | [ ] | [ ] |
-| P44 | Saves places, backups, sync and restore | recomps.saves | Saves | [ ] | [ ] |
-| P45 | Port's own settings controls | recomps.setPortSetting | PortSettingsTab | [ ] | [ ] |
-| P46 | Manage name, folder, updates, Steam, options | recomps.setEntry/setMeta | Manage | [ ] | [ ] |
-| P47 | Uninstall, remove and game file setup | uninstall/remove, setup | Manage, Setup | [ ] | [ ] |
-| P48 | Ways to play and previous next | useAppPage prevNext | port | [x] | [ ] |
+| P37 | Header buttons for state and menus | useAppPage | AppState, port | [x] offline: call checked | [x] offline: call checked |
+| P38 | Port tabs and top alerts | useAppPage tabs/withdrawn | port | [x] | [x] |
+| P39 | About tab with project description page | recomps.readme | Markdown | [x] | [x] |
+| P40 | Releases tab with filters and install | useAppPage, install | Releases | [x] offline: call checked | [x] offline: call checked |
+| P41 | Player reports with rating bar, filters | recomps.reviews | Reports | [x] | [x] |
+| P42 | Browse and install mods for a port | recomps.mods | PortMods | [x] offline: call checked | [x] offline: call checked |
+| P43 | Installed mods manage, update, mod page | recomps.toggleMod/removeMod | PortMods | [x] offline: call checked | [x] offline: call checked |
+| P44 | Saves places, backups, sync and restore | recomps.saves | Saves | [x] offline: call checked | [x] offline: call checked |
+| P45 | Port's own settings controls | recomps.setPortSetting | PortSettingsTab | [x] | [x] |
+| P46 | Manage name, folder, updates, Steam, options | recomps.setEntry/setMeta | Manage | [x] offline: call checked | [x] offline: call checked |
+| P47 | Uninstall, remove and game file setup | uninstall/remove, setup | Manage, Setup | [x] offline: call checked | [x] offline: call checked |
+| P48 | Ways to play and previous next | useAppPage prevNext | port | [x] | [x] |
 | P49 | Game group header and Back | useGameGroup | gameGroup | [x] | [x] |
 | P50 | Game facts and its ports cards | useGameGroup | gameGroup | [x] | [x] |
 | P51 | Developer header, badges, links, hide | useDeveloper | developer | [x] | [x] |
-| P52 | Developer's apps with Show more | useDeveloper apps | developer | [ ] | [ ] |
-| P53 | Active downloads with queue and cancel | usePortDownloads active | PortDownloadRow | [ ] | [ ] |
-| P54 | Updates waiting with notes and Update all | usePortDownloads updates | portDownloads | [ ] | [ ] |
-| P55 | Failed and finished with Retry, Play | usePortDownloads failed/finished | portDownloads | [ ] | [ ] |
+| P52 | Developer's apps with Show more | useDeveloper apps | developer | [x] | [x] |
+| P53 | Active downloads with queue and cancel | usePortDownloads active | PortDownloadRow | [x] offline: call checked | [x] offline: call checked |
+| P54 | Updates waiting with notes and Update all | usePortDownloads updates | portDownloads | [x] offline: call checked | [x] offline: call checked |
+| P55 | Failed and finished with Retry, Play | usePortDownloads failed/finished | portDownloads | [x] offline: call checked | [x] offline: call checked |
 | P56 | Search settings box with Ctrl F | usePortSettings search | portSettings | [x] | [x] |
-| P57 | Updates, timing, pre-releases, concurrent downloads | usePortSettings save | PortSettingsRows | [ ] | [ ] |
-| P58 | Easy setup and game file folders | usePortSettings save | PortSettingsRows | [ ] | [ ] |
-| P59 | Apps folders, missing apps, console folders | usePortSettings pickDir | PortSettingsRows | [ ] | [ ] |
-| P60 | Discover card click and look options | setDiscover | PortSettingsRows | [ ] | [ ] |
-| P61 | Hide owned and hidden from Discover | setDiscover | PortSettingsRows | [x] | [ ] |
-| P62 | Access tokens for other sources | usePortSettings tokens | PortSettingsRows | [ ] | [ ] |
-| P63 | Save backups, sync folder, kept downloads | usePortSettings kept | PortSettingsRows | [ ] | [ ] |
-| P64 | Interface size, background, top buttons | setWindow, background | PortSettingsRows | [ ] | [ ] |
-| P65 | Music folder, playlist, volume, sounds | usePortSettings music | PortSettingsRows | [ ] | [ ] |
-| P66 | Controller swap, buttons, scroll, Proton | setWindow, captureButton | PortSettingsRows, PadCapture | [ ] | [ ] |
-| P67 | Welcome again and reset settings | welcome, resetSettings | PortSettingsRows | [ ] | [ ] |
-| P68 | App menu with all entry actions | appMenu | menus | [ ] | [ ] |
-| P69 | Catalog menu for apps outside library | catalogMenu | menus | [x] | [ ] |
-| P70 | Add an app: web, program, folder, found | addApp | AddApp | [ ] | [ ] |
-| P71 | Playlist popups: make, share, follow, import | newPlaylist, playlistMenu | Playlists | [ ] | [ ] |
-| P72 | App tags, manage tags, catalog tags | editTags, manageTags | menus, CatalogTags | [ ] | [ ] |
-| P73 | Install questions: folder, file, installer, program | install, chooseProgram | Dialog | [ ] | [ ] |
-| P74 | Update offers and save conflict popups | play flow | Dialog | [ ] | [ ] |
-| P75 | Confirmations and Steam, shortcut messages | confirm, pc | Dialog, pc | [ ] | [ ] |
-| P76 | Guided game file popup | gameFiles | GameFiles | [ ] | [ ] |
-| P77 | Artwork popup with crop and search | artwork | Artwork | [ ] | [ ] |
-| P78 | Button capture, file browser, rename popups | captureButton, setChooser | PadCapture, Browser | [ ] | [ ] |
+| P57 | Updates, timing, pre-releases, concurrent downloads | usePortSettings save | PortSettingsRows | [x] | [x] |
+| P58 | Easy setup and game file folders | usePortSettings save | PortSettingsRows | [x] | [x] |
+| P59 | Apps folders, missing apps, console folders | usePortSettings pickDir | PortSettingsRows | [x] | [x] |
+| P60 | Discover card click and look options | setDiscover | PortSettingsRows | [x] | [x] |
+| P61 | Hide owned and hidden from Discover | setDiscover | PortSettingsRows | [x] | [x] |
+| P62 | Access tokens for other sources | usePortSettings tokens | PortSettingsRows | [x] offline: call checked | [x] offline: call checked |
+| P63 | Save backups, sync folder, kept downloads | usePortSettings kept | PortSettingsRows | [x] offline: call checked | [x] offline: call checked |
+| P64 | Interface size, background, top buttons | setWindow, background | PortSettingsRows | [x] | [x] |
+| P65 | Music folder, playlist, volume, sounds | usePortSettings music | PortSettingsRows | [x] | [x] |
+| P66 | Controller swap, buttons, scroll, Proton | setWindow, captureButton | PortSettingsRows, PadCapture | [x] | [x] |
+| P67 | Welcome again and reset settings | welcome, resetSettings | PortSettingsRows | [x] | [x] |
+| P68 | App menu with all entry actions | appMenu | menus | [x] | [x] |
+| P69 | Catalog menu for apps outside library | catalogMenu | menus | [x] | [x] |
+| P70 | Add an app: web, program, folder, found | addApp | AddApp | [x] offline: call checked | [x] offline: call checked |
+| P71 | Playlist popups: make, share, follow, import | newPlaylist, playlistMenu | Playlists | [x] offline: call checked | [x] offline: call checked |
+| P72 | App tags, manage tags, catalog tags | editTags, manageTags | menus, CatalogTags | [x] | [x] |
+| P73 | Install questions: folder, file, installer, program | install, chooseProgram | Dialog | [x] offline: call checked | [x] offline: call checked |
+| P74 | Update offers and save conflict popups | play flow | Dialog | [x] offline: call checked | [x] offline: call checked |
+| P75 | Confirmations and Steam, shortcut messages | confirm, pc | Dialog, pc | [x] offline: call checked | [x] offline: call checked |
+| P76 | Guided game file popup | gameFiles | GameFiles | [x] offline: call checked | [x] offline: call checked |
+| P77 | Artwork popup with crop and search | artwork | Artwork | [x] offline: call checked | [x] offline: call checked |
+| P78 | Button capture, file browser, rename popups | captureButton, setChooser | PadCapture, Browser | [x] offline: call checked | [x] offline: call checked |
 | W1 | Welcome: apps folder and game folders | welcome | Welcome | [ ] | [ ] |
 | W2 | Welcome: update timing and library look | welcome, setUi | Welcome | [ ] | [ ] |
 | T1 | Full screen in TV mode, restored after | useTvTabs fullscreen | TvApp | [ ] | [ ] |

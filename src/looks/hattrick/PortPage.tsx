@@ -86,7 +86,7 @@ export function PortView({ slug, embedded }: { slug: string; embedded?: boolean 
   ] as (Door | false)[]).filter(Boolean) as Door[]
 
   const facts2: ReactNode[] = [
-    gameName(entry ?? { app } as Entry),
+    page.info?.game ? <button type="button" className="ht-link" onClick={() => navigate(`/recomps/game/${page.info!.game}`)}>{gameName(entry ?? { app } as Entry)}</button> : gameName(entry ?? { app } as Entry),
     app.developer && <>by <button type="button" className="ht-link" onClick={() => navigate(`/recomps/developer/${encodeURIComponent(app.developer!.key)}`)}>{app.developer.name}</button></>,
     entry?.installed && `Installed ${entry.installed.version}`,
     entry?.playMs ? `Played ${entry.playMs >= 36e5 ? `${Math.round(entry.playMs / 36e5)} h` : `${Math.round(entry.playMs / 6e4)} min`}` : '',

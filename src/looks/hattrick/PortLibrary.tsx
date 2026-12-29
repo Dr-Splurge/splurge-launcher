@@ -101,6 +101,7 @@ export function PortLibrary() {
   const sizing = { '--ht-size': ui.size / 100, gap: `${ui.gap}rem` } as CSSProperties
 
   const wall = (items: Entry[][]) => {
+    if (!items.length) return null // the block layout has no shape for none
     if (same || inOwnOrder || ui.group !== 'none') return <div className="ht-wall ht-same" style={sizing}>{items.map(p => block(p))}</div>
     const sorted = arrange(items), { slots, rest } = layout(sorted.length, false)
     const total = items.reduce((t, p) => t + played(p), 0)
@@ -200,7 +201,7 @@ export function PortLibrary() {
           <h2>{playlist.name}</h2>
           <span className="ht-sub">
             {followed ? [`Followed list${playlist.owner ? ` by ${playlist.owner}` : ''}`, 'updates by itself', playlist.unavailable ? `${playlist.unavailable} no longer available` : '', playlist.description].filter(Boolean).join(' · ')
-              : playlist.kind === 'smart' ? 'Smart playlist: fills itself from its rules' : 'Drag cards, or use their menu, to reorder'}
+              : playlist.kind === 'smart' ? 'Smart playlist: fills itself from its rules' : playlist.description || 'Drag cards, or use their menu, to reorder'}
           </span>
           <Button size="small" onClick={() => playlistMenu(playlist, playlists)}>Playlist options</Button>
         </div>

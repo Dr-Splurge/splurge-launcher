@@ -37,12 +37,15 @@ function Lists() {
 function Side() {
   const { side, places, here, navigate } = useFrame()
   const { count, active } = useActivity(side)
-  const { tools, labels, counts, tv } = useTools()
+  const { tools, ids, prefs, counts, tv } = useTools()
   const libraryCount = useStore(s => s.library.filter(e => !e.hidden).length)
   const { theme } = useLook()
   const ports = side === 'ports'
+  // The ports' "Top bar labels" and "Top bar buttons": labels off is a slim icon sidebar. Never saved means on here.
+  const slim = ports && prefs.barLabels === false
+  const tip = (text: string) => slim ? text : undefined
   const link = (p: (typeof places)[number]) => (
-    <Link key={p.id} to={p.to} className="dl-link" aria-current={here === p.id ? 'page' : undefined}>
+    <Link key={p.id} to={p.to} className="dl-link" title={tip(p.label)} aria-current={here === p.id ? 'page' : undefined}>
       <Icon name={placeIcons[p.id]} /><span>{p.label}</span>
       {p.id === 'downloads' && count > 0 && <Badge tone="info">{count}</Badge>}
       {ports && p.id === 'library' && <small>{libraryCount}</small>}
@@ -50,15 +53,15 @@ function Side() {
     </Link>
   )
   return (
-    <nav data-pad-side className="dl-side">
+    <nav data-pad-side className="dl-side" data-slim={slim || undefined}>
       <div className="dl-brand"><img src={logo} alt="" /><span>Splurge Launcher</span></div>
       <div className="dl-mode">
-        <button type="button" aria-pressed={!ports} onClick={() => ports && navigate('/')}>Games</button>
-        <button type="button" aria-pressed={ports} onClick={() => !ports && navigate('/recomps/library')}>Recomps and Ports</button>
+        <button type="button" title={tip('Games')} aria-pressed={!ports} onClick={() => ports && navigate('/')}>{slim && <Icon name="home" />}<span>Games</span></button>
+        <button type="button" title={tip('Recomps and Ports')} aria-pressed={ports} onClick={() => !ports && navigate('/recomps/library')}>{slim && <Icon name="library" />}<span>Recomps and Ports</span></button>
       </div>
-      {places.filter(p => p.id !== 'settings').map(link)}
+      {places.filter(p => p.id !== 'settings' && (!ports || p.id !== 'downloads' || ids.includes('downloads'))).map(link)}
       {ports ? (
-        <div className="dl-lists"><h3>Your lists</h3><button type="button" className="dl-link" onClick={addPlaylist}><Icon name="plus" /><span>New playlist</span></button></div>
+        <div className="dl-lists"><h3>Your lists</h3><button type="button" className="dl-link" title={tip('New playlist')} onClick={addPlaylist}><Icon name="plus" /><span>New playlist</span></button></div>
       ) : <Lists />}
       <div className="dl-foot">
         {active && (
@@ -68,14 +71,11 @@ function Side() {
           </Link>
         )}
         {ports && <MusicControls />}
-        {ports && tools.map(t => (
-          labels ? <button key={t.id} type="button" className="dl-link" onClick={t.act}><Icon name={t.icon} /><span>{t.label}</span></button> : null
-        ))}
-        {ports && !labels && <div className="dl-icons">{tools.map(t => <Button key={t.id} icon={t.icon} title={t.label} aria-label={t.label} onClick={t.act} />)}</div>}
+        {ports && tools.map(t => <button key={t.id} type="button" className="dl-link" title={tip(t.label)} onClick={t.act}><Icon name={t.icon} /><span>{t.label}</span></button>)}
         {places.filter(p => p.id === 'settings').map(link)}
         <div className="dl-tools">
-          <Button icon={theme === 'dark' ? 'sun' : 'moon'} onClick={() => setLook({ theme: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? 'Light' : 'Dark'}</Button>
-          {ports && <Button icon="tv" title="TV mode (F11)" onClick={tv}>TV</Button>}
+          <Button icon={theme === 'dark' ? 'sun' : 'moon'} title={tip(theme === 'dark' ? 'Light' : 'Dark')} aria-label={theme === 'dark' ? 'Light' : 'Dark'} onClick={() => setLook({ theme: theme === 'dark' ? 'light' : 'dark' })}>{!slim && (theme === 'dark' ? 'Light' : 'Dark')}</Button>
+          {ports && <Button icon="tv" title="TV mode (F11)" aria-label="TV" onClick={tv}>{!slim && 'TV'}</Button>}
         </div>
       </div>
     </nav>

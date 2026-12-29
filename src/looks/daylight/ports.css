@@ -69,7 +69,16 @@ html[data-look='daylight'] {
   .dp-port[data-embedded] .dp-hero { height: clamp(132px, 20vh, 220px); }
   .dp-port[data-embedded] .dp-body { grid-template-columns: minmax(0, 1fr); }
 }
-/* ListRow writes aria-current="false", which the shared [aria-current] row rule reads as selected. */
-html[data-look='daylight'] .p-row[aria-current='false']:not([data-state~='selected']) { background: var(--row-bg); color: var(--ink); --soft: inherit; }
 /* The catalog credit is written for dark pages only; too faint on the light one. */
 html[data-look='daylight'] p.mt-10, html[data-look='daylight'] p.mt-10 button { color: var(--soft) !important; }
+/* "Top bar labels" off: the sidebar is icons only. The words stay for screen readers; a tooltip shows them. */
+html[data-look='daylight'] {
+  .shell:not([data-bare]):has(.dl-side[data-slim]) { grid-template-columns: 4.4rem minmax(0, 1fr); }
+  .dl-side[data-slim] {
+    padding-inline: .47rem;
+    .dl-brand { justify-content: center; }
+    .dl-brand span, h3, small, .dl-link > span:not(.ui-badge), .dl-mode span, .dl-download > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .dl-mode button, .dl-link { display: flex; justify-content: center; align-items: center; gap: 0; padding: 0; }
+    .dl-tools { grid-template-columns: 1fr; }
+  }
+}

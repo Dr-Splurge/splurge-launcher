@@ -88,7 +88,9 @@ function Row({ shelf, seeAll }: { shelf: Shelf; seeAll: (q: AppQuery) => void })
 }
 
 function Front({ consoles, seeAll }: { consoles: { id: string; name: string }[]; seeAll: (q: AppQuery) => void }) {
-  const ui = useStore(s => s.discover!)
+  const ui = useStore(s => s.discover)
+  // Opened straight from start-up, the saved choices are not read yet.
+  if (!ui) return <Spinner />
   return <>
     <Slides />
     <Consoles consoles={consoles} seeAll={seeAll} />

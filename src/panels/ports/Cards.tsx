@@ -59,7 +59,7 @@ export const ListRow = memo(function ListRow({ ports, act, selected, selecting, 
   const job = useStore(s => s.jobs.some(j => j.key === entry.key && (j.state === 'downloading' || j.state === 'queued' || j.state === 'checking' || j.state === 'unpacking')))
   const state = job ? 'Installing' : entry.running ? 'Running' : hasUpdate(entry) ? 'Update' : entry.installed ? 'Installed' : ''
   return (
-    <button data-focus-id={entry.key} aria-current={open} aria-pressed={selecting ? selected : undefined} onClick={e => act.open(ports, e)}
+    <button data-focus-id={entry.key} aria-current={open || undefined} aria-pressed={selecting ? selected : undefined} onClick={e => act.open(ports, e)}
       {...(order && dragSort(entry.key, order.ids, order.save))} onContextMenu={e => { e.preventDefault(); act.menu(ports) }}
       data-state={open || selected ? 'selected' : undefined}
       className="p-row ui-row w-full !flex-nowrap px-2 py-1.5 text-left [content-visibility:auto] [contain-intrinsic-size:auto_3.25rem]">

@@ -55,6 +55,8 @@ html[data-look='hattrick'][data-theme] {
   .ht-tile[data-wrap='false'] .ht-cap strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
   .ht-under { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 10px 10px; min-width: 0; }
   .ht-under > :first-child { flex: 1; min-width: 0; }
+  /* the frame's main button has a min-width that slid it under the menu button, out of the arrows' reach */
+  .ht-under > div .ui-button { flex: 1 1 0; min-width: 0; }
   .ht-custom { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 18px; border-radius: 24px; background: var(--brand-ink); overflow-wrap: anywhere; }
 
   /* The library wall: cells are all cover, the caption sits on the foot, the actions come on hover or focus. */

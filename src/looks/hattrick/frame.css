@@ -17,7 +17,8 @@ html[data-look='hattrick'] {
   .ht-tools .ui-window { align-self: flex-start; }
   .ht-tools .ui-clock { margin-left: .47rem; }
   @media (max-width: 1100px) { .ht-brand > span { display: none; } .ht-brand { padding-right: 4px; } }
-  @media (max-width: 1500px) { &[data-side='ports'] .ht-tools .ht-tool span { display: none; } }
+  @media (max-width: 1500px) { &[data-side='ports'] .ht-top:not([data-labels]) .ht-tool span { display: none; } }
+  .ht-top[data-labels] .ht-tools { flex-wrap: wrap; justify-content: flex-end; }
   .ht-band { grid-area: band; }
   .ht-hints button { display: inline-flex; align-items: center; gap: .35rem; border: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }
   @media (max-width: 1100px) { .ht-hints { visibility: hidden; } }

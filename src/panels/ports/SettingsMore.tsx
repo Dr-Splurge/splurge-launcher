@@ -9,12 +9,14 @@ import { Button } from '../../ui'
 import { Item, Row, Section, Slider, Switch } from './settingsParts'
 import { buttonNames, padActions, padSource } from '../../recomps/pure'
 import { captureButton } from './PadCapture'
+import { useLook } from '../../looks/look'
 import { useMoreSettings } from '../../core/ports/settings'
 import type { Props } from '../../core/ports/settings'
 
 
 export function SettingsMore({ settings: s, save, reload }: Props) {
   const { prefs, music, runners, kept, hasBackground, loadKept, folder, background, musicFolder, ids, moveButton, reset } = useMoreSettings({ settings: s, save, reload })
+  const { look } = useLook()
   return (
     <>
       <Section title="Saves">
@@ -48,7 +50,7 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
           <Button onClick={() => background()}>Choose picture…</Button>
           {hasBackground && <Button onClick={() => background(true)}>Remove</Button>}
         </Row>
-        <Row title="Top bar labels" note="Write what each top bar button does. What doesn't fit moves into More."><Switch label="Top bar labels" on={!!prefs.barLabels} set={v => setWindow({ barLabels: v })} /></Row>
+        <Row title="Top bar labels" note="Write what each top bar button does. What doesn't fit moves into More."><Switch label="Top bar labels" on={prefs.barLabels ?? look === 'daylight'} set={v => setWindow({ barLabels: v })} /></Row>
         <Row title="Top bar buttons" note="Which show, and in what order. Settings always stays."
           below={[...ids, ...Object.keys(barButtons).filter(id => !ids.includes(id))].map(id => {
             const at = ids.indexOf(id), label = barButtons[id].label

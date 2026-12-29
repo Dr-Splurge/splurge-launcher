@@ -29,6 +29,7 @@ function candidates(): HTMLElement[] {
   })
 }
 
+const isRange = (el: Element | null): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'range'
 const isText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|url|email|number|)$/.test(el.type))
 
@@ -78,12 +79,21 @@ function move(dir: Dir, last: HTMLElement | null) {
 }
 
 // A side nav (data-pad-side) is its own area: when left/right finds nothing, look there, and from there back to the page.
+// A side list inside the page (settings sections) always lets right into what it lists, whatever row that is on.
 function sideways(cur: HTMLElement, dir: 'left' | 'right', items: HTMLElement[]) {
+  const near = (to: HTMLElement[]) => to[across(cur.getBoundingClientRect(), dir, to.map(el => el.getBoundingClientRect()))]
+  const lists = [...scope().querySelectorAll('main nav[data-pad-side]')]
+  const list = lists.find(n => n.parentElement!.contains(cur))
+  if (list && list.contains(cur) === (dir === 'right')) {
+    const to = items.filter(el => dir === 'right' ? !list.contains(el) && list.parentElement!.contains(el) : list.contains(el))
+    const found = near(to) ?? to.find(el => el.hasAttribute('aria-current')) ?? to[0]
+    if (found) return found
+  }
   const side = scope().querySelector('nav[data-pad-side]')
   if (!side) return
   const from = region(cur)
-  const to = items.filter(el => from === side ? !side.contains(el) && el.closest('main') : from?.tagName === 'MAIN' && side.contains(el))
-  return to[across(cur.getBoundingClientRect(), dir, to.map(el => el.getBoundingClientRect()))]
+  return near(items.filter(el => from === side ? !side.contains(el) && el.closest('main')
+    : (from?.tagName === 'MAIN' || !!list?.contains(cur)) && side.contains(el)))
 }
 
 function best(cur: HTMLElement, dir: Dir, items: HTMLElement[]) {
@@ -163,7 +173,7 @@ export function useGamepad() {
       const el = document.activeElement as HTMLElement | null
       if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return
       if (el?.closest('[data-gamepad-keys]') || el instanceof HTMLTextAreaElement) return
-      if (isText(el) && (dir === 'left' || dir === 'right')) return
+      if ((isText(el) || isRange(el)) && (dir === 'left' || dir === 'right')) return
       e.preventDefault()
       markActive()
       move(dir, last)
@@ -179,6 +189,17 @@ export function useGamepad() {
       const el = document.activeElement as HTMLElement | null
       // Some popups (the screenshot viewer) use arrow keys themselves.
       if (el?.closest('[data-gamepad-keys]')) return key(el, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[dir])
+      // A slider takes left and right itself. One with no key handler of its own is stepped here.
+      if (isRange(el) && (dir === 'left' || dir === 'right')) {
+        const e = new KeyboardEvent('keydown', { key: dir === 'left' ? 'ArrowLeft' : 'ArrowRight', bubbles: true, cancelable: true })
+        if (el.dispatchEvent(e)) {
+          if (dir === 'left') el.stepDown()
+          else el.stepUp()
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+          el.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+        return
+      }
       move(dir, last)
     }
 
