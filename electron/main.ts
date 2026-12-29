@@ -54,7 +54,7 @@ function createWindow() {
     minHeight: 600,
     frame: false,
     fullscreen: onDeck, // the Deck runs it full screen, with an Exit button in place of the window buttons
-    backgroundColor: '#0d0816',
+    backgroundColor: '#171026',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       additionalArguments: onDeck ? ['--deck'] : [],

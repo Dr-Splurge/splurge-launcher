@@ -99,7 +99,8 @@ export async function start({ dir = tempProfile(), offline = true, look, size = 
     source: `window.__pad={connected:true,id:'ui test pad',index:0,mapping:'standard',buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
       navigator.getGamepads=()=>[window.__pad];
       if(!localStorage.getItem('ui-seeded')){for(const[k,v]of Object.entries(${JSON.stringify(local)}))localStorage.setItem(k,v);localStorage.setItem('ui-seeded','1')}
-      ${look ? `localStorage.setItem('look',${JSON.stringify(look)})` : ''}`,
+      localStorage.setItem('splurge-gallery','1');
+      ${look ? `localStorage.setItem('splurge-look',${JSON.stringify(JSON.stringify({ look: look.split('-')[0], theme: look.split('-')[1] ?? 'dark' }))})` : ''}`,
   })
 
   const app = {

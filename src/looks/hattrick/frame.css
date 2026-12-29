@@ -1,0 +1,29 @@
+/* The Hat Trick frame: top bar, the app's <main>, the band. The band itself is in parts.css. */
+html[data-look='hattrick'] {
+  .ht-band .ui-glyph { font-size: .78rem; } /* 13px floor */
+  .shell:not([data-bare]) { display: grid; grid-template: 'bar' auto 'main' minmax(0, 1fr) 'band' auto / minmax(0, 1fr); }
+  .ht-top { grid-area: bar; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .7rem; padding-left: .7rem; color: var(--white); --focus: var(--white); -webkit-app-region: drag; }
+  .ht-top :is(a, button) { -webkit-app-region: no-drag; }
+  .ht-brand { justify-self: start; display: flex; align-items: center; gap: .47rem; margin: .47rem 0; padding: 4px 1.3rem 4px 4px; border-radius: 999px; background: var(--white); color: var(--brand-ink); font-size: 1.41rem; font-weight: 900; white-space: nowrap; transform: rotate(-2deg); --focus: var(--white); }
+  .ht-brand img { width: 3.3rem; height: 3.3rem; }
+  .ht-flip { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--brand-ink); }
+  .ht-flip button { padding: .47rem 1.3rem; border: 0; border-radius: 999px; background: none; color: var(--white); font-weight: 800; white-space: nowrap; cursor: pointer; }
+  .ht-flip button:hover { background: #35196B; }
+  .ht-flip button[aria-pressed='true'] { background: var(--white); color: var(--brand-ink); }
+  .ht-tools { justify-self: end; align-self: start; display: flex; align-items: center; gap: .47rem; }
+  .ht-tool { display: flex; align-items: center; gap: .35rem; height: 2.6rem; margin-top: .47rem; padding: 0 .94rem; border: 0; border-radius: 999px; background: var(--brand-ink); color: var(--white); font-weight: 800; white-space: nowrap; cursor: pointer; }
+  .ht-tool:hover { background: #35196B; }
+  .ht-tool[aria-current] { background: var(--white); color: var(--brand-ink); }
+  .ht-tools .ui-window { align-self: flex-start; }
+  .ht-tools .ui-clock { margin-left: .47rem; }
+  @media (max-width: 1100px) { .ht-brand > span { display: none; } .ht-brand { padding-right: 4px; } }
+  @media (max-width: 1500px) { &[data-side='ports'] .ht-tools .ht-tool span { display: none; } }
+  .ht-band { grid-area: band; }
+  .ht-hints button { display: inline-flex; align-items: center; gap: .35rem; border: 0; background: none; color: inherit; font-weight: inherit; cursor: pointer; }
+  @media (max-width: 1100px) { .ht-hints { visibility: hidden; } }
+  .ht-wipe { display: none; }
+}
+@keyframes ht-wipe { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-look='hattrick']:not(.reduce-motion) .ht-wipe { display: block; position: fixed; inset: 0; z-index: 30; pointer-events: none; transform: translateX(100%); animation: ht-wipe .2s linear; background: repeating-linear-gradient(105deg, var(--lemon) 0 60px, var(--white) 60px 120px); }
+}

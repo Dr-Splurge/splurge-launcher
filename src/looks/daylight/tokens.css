@@ -1,7 +1,8 @@
 /* Daylight. Values from the demo's clean/RULES.md. Sizes are rem at the app's 17px root (2rem = 34px). */
 @font-face { font-family: 'Instrument Sans'; src: url('./fonts/InstrumentSans.ttf'); font-weight: 400 700; }
 
-html[data-look='daylight'] {
+/* Pages not redrawn yet (.shell-old) sit on a dark ground in either theme. */
+html[data-look='daylight'], html[data-look='daylight'][data-theme] .shell-old {
   --page: #171026; --pane: #201735; --control: #2B2046; --control-hover: #372A59; --control-press: #241A3D;
   --popup: #352956; --popup-control: #41336A; --popup-line: #54437F; --field: #100B1D; --sunken: #100B1D; --hover: #2A1F46; --press: #1B1330;
   --ink: #F5F1FD; --soft: #BCB0DB; --disabled: #7D729B; --line: #362B54; --control-line: #8E7FBC; --edge: #8E7FBC; --rule: #55457F;

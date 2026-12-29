@@ -11,8 +11,6 @@ import './daylight/parts.css'
 import './hattrick/tokens.css'
 import './hattrick/parts.css'
 
-export const galleryAllowed = () => import.meta.env.DEV || !!localStorage.getItem('splurge-gallery')
-
 const params = new URLSearchParams(location.hash.split('?')[1] ?? location.search)
 const states = ['rest', 'hover', 'pressed', 'focus', 'selected', 'disabled', 'busy'] as const
 type State = (typeof states)[number]

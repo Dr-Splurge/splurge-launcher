@@ -5,41 +5,13 @@ import { BrowserHost } from './tv/Browser'
 import { enterTv, isTv, leaveTv, useTvOffer } from './tv/entry'
 import { heroFor } from './format'
 import { getState } from './store'
-import { onRecomps, recomps } from './api'
-import { Button } from './components/ui'
+import { recomps } from './api'
+import { NoticeBanner } from '../panels/shared/NoticeBanner'
 import { welcome } from './components/Welcome'
 import { useShell } from './useShell'
-import { GamePage } from './pages/GamePage'
-import { DeveloperPage } from './pages/DeveloperPage'
-import { Dialogs } from './actions'
-import type { RecompsEvents } from './types'
-import { Library } from './pages/Library'
-import { Discover } from './pages/Discover'
-import { AppPage } from './pages/AppPage'
-import { Downloads } from './pages/Downloads'
-import { Settings } from './pages/Settings'
+import { portRoutes, Screen } from '../looks/Screens'
 
-// The pages of Recomps and Ports. The top bar is RecompsBar; App.tsx places both.
-// An app stopped right away, or left a message when it closed.
-let notice: RecompsEvents['notice'] | null = null
-function Notice() {
-  const [shown, set] = useState(notice)
-  const [details, setDetails] = useState(false)
-  const show = (n: typeof notice) => { notice = n; set(n); setDetails(false) }
-  useEffect(() => onRecomps('notice', show), [])
-  if (!shown) return null
-  return (
-    <div role="alert" className="mb-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-sm">
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-amber-100">{shown.message}</p>
-        {shown.detail && <Button className="!py-1 !text-xs" aria-expanded={details} onClick={() => setDetails(!details)}>Details</Button>}
-        <Button kind="quiet" className="!py-1 !text-xs" onClick={() => show(null)}>Dismiss</Button>
-      </div>
-      {details && <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/40 p-3 text-xs">{shown.detail}</pre>}
-    </div>
-  )
-}
-
+// The pages of Recomps and Ports, and what holds while it is open. App.tsx places them inside the look's Frame.
 export default function RecompsApp() {
   const tv = isTv(useLocation().pathname)
   useShell(tv)
@@ -69,19 +41,12 @@ export default function RecompsApp() {
   }, [])
   return (
     <>
-      {!tv && <Notice />}
+      {!tv && <NoticeBanner />}
       <Routes>
-        <Route path="/recomps/tv/*" element={<TvApp notice={<Notice />} />} />
-        <Route path="/recomps/library" element={<Library />} />
-        <Route path="/recomps/discover" element={<Discover />} />
-        <Route path="/recomps/app/:slug" element={<AppPage />} />
-        <Route path="/recomps/game/:slug" element={<GamePage />} />
-        <Route path="/recomps/developer/:key" element={<DeveloperPage />} />
-        <Route path="/recomps/downloads" element={<Downloads />} />
-        <Route path="/recomps/settings" element={<Settings />} />
+        <Route path="/recomps/tv/*" element={<TvApp notice={<NoticeBanner />} />} />
+        {portRoutes.map(([path, id, Old]) => <Route key={path} path={path} element={<Screen id={id} old={Old} />} />)}
         <Route path="*" element={<Navigate to="/recomps/library" replace />} />
       </Routes>
-      <Dialogs />
       <BrowserHost />
     </>
   )

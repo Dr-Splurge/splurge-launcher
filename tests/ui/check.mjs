@@ -22,7 +22,7 @@ const from = r => r === '/unified' ? '/all'
   : r.startsWith('/recomps') ? (r === '/recomps/library' ? '/recomps/downloads' : '/recomps/library')
   : r === '/library' ? '/' : '/library'
 const routes = opt('routes')?.split(',') || [...games, ...recomps, ...tv]
-const unknown = routes.filter(r => ![...games, ...recomps, ...tv].includes(r))
+const unknown = routes.filter(r => ![...games, ...recomps, ...tv, '/gallery'].includes(r)) // the parts gallery only when asked for
 if (unknown.length) { console.log('unknown routes: ' + unknown.join(', ') + ' (in Git Bash set MSYS_NO_PATHCONV=1)'); process.exit(2) }
 
 /* ---------- runs inside the page ---------- */

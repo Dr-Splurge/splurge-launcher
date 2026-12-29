@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { errorText, recomps } from './api'
 import { entryFor, getState, hasUpdate, waitForJob } from './store'
 import { gameFiles } from './components/GameFiles'
 import { bytes, computerName, portName } from './format'
-import { Button, Spinner } from './components/ui'
+import { Button, Field, Sheet, Spinner, Switch } from '../ui'
 import type { Entry, InstallOptions, SaveBackup } from './types'
 
 // One question at a time, shown inside the app (never alert/confirm/prompt).
 type Render = (done: (value?: any) => void) => ReactNode
-let current: { render: Render; done: (value?: any) => void; wide?: boolean; from?: HTMLElement | null } | null = null
+let current: { n: number; render: Render; done: (value?: any) => void; wide?: boolean; from?: HTMLElement | null } | null = null
+let asked = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach(l => l())
 
@@ -28,7 +28,7 @@ export function ask<T>(render: Render, wide?: boolean): Promise<T | undefined> {
   current?.done()
   return new Promise(resolve => {
     const mine: NonNullable<typeof current> = {
-      render, wide, from, done: value => {
+      n: ++asked, render, wide, from, done: value => {
         resolve(value)
         if (current !== mine) return // already replaced
         current = null
@@ -41,59 +41,12 @@ export function ask<T>(render: Render, wide?: boolean): Promise<T | undefined> {
   })
 }
 
-export function Dialogs() {
-  const dialog = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => current)
-  const { pathname } = useLocation()
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => () => current?.done(), [pathname])
-  useEffect(() => {
-    const el = box.current
-    ;(el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('input, button'))?.focus()
-  }, [dialog])
-  // A popup that changes step loses the focused button: give the focus to the new content.
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const seen = new MutationObserver(() => {
-      if (document.activeElement === document.body) (el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button:not([disabled]), input, select'))?.focus()
-    })
-    seen.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
-    return () => seen.disconnect()
-  }, [dialog])
-  const note = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => toast)
-  const undo = note && (
-    <div className="fixed bottom-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/15 bg-surface px-4 py-2 text-sm shadow-2xl" role="status">
-      {note.text}{note.undo && <Button onClick={() => { showToast(null); note.undo!() }}>Undo</Button>}
-    </div>
-  )
-  if (!dialog) return undo || null
-  return (
-    <div data-gamepad-trap className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
-      onKeyDown={e => {
-        if (e.key === 'Escape') { e.stopPropagation(); dialog.done() }
-        if (e.key === 'Tab') { // keep Tab inside the popup
-          const items = [...box.current!.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, [tabindex="0"]')]
-          const edge = e.shiftKey ? items[0] : items[items.length - 1]
-          if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? items[items.length - 1] : items[0])?.focus() }
-        }
-      }}
-      onMouseDown={e => { if (e.target === e.currentTarget) dialog.done() }}>
-      <div ref={box} role="dialog" aria-modal="true" className={`w-full ${dialog.wide ? 'max-w-4xl' : 'max-w-xl'} max-h-full overflow-y-auto rounded-2xl border border-white/10 bg-surface p-6 shadow-2xl`}>
-        {dialog.render(dialog.done)}
-      </div>
-    </div>
-  )
-}
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+// For panels/Dialogs, which draws them.
+export const useAsked = () => ({ dialog: useSyncExternalStore(subscribe, () => current), toast: useSyncExternalStore(subscribe, () => toast) })
+export const closeAsk = () => current?.done()
 
-export function Sheet({ title, children, actions }: { title: string; children?: ReactNode; actions: ReactNode }) {
-  return (
-    <>
-      <h2 className="text-lg font-bold break-words">{title}</h2>
-      {children && <div className="mt-2 space-y-2 text-sm text-gray-300 break-words">{children}</div>}
-      <div className="mt-5 flex flex-wrap justify-end gap-2">{actions}</div>
-    </>
-  )
-}
+export { Sheet }
 
 export const showError = (message: string, title = 'That did not work') =>
   ask(done => <Sheet title={title} actions={<Button onClick={() => done()}>OK</Button>}><p className="whitespace-pre-wrap">{message}</p></Sheet>)
@@ -102,20 +55,23 @@ export const confirm = (title: string, message: ReactNode, yes: string, danger =
   ask<boolean>(done => (
     <Sheet title={title} actions={<>
       <Button data-autofocus onClick={() => done(false)}>Cancel</Button>
-      <Button kind={danger ? 'danger' : 'primary'} onClick={() => done(true)}>{yes}</Button>
+      <Button kind={danger ? 'danger' : 'main'} onClick={() => done(true)}>{yes}</Button>
     </>}>{message}</Sheet>
   ))
+
+// A wide button for a list: name on the left, detail on the right, both may wrap.
+const Item = ({ label, note, onClick }: { label: string; note?: string; onClick: () => void }) => (
+  <Button className="w-full !h-auto min-h-[2.4rem] !justify-between !whitespace-normal !py-2 !leading-snug text-left" onClick={onClick}>
+    <span className="min-w-0 flex-1 break-all">{label}</span>
+    {note && <span className="min-w-0 max-w-[50%] break-all text-xs opacity-75">{note}</span>}
+  </Button>
+)
 
 export const pick = (title: string, items: { id: string; label: string; note?: string }[], empty = 'No programs were found in this folder.') =>
   ask<string>(done => (
     <Sheet title={title} actions={<Button onClick={() => done()}>Cancel</Button>}>
       {items.length === 0 && <p>{empty}</p>}
-      {items.map(i => (
-        <button key={i.id} onClick={() => done(i.id)} className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-3 py-2.5 text-left hover:bg-accent/25">
-          <span className="min-w-0 flex-1 break-all text-white">{i.label}</span>
-          {i.note && <span className="shrink-0 text-xs text-muted">{i.note}</span>}
-        </button>
-      ))}
+      {items.map(i => <Item key={i.id} label={i.label} note={i.note} onClick={() => done(i.id)} />)}
     </Sheet>
   ))
 
@@ -158,11 +114,11 @@ async function installerQuestion(key: string, { canRun, file }: { canRun: boolea
     <Sheet title={canRun ? 'Run the installer?' : 'Keep the installer?'} actions={<>
       <Button data-autofocus onClick={() => done()}>Cancel</Button>
       <Button onClick={() => done('keep')}>Keep the file instead</Button>
-      {canRun && <Button kind="primary" onClick={() => done('run')}>Run installer</Button>}
+      {canRun && <Button kind="main" onClick={() => done('run')}>Run installer</Button>}
     </>}>
       <p>{canRun ? "This runs the project's own installer. It may put files outside the apps folder and Splurge can't undo that."
         : 'This version only comes as an installer. Splurge never runs an installer for an update: keep the file and run it yourself.'}</p>
-      <p className="break-all text-white">{file}</p>
+      <p className="break-all text-[color:var(--ink)]">{file}</p>
     </Sheet>
   ))
   if (choice === 'keep') await run(recomps.keepInstaller(key))
@@ -183,15 +139,8 @@ function GameList({ games, askKeep, done }: { games: NonNullable<Entry['games']>
   const [keep, setKeep] = useState(!askKeep)
   return (
     <Sheet title="Which game do you want?" actions={<Button onClick={() => done()}>Cancel</Button>}>
-      {games.map(g => (
-        <button key={g.exe} onClick={() => done({ exe: g.exe, keep })} className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-3 py-2.5 text-left hover:bg-accent/25">
-          <span className="min-w-0 flex-1 break-words text-white">{g.name}</span>
-          <span className="shrink-0 text-xs text-muted">{g.exe.split('/').pop()}</span>
-        </button>
-      ))}
-      {askKeep && <button role="checkbox" aria-checked={keep} onClick={() => setKeep(!keep)} className="flex items-center gap-2 rounded px-1 py-1">
-        <span className={`flex h-5 w-5 items-center justify-center rounded border ${keep ? 'border-accent bg-accent' : 'border-white/30'}`}>{keep && '✓'}</span>Remember this one
-      </button>}
+      {games.map(g => <Item key={g.exe} label={g.name} note={g.exe.split('/').pop()} onClick={() => done({ exe: g.exe, keep })} />)}
+      {askKeep && <Switch on={keep} set={setKeep} label="Remember this one" />}
     </Sheet>
   )
 }
@@ -223,7 +172,7 @@ async function offerUpdate(entry: Entry): Promise<boolean> {
       <Button onClick={() => done('skip')}>Skip this version</Button>
       <Button onClick={() => done('now')}>Play now</Button>
       <Button onClick={() => done('only')}>Update only</Button>
-      <Button data-autofocus kind="go" onClick={() => done('update')}>Update and play</Button>
+      <Button data-autofocus kind="main" onClick={() => done('update')}>Update and play</Button>
     </>}><p>Version {version} is ready. You have {entry.installed!.version}.</p></Sheet>
   ))
   if (!choice) return false
@@ -244,8 +193,8 @@ async function resolveSaves(key: string): Promise<boolean> {
   if (state.sync !== 'conflict' && !state.asks) return true
   const both = state.sync === 'conflict'
   const side = (title: string, b?: SaveBackup) => (
-    <div className="min-w-0 flex-1 rounded-lg bg-black/30 p-3">
-      <p className="font-bold text-white">{title}</p>
+    <div className="min-w-0 flex-1 rounded-lg bg-[var(--sunken)] p-3">
+      <p className="font-bold text-[color:var(--ink)]">{title}</p>
       {b ? <>
         <p>{new Date(b.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
         <p>{computerName(b)}</p>
@@ -257,11 +206,11 @@ async function resolveSaves(key: string): Promise<boolean> {
     <Sheet title={both ? 'Which saves do you want to keep?' : 'Use the synced saves?'} actions={<>
       <Button data-autofocus onClick={() => done()}>Cancel</Button>
       <Button onClick={() => done(both ? 'ours' : 'later')}>{both ? 'Use the ones here' : 'Play without them'}</Button>
-      {!state.unknown && <Button kind="primary" onClick={() => done('theirs')}>Use the synced ones</Button>}
+      {!state.unknown && <Button kind="main" onClick={() => done('theirs')}>Use the synced ones</Button>}
     </>}>
       <p>{both ? 'The saves on this computer and in the sync folder have both changed. Both are kept as backups.' : 'The sync folder has saves from another computer.'}</p>
       <div className="flex gap-2">{both && side('Here', state.backups.find(b => b.from === 'here'))}{side('Synced', state.theirs)}</div>
-      {state.warning && <p className="text-amber-200">{state.warning}</p>}
+      {state.warning && <p className="text-[color:var(--warn)]">{state.warning}</p>}
       {state.unknown?.map(u => <Button key={u.label} className="w-full" onClick={() => done({ pick: u.label })}>Pick the folder for {u.name}…</Button>)}
     </Sheet>
   ))
@@ -289,7 +238,7 @@ export async function play(key: string, asked = false, admin = false): Promise<v
       if (await confirm('Run as administrator?', <>
         <p>Windows wouldn't start this program. It may need administrator rights; Windows will ask you first.</p>
         <p>Splurge can't tell when it closes, so time played and the save backup after playing are skipped.</p>
-        {r.note && <p className="text-amber-200">{r.note}</p>}
+        {r.note && <p className="text-[color:var(--warn)]">{r.note}</p>}
       </>, 'Run as administrator')) await play(key, true, true)
     }
     else if (r.reason === 'choose-program') {
@@ -329,14 +278,14 @@ export async function uninstall(entry: Entry) {
       <Button onClick={() => done('keep')}>Keep all files</Button>
       <Button kind="danger" onClick={() => done('remove')}>Uninstall</Button>
     </>}>
-      <p>This removes <span className="break-all text-white">{info.dir}</span> ({bytes(info.bytes)}). It stays in your library.</p>
+      <p>This removes <span className="break-all text-[color:var(--ink)]">{info.dir}</span> ({bytes(info.bytes)}). It stays in your library.</p>
       {info.saves.length > 0 ? <>
         <p>These files are kept:</p>
-        <ul className="max-h-40 overflow-y-auto rounded-lg bg-black/30 px-3 py-2 text-xs">{info.saves.map(s => <li key={s} className="break-all">{s}</li>)}</ul>
+        <ul className="max-h-40 overflow-y-auto rounded-lg bg-[var(--sunken)] px-3 py-2 text-xs">{info.saves.map(s => <li key={s} className="break-all">{s}</li>)}</ul>
       </> : <p>No save files were found in that folder.</p>}
       {!!entry.mods?.length && <p>Its mods are kept too.</p>}
-      {(entry.games?.length ?? 0) > 1 && <p className="text-amber-200">This install holds several games: {entry.games!.map(g => g.name).join(', ')}. All of them are removed.</p>}
-      <p className="text-muted">Keep all files only forgets the install: the folder then shows under Add an app, Found on this PC.</p>
+      {(entry.games?.length ?? 0) > 1 && <p className="text-[color:var(--warn)]">This install holds several games: {entry.games!.map(g => g.name).join(', ')}. All of them are removed.</p>}
+      <p>Keep all files only forgets the install: the folder then shows under Add an app, Found on this PC.</p>
     </Sheet>)
     if (!answer) return
     const busy = working(`Uninstalling ${portName(entry)}…`)
@@ -364,11 +313,10 @@ function TextForm({ title, label, initial, note, done }: { title: string; label:
   const [value, setValue] = useState(initial)
   return (
     <form onSubmit={e => { e.preventDefault(); done(value.trim()) }}>
-      <Sheet title={title} actions={<><Button type="button" onClick={() => done()}>Cancel</Button><Button type="submit" kind="primary">Save</Button></>}>
+      <Sheet title={title} actions={<><Button type="button" onClick={() => done()}>Cancel</Button><Button type="submit" kind="main">Save</Button></>}>
         {note && <p>{note}</p>}
-        <input data-autofocus value={value} onChange={e => setValue(e.target.value)} aria-label={label} placeholder={label}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); done(value.trim()) } }}
-          className="w-full rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-white focus:border-accent" />
+        <Field data-autofocus className="w-full" value={value} onChange={e => setValue(e.target.value)} aria-label={label} placeholder={label}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); done(value.trim()) } }} />
       </Sheet>
     </form>
   )
