@@ -35,6 +35,12 @@ html[data-look='daylight'] {
   .dl-covers { display: grid; gap: 16px; padding-top: 12px; }
   .dl-covers a { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink); text-decoration: none; font-size: var(--small); }
   .dl-covers a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-feature { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; align-items: center; margin-bottom: 24px; }
+  .dl-feature > div > * { margin-bottom: 8px; }
+  .dl-feature h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--head); }
+  .dl-page .ui-shelf { margin-bottom: 24px; }
+  .dl-card { flex: 0 0 128px; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--small); text-align: left; cursor: pointer; }
+  .dl-card > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
 
   /* Library split: the list and the pane scroll on their own, the page stays put */

@@ -2,13 +2,14 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAllGames } from '../../core/useAllGames'
 import { useCategories } from '../../core/useCategories'
+import { useHome } from '../../core/useHome'
 import { useSearch } from '../../core/useSearch'
 import { useTrending } from '../../core/useTrending'
 import { useRemembered } from '../../hooks/usePageMemory'
 import { SiteStatus } from '../../panels/games'
 import type { UnifiedGame } from '../../types'
-import { Button, Choice, Empty, Failed, Field, Skeleton } from '../../ui'
-import { Head, RowButton, Thumb } from './common'
+import { Button, Choice, Empty, Failed, Field, Shelf, Skeleton } from '../../ui'
+import { Head, RowButton, Sect, Thumb } from './common'
 
 type Cats = ReturnType<typeof useCategories>
 type Actions = { cover: (g: UnifiedGame) => string | null; open: (g: UnifiedGame) => void; isFav: (t: string) => boolean; toggleFav: (g: UnifiedGame) => void }
@@ -70,17 +71,52 @@ function Sentence({ cats, genre, site, sites, sort, setSite, children }: { cats:
   )
 }
 
+// The store's pick and what is new, above the ranked list. Focus or hover picks the game shown.
+function Front({ home }: { home: ReturnType<typeof useHome> }) {
+  const navigate = useNavigate()
+  const { hero } = home
+  const cards = (games: UnifiedGame[]) => games.map(g => (
+    <button key={g.id} type="button" className="dl-card" title={g.title} onClick={() => home.open(g)} onFocus={() => home.select(g)} onMouseEnter={() => home.select(g)}>
+      <Thumb title={g.title} url={home.cover(g)} /><span>{g.title}</span>
+    </button>
+  ))
+  if (home.empty) return <Skeleton shape="cover" count={6} />
+  return (
+    <>
+      {hero && (
+        <section className="dl-feature" aria-label="Featured game">
+          <Thumb key={hero.id} title={hero.title} url={home.cover(hero)} />
+          <div>
+            <p>{home.featured ? 'Selected' : 'Featured'}</p>
+            <h2 title={hero.title}>{hero.title}</h2>
+            <p>Available from {hero.sources.map(s => s.site).join(', ')}</p>
+            <Button kind="main" onClick={() => home.open(hero)}>View Game</Button>
+          </div>
+        </section>
+      )}
+      {home.newGames.length > 0 && <Shelf title="New releases" onSeeAll={() => navigate('/all')}>{cards(home.newGames)}</Shelf>}
+      {home.shelves.map(s => <Shelf key={s.key} title={`${s.title} on ${s.site}`} onSeeAll={() => navigate(`/all?site=${encodeURIComponent(s.site)}`)}>{cards(s.games)}</Shelf>)}
+    </>
+  )
+}
+
 function Popular({ cats }: { cats: Cats }) {
   const navigate = useNavigate()
   const t = useTrending()
-  const sites = [...new Set((t.games || []).flatMap(g => g.sources.map(s => s.site)))].sort()
+  const home = useHome()
+  // A retry reloads `home` only, so its list stands in when ours came back empty.
+  const games = t.games && (t.games.length ? t.games : home.trending)
+  const sites = [...new Set((games || []).flatMap(g => g.sources.map(s => s.site)))].sort()
   return (
     <div className="dl-page">
       <Head title="Browse" note="Steam's current best sellers that are on your sites, best-selling first."><JumpSearch /></Head>
       <Sentence cats={cats} genre="" site="" sites={sites.map(s => [s, s])} sort="popular" setSite={s => navigate(s ? `/all?site=${encodeURIComponent(s)}` : '/all')} />
-      {!t.games ? <Skeleton shape="row" count={6} />
-        : !t.games.length ? <Failed message="Couldn't reach Steam's best-seller list right now." />
-          : <Results games={t.games} a={t} rank />}
+      {home.empty && !home.loading ? <Failed message="Couldn't load any games. Check your internet connection and try again." retry={home.reload} /> : <>
+        <Front home={home} />
+        {!games ? <Skeleton shape="row" count={6} />
+          : !games.length ? <Failed message="Couldn't reach Steam's best-seller list right now." />
+            : <><Sect title="Best sellers" /><Results games={games} a={t} rank /></>}
+      </>}
     </div>
   )
 }

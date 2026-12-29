@@ -180,14 +180,19 @@ const browsePage = async (d, extra = {}) => {
   await d.reload() // drop results cached from before the fakes
   await d.go(d.ht ? '/browse' : '/')
 }
-t('G10', async (d, { need, skip }) => {
-  if (!d.ht) skip('Daylight design shows a Carry on block instead (clean/WHERE.md): no selection follow, no "Available from"')
-  await browsePage(d)
+// The store front: the Browse page in both looks.
+const front = async (d, extra) => {
+  await browsePage(d, extra)
+  if (!d.ht) await d.go('/browse')
+}
+t('G10', async (d, { need }) => {
+  await front(d)
   await d.see(/Zeta Quest/)
   need(await d.count(/View Game/), 'no featured block with View Game')
-  await d.until(() => d.count(/Yonder Keep/), 'no second game')
-  await d.js(`const el=t.find('Yonder Keep','','button,a').find(e=>!e.closest('[aria-label="Featured game"]'));el.focus();el.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`)
-  await d.until(() => d.js(`return [...document.querySelectorAll('h2,h1')].some(h=>h.textContent==='Yonder Keep')`), 'featured block did not follow the selection')
+  const next = d.ht ? 'Yonder Keep' : 'Filler Game C2$' // Daylight's cards are the shelves; the ranked rows do not pick
+  await d.until(() => d.count(new RegExp(next)), 'no second game')
+  await d.js(`const el=t.find(${JSON.stringify(next)},'','button,a').find(e=>!e.closest('[aria-label="Featured game"]'));el.focus();el.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`)
+  await d.until(() => d.js(`return [...document.querySelectorAll('h2,h1')].some(h=>h.textContent.startsWith(${JSON.stringify(next.replace('$', ''))}))`), 'featured block did not follow the selection')
   await d.click(/View Game/)
   await d.until(async () => (await d.hash()).startsWith('/unified/'), 'View Game did not open the game')
 })
@@ -204,23 +209,21 @@ t('G11', async d => {
   await d.until(async () => /^\/(trending|all)/.test(await d.hash()), 'See all did not open the list')
 })
 t('G12', async (d, { need }) => {
-  await browsePage(d)
-  await d.see(/New (Releases|for you)/i)
-  if (d.ht) return need(await d.count(/Filler Game/) > 8, 'new releases shelf is short')
-  need(await d.count(/Filler Game/) >= 5, 'New for you has fewer than 5 rows')
-  await d.click(/^See all/)
+  await front(d)
+  await d.see(/New Releases/i)
+  need(await d.count(/Filler Game/) > 8, 'new releases shelf is short')
+  if (d.ht) return
+  await d.click(/^See all/, { nth: 0 })
   await d.until(async () => (await d.hash()) === '/all', 'See all did not open All Games')
 })
-t('G13', async (d, { skip }) => {
-  if (!d.ht) skip('Daylight design has a site filter on Browse instead of a row per site section')
-  await browsePage(d)
+t('G13', async d => {
+  await front(d)
   await d.see(/Latest uploads on SteamRIP/i)
   await d.click(/See all/, { nth: -1 })
   await d.until(async () => /^\/all\?site=SteamRIP/.test(await d.hash()), 'shelf See all did not filter All Games by site')
 })
-t('G14', async (d, { need, skip }) => {
-  if (!d.ht) skip('Daylight design has no sideways shelves')
-  await browsePage(d)
+t('G14', async (d, { need }) => {
+  await front(d)
   await d.until(() => d.count(/Filler Game/), 'no shelf games')
   const pos = () => d.js(`return [...document.querySelectorAll('main, main *')].reduce((n,e)=>n+e.scrollLeft,0)`)
   need(await d.count(/Scroll right|^Next|^›$|^More /i), 'no shelf arrows')
@@ -251,6 +254,9 @@ t('G16', async d => {
   await d.go('/library')
   await d.go(d.ht ? '/browse' : '/')
   await d.see(d.ht ? /Zeta Quest/ : /Filler Game/, 1000)
+  if (d.ht) return
+  await front(d, { 'homepage:get': { __delay: 1500, value: [] }, 'catalog:trending': { __delay: 1500, value: [] } })
+  await d.until(() => spinner(d), 'no loading state on Browse', 1200)
 })
 t('G17', async d => {
   await browsePage(d, { 'homepage:get': [], 'catalog:trending': [], 'catalog:get': [] })
@@ -258,6 +264,12 @@ t('G17', async d => {
   d.mark()
   await d.click(d.ht ? /^(Retry|Try again)$/ : /^Retry$/) // Daylight Home also lists failed downloads with "Try again"
   await d.called('homepage:get')
+  if (d.ht) return
+  await d.go('/browse')
+  await d.see(/Couldn't load any games/)
+  d.fake(BROWSE)
+  await d.click(/^Retry$/)
+  await d.see(/New releases[\s\S]*Zeta Quest|Zeta Quest[\s\S]*New releases/i)
 })
 t('G18', async d => {
   await d.go('/settings')
@@ -713,6 +725,7 @@ t('G55', async (d, { need }) => {
   await d.see(/Collecting games from the sites/)
 })
 t('G56', async (d, { need }) => {
+  await d.go('/settings')
   d.fake(BROWSE)
   await d.go('/trending')
   await d.see(/Zeta Quest/)

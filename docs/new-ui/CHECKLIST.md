@@ -11,11 +11,11 @@
 | G7 | Selected game art behind the app | core/backdrop | Frame (design may omit) | [ ] | [ ] |
 | G8 | Game tiles with cover fallback and heart | core/covers, toggleFav | ui CoverTile | [x] | [x] |
 | G9 | Hint bar with Back and Search | core/nav | look Hints | [x] | [x] |
-| G10 | Featured game block with View button | useHome hero/open | home | [ ] | [x] |
+| G10 | Featured game block with View button | useHome hero/open | home | [x] | [x] |
 | G11 | Trending row with See all | useHome trending | home | [x] | [x] |
 | G12 | New releases row with See all | useHome newGames | home, browse | [x] | [x] |
-| G13 | One row per site section | useHome shelves | home, browse | [ ] | [x] |
-| G14 | Sideways shelves with mouse arrows | useHome shelves | ui Shelf | [ ] | [x] |
+| G13 | One row per site section | useHome shelves | home, browse | [x] | [x] |
+| G14 | Sideways shelves with mouse arrows | useHome shelves | ui Shelf | [x] | [x] |
 | G15 | Browse by category buttons | useHome categories | home, browse | [x] | [x] |
 | G16 | Loading states with cached results first | useHome loading | home | [x] | [x] |
 | G17 | Load error message with Retry | useHome error/reload | home | [x] | [x] |
