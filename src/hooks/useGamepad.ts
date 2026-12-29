@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { links, tabIndexFor } from '../components/TopBar'
-import { isRecomps, recompsLinks } from '../recomps/nav'
+import { across, isRecomps, links, recompsLinks, tabIndexFor } from '../core/nav'
 
 // Standard gamepad layout (Xbox names; PlayStation is the same positions).
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15
@@ -64,7 +63,7 @@ function restore(tries = 6) {
 
 // Picks the closest element in the pressed direction, preferring ones lined up with the current one.
 // Moves stay in the same area (tab bar or page); up from the top of a page reaches the tabs.
-// Left/right only move along the same row.
+// Left/right only move along the same row, except to and from a side nav.
 function move(dir: Dir, last: HTMLElement | null) {
   const items = candidates()
   const cur = document.activeElement as HTMLElement | null
@@ -75,7 +74,16 @@ function move(dir: Dir, last: HTMLElement | null) {
   const vertical = dir === 'up' || dir === 'down'
   const area = region(cur)
   const pick = (anyArea: boolean) => best(cur, dir, items.filter(el => anyArea || region(el) === area))
-  focusEl(pick(false) || (vertical ? pick(true) : undefined))
+  focusEl(pick(false) || (vertical ? pick(true) : sideways(cur, dir as 'left' | 'right', items)))
+}
+
+// A side nav (data-pad-side) is its own area: when left/right finds nothing, look there, and from there back to the page.
+function sideways(cur: HTMLElement, dir: 'left' | 'right', items: HTMLElement[]) {
+  const side = scope().querySelector('nav[data-pad-side]')
+  if (!side) return
+  const from = region(cur)
+  const to = items.filter(el => from === side ? !side.contains(el) && el.closest('main') : from?.tagName === 'MAIN' && side.contains(el))
+  return to[across(cur.getBoundingClientRect(), dir, to.map(el => el.getBoundingClientRect()))]
 }
 
 function best(cur: HTMLElement, dir: Dir, items: HTMLElement[]) {

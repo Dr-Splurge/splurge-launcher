@@ -1,47 +1,17 @@
-import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import type { Game } from '../types'
-import { fixCover } from '../components/GameTile'
+import { fixCover } from '../core/covers'
+import { useGamePage } from '../core/useGamePage'
 import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
 import { FileBrowser } from '../components/FileBrowser'
 
-// Electron wraps errors from the app's main process in its own wording, which means nothing to players.
-export const cleanError = (e: any) => String(e?.message || e).replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, '')
-
 export function GameDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const [game, setGame] = useState<Game | null>(null)
-  const [missing, setMissing] = useState(false)
-  const [armed, setArmed] = useState(false)
-  const [error, setError] = useState('')
-  const [protons, setProtons] = useState<{ path: string; name: string }[]>([])
-  const [choices, setChoices] = useState<Awaited<ReturnType<typeof window.api.exeChoices>> | null>(null)
-  const [picking, setPicking] = useState(false)
-  const [installing, setInstalling] = useState(false)
-  const [steamMsg, setSteamMsg] = useState('')
-  const [browsing, setBrowsing] = useState(false)
-  const linux = window.api?.platform === 'linux'
-
-  const loadChoices = () => id && window.api.exeChoices(id).then(setChoices)
-
-  useEffect(() => {
-    if (!id || !window.api) return
-    // No .exe set yet: let the app find it (unpacking first if needed); only ask if it can't tell.
-    setMissing(false)
-    window.api.getGame(id).then(async g => {
-      if (!g) return setMissing(true)
-      setGame(g)
-      if (g.exe_path) return
-      setInstalling(true)
-      const found = await window.api.autoExe(id).catch(() => g)
-      setInstalling(false)
-      setGame(found)
-      if (!found?.exe_path) { setPicking(true); loadChoices() }
-    }).catch(() => setMissing(true))
-    if (linux) window.api.listProtons().then(setProtons)
-  }, [id])
+  const {
+    game, missing, play, error, choices, picking, togglePicker, pickExe, browseExe, unpack, installing, uninstall, armed,
+    openFiles, browsing, closeFiles, saveOptions, protons, remakeSteam, steamMsg, linux,
+  } = useGamePage(id)
 
   if (missing) {
     return (
@@ -55,73 +25,6 @@ export function GameDetail() {
     )
   }
   if (!game) return <div className="text-muted">Loading...</div>
-
-  const pickExe = async (path: string) => {
-    const hadExe = !!game.exe_path
-    setGame(await window.api.setExePath(game.id, path))
-    setPicking(false)
-    if (hadExe && linux) setSteamMsg('Steam entry updated to the new file. It shows after Steam restarts.')
-  }
-
-  const remakeSteam = async () => {
-    setSteamMsg('Updating Steam…')
-    const changed = await window.api.remakeSteamEntry(game.id).catch(() => false)
-    setSteamMsg(changed ? 'Done. It shows in Steam after Steam restarts.' : 'Steam already has the right entry for this game.')
-  }
-
-  // The system file browser is hard to use with a controller, so it's only the fallback.
-  const handleBrowse = async () => {
-    const path = await window.api.selectFile()
-    if (path) pickExe(path)
-  }
-
-  const handleSetExe = () => {
-    setPicking(p => !p)
-    loadChoices()
-  }
-
-  const handleReinstall = async () => {
-    if (!choices?.reinstall) return
-    setInstalling(true)
-    await window.api.installDownload(choices.reinstall).catch(() => {})
-    setInstalling(false)
-    const g = await window.api.getGame(game.id)
-    setGame(g)
-    if (g.exe_path) setPicking(false)
-    else loadChoices()
-  }
-
-  const handleLaunch = async () => {
-    setError('')
-    try {
-      await window.api.launchGame(game.id)
-    } catch (err) {
-      setError(cleanError(err) || 'Failed to launch game')
-    }
-  }
-
-  // First press arms it, a second press within 5 seconds deletes (a pop-up box can't be used with a controller).
-  const handleUninstall = async () => {
-    if (!armed) {
-      setArmed(true)
-      setTimeout(() => setArmed(false), 5000)
-      return
-    }
-    setArmed(false)
-    try {
-      await window.api.uninstallGame(game.id)
-      navigate('/library')
-    } catch (err) {
-      setError(cleanError(err))
-    }
-  }
-
-  const saveOptions = async (opts: { launch_options?: string; proton?: string }) => {
-    setGame(await window.api.setGameOptions(game.id, {
-      launch_options: opts.launch_options ?? game.launch_options ?? '',
-      proton: opts.proton ?? game.proton ?? '',
-    }))
-  }
 
   return (
     <div>
@@ -165,29 +68,29 @@ export function GameDetail() {
 
           <div className="flex gap-3">
             {game.exe_path ? (
-              <button onClick={handleLaunch}
+              <button onClick={play}
                 className="px-10 py-3.5 bg-go hover:bg-go-hover rounded-md font-bold text-xl transition-colors">
                 PLAY
               </button>
             ) : (
-              <button onClick={handleSetExe}
+              <button onClick={togglePicker}
                 className="px-6 py-3 bg-accent hover:bg-accent-hover rounded-lg font-medium transition-colors">
                 Set Executable
               </button>
             )}
             {game.exe_path && (
-              <button onClick={handleSetExe}
+              <button onClick={togglePicker}
                 className="px-4 py-3 bg-surface hover:bg-surface-light rounded-lg text-sm text-muted transition-colors">
                 Change Exe
               </button>
             )}
             {game.install_path && (
-              <button onClick={() => window.api?.deck ? setBrowsing(true) : window.api.openFolder(game.install_path!)}
+              <button onClick={openFiles}
                 className="px-4 py-3 bg-surface hover:bg-surface-light rounded-lg text-sm text-muted transition-colors">
                 Browse Local Files
               </button>
             )}
-            <button onClick={handleUninstall}
+            <button onClick={uninstall}
               className={`px-4 py-3 rounded-lg text-sm transition-colors ${armed ? 'bg-red-600 text-white' : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'}`}>
               {armed ? 'Press again to delete' : game.install_path ? 'Uninstall' : 'Remove'}
             </button>
@@ -203,7 +106,7 @@ export function GameDetail() {
               {choices?.reinstall && (
                 <div className="mb-3">
                   <p className="text-sm text-muted mb-2">This game is still packed up. Unpack it and the app will find the right file itself.</p>
-                  <button onClick={handleReinstall} disabled={installing}
+                  <button onClick={unpack} disabled={installing}
                     className="px-5 py-2.5 bg-go hover:bg-go-hover disabled:opacity-60 rounded-lg font-medium transition-colors">
                     {installing ? 'Unpacking…' : 'Unpack and install'}
                   </button>
@@ -224,7 +127,7 @@ export function GameDetail() {
               {choices && !choices.files.length && !choices.reinstall && (
                 <p className="text-sm text-muted mb-2">No programs found in the game's folder.</p>
               )}
-              <button onClick={handleBrowse}
+              <button onClick={browseExe}
                 className="mt-3 px-4 py-2 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm transition-colors">
                 Browse files…
               </button>
@@ -270,7 +173,7 @@ export function GameDetail() {
       </div>
 
       <ModBrowser title={game.title} gameId={game.install_path ? game.id : null} />
-      {browsing && game.install_path && <FileBrowser root={game.install_path} onClose={() => setBrowsing(false)} />}
+      {browsing && game.install_path && <FileBrowser root={game.install_path} onClose={closeFiles} />}
     </div>
   )
 }

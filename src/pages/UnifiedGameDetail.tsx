@@ -1,151 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { deduplicateLocal, titleKey } from '../utils/dedup'
-import type { UnifiedGame, GameSource, Game, Download, DownloadProgress, SearchResult } from '../types'
-import { setBackdrop } from '../components/Backdrop'
-import { fixCover } from '../components/GameTile'
+import type { UnifiedGame, Game, Download, DownloadProgress } from '../types'
+import { useStoreGame } from '../core/useStoreGame'
 import { ModBrowser } from '../components/ModBrowser'
 import { CollectionPicker } from '../components/CollectionPicker'
-import { cleanError } from './GameDetail'
-
-type DownloadLink = { label: string; url: string; host: string | null }
-
-// Fastest hosts first: the first two download with no clicks at all.
-const PRIORITY = ['pixeldrain.com', 'mediafire.com', 'gofile.io', 'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com', '1fichier.com', 'mega.nz']
-const rank = (l: DownloadLink) => {
-  const i = PRIORITY.findIndex(p => l.url.includes(p))
-  return i >= 0 ? i : PRIORITY.length
-}
+import { cleanError } from '../core/errors'
 
 export default function UnifiedGameDetail() {
   const location = useLocation()
   const navigate = useNavigate()
-  // Saved favorites and collections only carry the title (local-N ids are positional), so rebuild the game from it.
-  const title = useSearchParams()[0].get('title')
-  const [found, setFound] = useState<{ title: string; game?: UnifiedGame }>()
-  const rebuilt = found?.title === title ? found : undefined
-  const game = (location.state as UnifiedGame | null) ?? rebuilt?.game
-  const finding = !game && !!title && !rebuilt
-
-  useEffect(() => {
-    if (location.state || !title || !window.api) return
-    const match = async (list: Promise<SearchResult[]>) => deduplicateLocal(await list).find(g => g.normalized_title === titleKey(title))
-    // The catalog first; games that only came from a live search need the search again.
-    match(window.api.getCatalog())
-      .then(g => g ?? match(window.api.search(title)))
-      .then(g => setFound({ title, game: g && { ...g, title } }))
-      .catch(() => setFound({ title }))
-  }, [title, location.state])
-  const [meta, setMeta] = useState<any>(null)
-  const [loadingMeta, setLoadingMeta] = useState(false)
-  const [links, setLinks] = useState<Record<number, { loading: boolean; list: DownloadLink[] }>>({})
-  const [notice, setNotice] = useState<string | null>(null)
-  const [noticeAt, setNoticeAt] = useState<number | null>(null) // which site's button was pressed; null = the big one
-  // This game's copy in the library and its latest download, so the page shows progress and "Installed".
-  const [owned, setOwned] = useState<{ game: Game; dl: Download | null } | null>(null)
-  const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
-
-  const refreshOwned = async () => {
-    if (!game || !window.api) return
-    const urls = new Set(game.sources.map(s => s.url))
-    const [games, dls] = await Promise.all([window.api.getGames(), window.api.getDownloads()])
-    const mine = games.filter(g => g.title === game.title || (g.source_url && urls.has(g.source_url)))
-    const dl = dls.filter(d => mine.some(g => g.id === d.game_id)).sort((a, b) => b.started_at.localeCompare(a.started_at))[0] ?? null
-    const lib = (dl && mine.find(g => g.id === dl.game_id)) || mine.find(g => g.exe_path) || mine[0]
-    setOwned(lib ? { game: lib, dl } : null)
-  }
-
-  useEffect(() => {
-    if (!window.api) return
-    refreshOwned()
-    const offStarted = window.api.onDownloadStarted(d => {
-      if (d.title !== game?.title) return
-      setBusy(false)
-      setNotice(null)
-      refreshOwned()
-    })
-    const offStatus = window.api.onDownloadStatus(d => {
-      if (d.title !== game?.title) return
-      setNotice(d.message)
-      // Anything but a progress message means the search is over (nothing found, or a window needs the user).
-      if (!/^(Finding download links|Getting the file from)/.test(d.message)) setBusy(false)
-    })
-    const offProgress = window.api.onDownloadProgress(p => setProgress(cur => ({ ...cur, [p.downloadId]: p })))
-    // Any change to a download (finished, queued, unpacking, installed...) arrives as one of these.
-    const offDone = window.api.onDownloadComplete(() => refreshOwned())
-    const offChanged = window.api.onDownloadError(() => refreshOwned())
-    return () => { offStarted(); offStatus(); offProgress(); offDone(); offChanged() }
-  }, [game?.id])
-
-  const [busy, setBusy] = useState(false)
-  // Safety net in case no final message ever arrives.
-  useEffect(() => {
-    if (!busy) return
-    const timer = setTimeout(() => setBusy(false), 60000)
-    return () => clearTimeout(timer)
-  }, [busy, notice])
-
-  const failed = (e: unknown) => { setBusy(false); setNotice(cleanError(e)) }
-
-  const pages = useRef<Record<string, Promise<any>>>({})
-  const loadPage = (url: string) => pages.current[url] ??= window.api.getGamePage(url).catch(() => null)
-  const [sitePages, setSitePages] = useState<any[]>([])
+  const {
+    game, finding, meta, loadingMeta, description, coverUrl, heroArt, screenshots, genres,
+    owned, progress, busy, quickDownload, downloadFrom, mirrors: links, openMirror, openSite, notice, noticeAt, play, playError,
+  } = useStoreGame(location.state as UnifiedGame | null, useSearchParams()[0].get('title'))
   const [shot, setShot] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!game || !window.api) return
-    Promise.all(game.sources.map(s => loadPage(s.url))).then(p => setSitePages(p.filter(Boolean)))
-  }, [game?.id])
-
-  const getLinks = async (i: number, s: GameSource): Promise<DownloadLink[]> => {
-    if (links[i] && !links[i].loading) return links[i].list
-    setLinks(l => ({ ...l, [i]: { loading: true, list: [] } }))
-    const page = await loadPage(s.url)
-    const list: DownloadLink[] = (page?.download_links || [])
-      .filter((l: DownloadLink) => /^https?:\/\//.test(l.url))
-      .sort((a: DownloadLink, b: DownloadLink) => rank(a) - rank(b))
-    setLinks(l => ({ ...l, [i]: { loading: false, list } }))
-    return list
-  }
-
-  const openDownload = (url: string, s: GameSource) => {
-    if (!game) return
-    setNotice('Starting download… If the site needs a click (like a captcha), a window will pop up for it.')
-    window.api.startDownload({ title: game.title, url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) }).catch(failed)
-  }
-
-  // Both Download buttons let the app do everything: find the links, pick a mirror, get the file.
-  const autoFrom = (sources: GameSource[]) => {
-    if (!game) return
-    const s = sources[0]
-    setNotice('Finding download links…')
-    window.api.autoDownload({ title: game.title, url: s.url, source_site: s.site, source_url: s.url, cover_url: meta?.cover_url || fixCover(game.cover_url) },
-      sources.map(x => ({ site: x.site, url: x.url }))).catch(failed)
-  }
-
-  const downloadFrom = (i: number, s: GameSource) => {
-    getLinks(i, s) // also lists this site's mirrors, to pick one by hand
-    setNoticeAt(i)
-    autoFrom([s])
-  }
-
-  const quickDownload = () => {
-    if (!game || busy) return
-    setBusy(true)
-    setNoticeAt(null)
-    autoFrom(game.sources)
-  }
-
-  useEffect(() => {
-    if (!game || !window.api) return
-    setLoadingMeta(true)
-    setBackdrop(fixCover(game.cover_url))
-    window.api.fetchMetadata(game.title).then(m => {
-      setMeta(m)
-      setBackdrop(m?.background || m?.cover_url)
-      setLoadingMeta(false)
-    }).catch(() => setLoadingMeta(false))
-  }, [game?.title])
 
   if (finding) return <div className="p-6 text-center text-muted">Loading…</div>
 
@@ -158,14 +26,7 @@ export default function UnifiedGameDetail() {
     )
   }
 
-  const coverUrl = meta?.cover_url || fixCover(game.cover_url)
-  const description = meta?.description || game.description || sitePages.find(p => p.description)?.description
-  const siteShots = [...new Set<string>(sitePages.flatMap(p => p.screenshots || []))]
-    .filter(u => u !== coverUrl && !game.sources.some(s => s.image_url === u))
-  const screenshots: string[] = meta?.screenshots?.length ? meta.screenshots : siteShots
   const showShot = (i: number) => setShot((i + screenshots.length) % screenshots.length)
-  const heroArt = meta?.background || screenshots[0] || coverUrl
-  const genres = meta?.genre ? meta.genre.split(', ') : game.genres
   const metacritic = meta?.metacritic
   const released = meta?.released
 
@@ -187,7 +48,7 @@ export default function UnifiedGameDetail() {
           <button tabIndex={-1} onClick={() => navigate(-1)} className="text-sm text-gray-300 hover:text-white mb-3 inline-flex items-center gap-1">&larr; Back</button>
           <h1 className="text-5xl font-bold text-white mb-5 drop-shadow-lg max-w-4xl">{meta?.name || game.title}</h1>
           <DownloadState owned={owned} progress={owned?.dl ? progress[owned.dl.id] : undefined}
-            busy={busy} onDownload={quickDownload} onOpen={to => navigate(to)} />
+            busy={busy} error={playError} onPlay={play} onDownload={quickDownload} onOpen={to => navigate(to)} />
           {noticeAt === null && noticeBox}
         </div>
       </section>
@@ -225,7 +86,7 @@ export default function UnifiedGameDetail() {
             {meta?.deck > 0 && <DeckBadge category={meta.deck} />}
             {meta?.protondb && <ProtonBadge {...meta.protondb} />}
             {(meta?.store_links || (meta?.steam_appid ? [{ store: 'Steam', url: `https://store.steampowered.com/app/${meta.steam_appid}/` }] : [])).map((l: { store: string; url: string }) => (
-              <button key={l.store} onClick={() => window.api.openSite(l.url)}
+              <button key={l.store} onClick={() => openSite(l.url)}
                 className={`px-3 py-1 rounded-full text-xs transition-colors ${
                   l.store === 'Steam' ? 'bg-[#1b2838] text-[#66c0f4] hover:bg-[#2a475e]'
                   : l.store === 'GOG' ? 'bg-[#532580] text-[#d3b0ff] hover:bg-[#6b30a3]'
@@ -290,13 +151,13 @@ export default function UnifiedGameDetail() {
                     {s.size && <p className="text-muted text-xs">Size: {s.size}</p>}
                   </div>
                   <button
-                    onClick={() => window.api.openSite(s.url)}
+                    onClick={() => openSite(s.url)}
                     className="px-4 py-2 border border-white/15 hover:bg-surface-light text-white rounded-lg text-sm font-medium transition-colors flex-shrink-0"
                   >
                     View on {s.site}
                   </button>
                   <button
-                    onClick={() => downloadFrom(i, s)}
+                    onClick={() => downloadFrom(i)}
                     disabled={links[i]?.loading}
                     className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors flex-shrink-0"
                   >
@@ -308,7 +169,7 @@ export default function UnifiedGameDetail() {
                   <div className="mt-3 pl-14 flex flex-wrap gap-2">
                     {links[i].list.length > 0 && <span className="text-sm text-muted self-center">Mirrors:</span>}
                     {links[i].list.map((l, j) => (
-                      <button key={j} onClick={() => { setNoticeAt(i); openDownload(l.url, s) }}
+                      <button key={j} onClick={() => openMirror(i, l.url)}
                         className="px-3 py-1.5 rounded-lg border border-white/10 hover:bg-surface-light text-sm text-white transition-colors">
                         {l.host && !s.url.includes(l.host) ? l.host : l.label}
                       </button>
@@ -410,21 +271,22 @@ function DeckBadge({ category }: { category: number }) {
 const size = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`
 
 // The hero's main action: Download, then live progress, then unpacking, then Installed with Play.
-function DownloadState({ owned, progress, busy, onDownload, onOpen }: {
+function DownloadState({ owned, progress, busy, error, onPlay, onDownload, onOpen }: {
   owned: { game: Game; dl: Download | null } | null
   progress?: DownloadProgress
   busy: boolean
+  error: string
+  onPlay: () => void
   onDownload: () => void
   onOpen: (to: string) => void
 }) {
   const dl = owned?.dl
   const big = 'px-12 py-3.5 rounded-md font-bold text-xl shadow-lg shadow-black/40 transition-colors'
-  const [error, setError] = useState('')
 
   if (owned?.game.exe_path) {
     return (
       <div className="flex items-center gap-4">
-        <button onClick={() => { setError(''); window.api.launchGame(owned.game.id).catch(e => setError(cleanError(e))) }}
+        <button onClick={onPlay}
           className={`${big} bg-go hover:bg-go-hover text-white`}>PLAY</button>
         {error && <span role="alert" className="text-sm text-red-300 max-w-md">{error}</span>}
         <span className="px-3 py-1 rounded-full text-sm font-semibold bg-go/20 text-go-hover">✓ Installed</span>

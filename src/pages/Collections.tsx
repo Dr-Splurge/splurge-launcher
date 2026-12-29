@@ -1,29 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { GameTile } from '../components/GameTile'
 import { NameInput } from '../components/CollectionPicker'
-import { useCollections, type Collection, type CollectionGame } from '../hooks/useCollections'
-import { useFavorites } from '../hooks/useFavorites'
-import type { UnifiedGame } from '../types'
-import { deduplicateLocal } from '../utils/dedup'
+import { useCollections, type Collection } from '../hooks/useCollections'
+import { useLibrary } from '../core/useLibrary'
+import { useCollection, useSearchToAdd } from '../core/useCollection'
 
 function AddGameModal({ collection, onClose }: { collection: Collection; onClose: () => void }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<UnifiedGame[]>([])
-  const [searching, setSearching] = useState(false)
+  const { query, set: setQuery, run: search, results, searching } = useSearchToAdd()
   const { addGame } = useCollections()
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { inputRef.current?.focus() }, [])
-
-  const search = async () => {
-    if (!query.trim() || !window.api) return
-    setSearching(true)
-    try {
-      setResults(deduplicateLocal(await window.api.search(query)))
-    } catch { /* */ }
-    setSearching(false)
-  }
 
   const existing = new Set(collection.games.map(g => g.title))
 
@@ -68,25 +56,16 @@ function AddGameModal({ collection, onClose }: { collection: Collection; onClose
 }
 
 function CollectionView({ collection }: { collection: Collection }) {
-  const navigate = useNavigate()
-  const { isFav, toggle } = useFavorites()
-  const { removeGame, rename, setColor, remove, COLORS } = useCollections()
+  const { open, isFav, toggleFav } = useLibrary(collection.id)
+  const { covers, colors, armed, rename, setColor, remove, removeGame } = useCollection(collection.id)
   const [editing, setEditing] = useState<boolean | null>(null) // false = just closed, so focus returns to its button
   const [showAdd, setShowAdd] = useState<boolean | null>(null)
   // This button stays mounted behind the popup, so autoFocus can't bring focus back to it.
   const addButton = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (showAdd === false) addButton.current?.focus() }, [showAdd])
   const [showColors, setShowColors] = useState(false)
-  const [armed, setArmed] = useState(false)
-  const [covers, setCovers] = useState<Record<string, string>>({})
-
-  useEffect(() => {
-    const need = collection.games.slice(0, 40).map(g => g.title)
-    if (need.length && window.api) window.api.batchGetCovers(need).then(setCovers).catch(() => {})
-  }, [collection.games.length])
-
   const save = (name?: string) => {
-    if (name) rename(collection.id, name)
+    if (name) rename(name)
     setEditing(false)
   }
 
@@ -108,11 +87,7 @@ function CollectionView({ collection }: { collection: Collection }) {
             className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-sm font-semibold transition-colors">
             + Add Games
           </button>
-          <button onClick={() => {
-              if (armed) return remove(collection.id)
-              setArmed(true)
-              setTimeout(() => setArmed(false), 5000)
-            }}
+          <button onClick={remove}
             className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${armed ? 'bg-red-600 text-white' : 'bg-white/5 hover:bg-red-500/30 text-gray-300 hover:text-red-300'}`}>
             {armed ? 'Press again to delete' : 'Delete'}
           </button>
@@ -121,8 +96,8 @@ function CollectionView({ collection }: { collection: Collection }) {
 
       {showColors && (
         <div className="flex gap-2 mb-4">
-          {COLORS.map(c => (
-            <button key={c} onClick={() => { setColor(collection.id, c); setShowColors(false) }}
+          {colors.map(c => (
+            <button key={c} onClick={() => { setColor(c); setShowColors(false) }}
               className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 ${c === collection.color ? 'border-white scale-110' : 'border-transparent'}`}
               style={{ background: c }} aria-label={`Color ${c}`} />
           ))}
@@ -136,10 +111,10 @@ function CollectionView({ collection }: { collection: Collection }) {
           {collection.games.map(g => (
             <div key={g.title} className="relative group/card">
               <GameTile title={g.title} cover={covers[g.title] || g.cover_url || null}
-                onClick={() => g.unified_id ? navigate(`/unified/${g.unified_id}?title=${encodeURIComponent(g.title)}`) : g.game_id ? navigate(`/game/${g.game_id}`) : undefined}
+                onClick={() => open(g)}
                 favorited={isFav(g.title)}
-                onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.unified_id, game_id: g.game_id })} />
-              <button onClick={() => removeGame(collection.id, g.title)}
+                onFavorite={() => toggleFav(g)} />
+              <button onClick={() => removeGame(g.title)}
                 className="absolute top-2 left-2 w-7 h-7 flex items-center justify-center rounded-full bg-black/60 text-white/70 opacity-0 group-hover/card:opacity-100 focus:opacity-100 hover:bg-red-500 hover:text-white transition-all text-xs"
                 title="Remove from collection">
                 ✕

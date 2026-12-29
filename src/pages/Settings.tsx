@@ -1,69 +1,11 @@
-import { useEffect, useState } from 'react'
-import type { SiteInfo } from '../types'
+import { useSettings } from '../core/useSettings'
 
 const gb = (bytes: number) => `${Math.round(bytes / 1024 ** 3)} GB`
 
 export function Settings() {
-  const [settings, setSettings] = useState<Record<string, string>>({})
-  const [saved, setSaved] = useState(false)
-  const [sites, setSites] = useState<SiteInfo[]>([])
-  const [newUrl, setNewUrl] = useState('')
-  const [newName, setNewName] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [siteMsg, setSiteMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const [drives, setDrives] = useState<Awaited<ReturnType<typeof window.api.listDrives>>>([])
-  const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const [disabledSites, setDisabledSites] = useState<Set<string>>(new Set())
-
-  useEffect(() => {
-    if (!window.api) return
-    window.api.getSettings().then(s => {
-      setSettings(s)
-      try { setDisabledSites(new Set(JSON.parse(s.disabled_sites || '[]'))) } catch {}
-    })
-    window.api.listSites().then(setSites)
-    window.api.listDrives().then(setDrives)
-  }, [])
-
-  const toggleSite = async (name: string) => {
-    const next = new Set(disabledSites)
-    if (next.has(name)) next.delete(name); else next.add(name)
-    setDisabledSites(next)
-    await window.api.setSetting('disabled_sites', JSON.stringify([...next]))
-  }
-
-  const handleAddSite = async () => {
-    if (!newUrl.trim() || adding) return
-    setAdding(true)
-    setSiteMsg(null)
-    const r = await window.api.addSite(newUrl, newName)
-    setAdding(false)
-    if (r.ok) {
-      setSiteMsg({ ok: true, text: `Added — found ${r.count} games. They'll show on the home page.` })
-      setNewUrl('')
-      setNewName('')
-      setSites(await window.api.listSites())
-    } else {
-      setSiteMsg({ ok: false, text: r.error || 'Could not add that site.' })
-    }
-  }
-
-  const handleRemoveSite = async (key: string) => {
-    await window.api.removeSite(key)
-    setSites(await window.api.listSites())
-  }
-
-  const handleChange = async (key: string, value: string) => {
-    setSettings(s => ({ ...s, [key]: value }))
-    await window.api.setSetting(key, value)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-  }
-
-  const handleSelectDownloadPath = async () => {
-    const folder = await window.api.selectFolder()
-    if (folder) handleChange('download_path', folder)
-  }
+  const { values: settings, set: handleChange, saved, drives, pickFolder, sites: s, nexus, modLinks, profile } = useSettings()
+  const { list: sites, disabled: disabledSites, toggle: toggleSite, url: newUrl, setUrl: setNewUrl, name: newName, setName: setNewName,
+    add: handleAddSite, adding, msg: siteMsg, remove: handleRemoveSite } = s
 
   return (
     <div className="max-w-3xl">
@@ -79,7 +21,7 @@ export function Settings() {
               readOnly
               className="flex-1 bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white"
             />
-            <button onClick={handleSelectDownloadPath}
+            <button onClick={pickFolder}
               className="px-5 py-3 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm transition-colors">
               Browse
             </button>
@@ -182,7 +124,7 @@ export function Settings() {
             (nexusmods.com → your profile → Site preferences → API Keys). Nexus mods open on their website to download.
           </p>
           <input type="password" defaultValue={settings.nexus_api_key || ''} key={settings.nexus_api_key ? 'k' : 'n'}
-            onBlur={e => handleChange('nexus_api_key', e.target.value.trim())}
+            onBlur={e => nexus(e.target.value)}
             placeholder="Nexus Mods API key (optional)"
             className="w-full bg-surface/80 border border-white/10 rounded-md px-4 py-3 text-white placeholder-muted" />
           <label className="flex items-center gap-3 mt-3 text-sm">
@@ -192,7 +134,7 @@ export function Settings() {
           </label>
           <label className="flex items-center gap-3 mt-2 text-sm">
             <input type="checkbox" checked={settings.mods_links === '1'}
-              onChange={e => { setSettings(s => ({ ...s, mods_links: e.target.checked ? '1' : '0' })); window.api.setModLinks(e.target.checked) }}
+              onChange={e => modLinks(e.target.checked)}
               className="w-4 h-4 accent-accent" />
             Open "Mod Manager Download" links from Thunderstore and Nexus in this app
           </label>
@@ -203,32 +145,17 @@ export function Settings() {
           <label className="block text-sm font-medium mb-2">Profile</label>
           <p className="text-xs text-muted mb-3">Save your collections, favorites, game list and settings to a file. Importing one brings back collections, favorites and settings; games have to be downloaded again.</p>
           <div className="flex gap-3">
-            <button onClick={async () => {
-              setProfileMsg(null)
-              const localData: Record<string, any> = {}
-              try { localData.favorites = JSON.parse(localStorage.getItem('splurge-favorites') || '[]') } catch {}
-              try { localData.collections = JSON.parse(localStorage.getItem('splurge-collections') || '[]') } catch {}
-              const r = await window.api.exportProfile(localData)
-              if (r.ok) setProfileMsg({ ok: true, text: `Exported to ${r.path}` })
-            }}
+            <button onClick={profile.export}
               className="px-5 py-3 bg-accent hover:bg-accent-hover rounded-lg text-sm font-semibold transition-colors">
               Export Profile
             </button>
-            <button onClick={async () => {
-              setProfileMsg(null)
-              const r = await window.api.importProfile()
-              if (!r.ok) { if (r.error) setProfileMsg({ ok: false, text: r.error }); return }
-              const d = r.data
-              if (d.favorites) localStorage.setItem('splurge-favorites', JSON.stringify(d.favorites))
-              if (d.collections) localStorage.setItem('splurge-collections', JSON.stringify(d.collections))
-              setProfileMsg({ ok: true, text: 'Profile imported. Restart the app to see all changes.' })
-            }}
+            <button onClick={profile.import}
               className="px-5 py-3 bg-surface hover:bg-surface-light border border-white/10 rounded-lg text-sm font-semibold transition-colors">
               Import Profile
             </button>
           </div>
-          {profileMsg && (
-            <p className={`text-sm mt-2 ${profileMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{profileMsg.text}</p>
+          {profile.msg && (
+            <p className={`text-sm mt-2 ${profile.msg.ok ? 'text-green-400' : 'text-red-400'}`}>{profile.msg.text}</p>
           )}
         </div>
 

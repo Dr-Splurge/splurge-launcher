@@ -1,61 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { SearchResult } from '../types'
-import { deduplicateLocal } from '../utils/dedup'
 import { GameTile } from '../components/GameTile'
-import { useFavorites } from '../hooks/useFavorites'
 import { Glyph } from '../components/Glyph'
-import { useRemembered, useRememberedScroll } from '../hooks/usePageMemory'
+import { useSearch } from '../core/useSearch'
 
 export function Search() {
-  const navigate = useNavigate()
-  const { isFav, toggle } = useFavorites()
-  // The search and its results come back when returning from a game.
-  const [query, setQuery] = useRemembered('query', '')
-  const [results, setResults] = useRemembered<SearchResult[]>('results', [])
-  const [loading, setLoading] = useState(false)
-  const [searched, setSearched] = useRemembered('searched', false)
-  const [covers, setCovers] = useState<Record<string, string>>({})
-
-  const [failed, setFailed] = useState(false)
-  const latest = useRef(0)
-
-  const doSearch = async (q = query) => {
-    if (!q.trim()) return
-    const request = ++latest.current
-    setLoading(true)
-    setSearched(true)
-    setFailed(false)
-    try {
-      const found = await window.api.search(q)
-      if (request !== latest.current) return // a newer search has taken over
-      setResults(found)
-    } catch (err) {
-      if (request !== latest.current) return
-      console.error('Search failed:', err)
-      setResults([])
-      setFailed(true)
-    }
-    setLoading(false)
-  }
-
-  // Other pages (like Mods) can open a search straight away with /search?q=...
-  const [params, setParams] = useSearchParams()
-  useEffect(() => {
-    const q = params.get('q')
-    if (!q || !window.api) return
-    setQuery(q)
-    doSearch(q)
-    setParams({}, { replace: true })
-  }, [params])
-
-  const games = useMemo(() => deduplicateLocal(results), [results])
-  useRememberedScroll(games.length > 0)
-
-  useEffect(() => {
-    const need = games.slice(0, 40).map(g => g.title)
-    if (need.length && window.api) window.api.batchGetCovers(need).then(setCovers).catch(() => {})
-  }, [games])
+  const { query, setQuery, run: doSearch, games, searched, loading, failed, cover, isFav, open, toggleFav } = useSearch()
 
   return (
     <div>
@@ -100,11 +48,11 @@ export function Search() {
           <p className="text-muted mb-4">{games.length} game{games.length > 1 ? 's' : ''} found</p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
             {games.map(g => (
-              <GameTile key={g.id} title={g.title} cover={covers[g.title] || g.cover_url || null}
+              <GameTile key={g.id} title={g.title} cover={cover(g)}
                 subtitle={g.sources.map(s => s.site).join(', ')}
-                onClick={() => navigate(`/unified/${g.id}`, { state: g })}
+                onClick={() => open(g)}
                 favorited={isFav(g.title)}
-                onFavorite={() => toggle({ title: g.title, cover_url: g.cover_url, unified_id: g.id })} />
+                onFavorite={() => toggleFav(g)} />
             ))}
           </div>
         </>

@@ -1,29 +1,9 @@
-import { useEffect, useState } from 'react'
-
-type State = 'idle' | 'available' | 'downloading' | 'ready' | 'error'
+import { useUpdate } from '../core/useUpdate'
 
 export function UpdateBanner() {
-  const [state, setState] = useState<State>('idle')
-  const [version, setVersion] = useState('')
-  const [percent, setPercent] = useState(0)
-  const [error, setError] = useState('')
-  const [dismissed, setDismissed] = useState(false)
+  const { state, version, percent, error, download, restart, dismiss } = useUpdate()
 
-  useEffect(() => {
-    if (!window.api?.onUpdateAvailable) return
-    const unsubs = [
-      window.api.onUpdateAvailable(({ version }) => { setVersion(version); setState('available') }),
-      window.api.onUpdateProgress(p => { setPercent(p); setState('downloading') }),
-      window.api.onUpdateReady(() => setState('ready')),
-      // A failed check (offline, GitHub busy) isn't worth a banner; a failed download is.
-      window.api.onUpdateError(msg => { setError(msg.split('\n')[0].slice(0, 120)); setState(s => s === 'downloading' ? 'error' : s) }),
-    ]
-    // Asked for here rather than at startup, so the answer can't come before this is listening.
-    window.api.checkForUpdate()
-    return () => unsubs.forEach(u => u())
-  }, [])
-
-  if (dismissed || state === 'idle') return null
+  if (state === 'idle') return null
 
   return (
     <div className="mx-4 mb-2 px-4 py-2.5 rounded-lg bg-accent/15 border border-accent/30 flex items-center gap-3 text-sm">
@@ -34,11 +14,11 @@ export function UpdateBanner() {
       {state === 'available' && (
         <>
           <span className="flex-1">Version <strong>{version}</strong> is available!</span>
-          <button onClick={() => { setState('downloading'); window.api.downloadUpdate() }}
+          <button onClick={download}
             className="px-3 py-1 bg-accent hover:bg-accent-hover rounded text-xs font-medium transition-colors">
             Update
           </button>
-          <button onClick={() => setDismissed(true)} className="text-muted hover:text-white text-xs">Later</button>
+          <button onClick={dismiss} className="text-muted hover:text-white text-xs">Later</button>
         </>
       )}
 
@@ -54,18 +34,18 @@ export function UpdateBanner() {
       {state === 'ready' && (
         <>
           <span className="flex-1">Update ready! Restart to install.</span>
-          <button onClick={() => window.api.installUpdate()}
+          <button onClick={restart}
             className="px-3 py-1 bg-go hover:bg-go-hover rounded text-xs font-medium transition-colors">
             Restart Now
           </button>
-          <button onClick={() => setDismissed(true)} className="text-muted hover:text-white text-xs">Later</button>
+          <button onClick={dismiss} className="text-muted hover:text-white text-xs">Later</button>
         </>
       )}
 
       {state === 'error' && (
         <>
           <span className="flex-1 text-muted">Update failed{error ? `: ${error}` : ''}</span>
-          <button onClick={() => setDismissed(true)} className="text-muted hover:text-white text-xs">Dismiss</button>
+          <button onClick={dismiss} className="text-muted hover:text-white text-xs">Dismiss</button>
         </>
       )}
     </div>

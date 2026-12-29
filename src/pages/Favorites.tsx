@@ -1,12 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { GameTile } from '../components/GameTile'
-import { useFavorites } from '../hooks/useFavorites'
+import { useLibrary } from '../core/useLibrary'
 
 export default function Favorites() {
   const navigate = useNavigate()
-  const { favorites, toggle, isFav } = useFavorites()
+  const { items, open, isFav, toggleFav } = useLibrary('favorites')
 
-  if (favorites.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center">
         <svg className="w-16 h-16 text-muted/30 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
@@ -25,11 +25,11 @@ export default function Favorites() {
     <div>
       <h1 className="text-3xl font-bold mb-6">Favorites</h1>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
-        {favorites.map(fav => (
+        {items.map(fav => (
           <GameTile key={fav.title} title={fav.title} cover={fav.cover_url}
-            onClick={() => navigate(fav.unified_id ? `/unified/${fav.unified_id}?title=${encodeURIComponent(fav.title)}` :`/game/${fav.game_id}`)}
+            onClick={() => open(fav)}
             favorited={isFav(fav.title)}
-            onFavorite={() => toggle(fav)} />
+            onFavorite={() => toggleFav(fav)} />
         ))}
       </div>
     </div>

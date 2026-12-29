@@ -1,23 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Glyph } from './Glyph'
+import { links, tabIndexFor } from '../core/nav'
 import logoImg from '../assets/logo.png'
-
-export const links = [
-  { to: '/', label: 'Home' },
-  { to: '/library', label: 'Library' },
-  { to: '/mods', label: 'Mods' },
-  { to: '/favorites', label: 'Favorites' },
-  { to: '/collections', label: 'Collections' },
-  { to: '/all', label: 'All Games' },
-  { to: '/search', label: 'Search' },
-  { to: '/categories', label: 'Categories' },
-  { to: '/downloads', label: 'Downloads' },
-  { to: '/settings', label: 'Settings' },
-]
-
-export const tabIndexFor = (path: string, tabs: { to: string }[] = links) =>
-  Math.max(0, tabs.findIndex(l => (l.to === '/' ? path === '/' : path.startsWith(l.to))))
 
 export const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
 

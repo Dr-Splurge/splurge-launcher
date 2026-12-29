@@ -1,39 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Download, DownloadProgress } from '../types'
+import { useDownloads } from '../core/useDownloads'
 
 export function Downloads() {
-  const [downloads, setDownloads] = useState<Download[]>([])
-  const [titles, setTitles] = useState<Record<string, string>>({})
-  const [progress, setProgress] = useState<Record<string, DownloadProgress>>({})
-  const [speed, setSpeed] = useState<Record<string, number>>({})
-  const samples = useRef<Record<string, { t: number; bytes: number }>>({})
-
-  useEffect(() => {
-    if (!window.api) return
-    const refresh = () => {
-      window.api.getDownloads().then(setDownloads)
-      window.api.getGames().then(games => setTitles(Object.fromEntries(games.map(g => [g.id, g.title]))))
-    }
-    refresh()
-
-    const unsub1 = window.api.onDownloadProgress(data => {
-      setProgress(p => ({ ...p, [data.downloadId]: data }))
-      // Speed from the bytes gained over each second or so, smoothed so it doesn't jump around.
-      const now = Date.now()
-      const last = samples.current[data.downloadId]
-      if (!last) samples.current[data.downloadId] = { t: now, bytes: data.downloaded }
-      else if (now - last.t >= 1000) {
-        const rate = Math.max(0, (data.downloaded - last.bytes) / ((now - last.t) / 1000))
-        setSpeed(s => ({ ...s, [data.downloadId]: s[data.downloadId] ? s[data.downloadId] * 0.7 + rate * 0.3 : rate }))
-        samples.current[data.downloadId] = { t: now, bytes: data.downloaded }
-      }
-    })
-    const unsub2 = window.api.onDownloadComplete(refresh)
-    const unsub3 = window.api.onDownloadError(refresh)
-    const unsub4 = window.api.onDownloadStarted(refresh)
-
-    return () => { unsub1?.(); unsub2?.(); unsub3?.(); unsub4?.() }
-  }, [])
+  const { items, pause, resume, cancel, clear, install, installAnyway } = useDownloads()
 
   const formatBytes = (bytes: number) => {
     if (bytes === 0) return '0 B'
@@ -42,7 +10,7 @@ export function Downloads() {
     return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
   }
 
-  if (downloads.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center">
         <svg className="w-16 h-16 text-muted/30 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
@@ -58,39 +26,33 @@ export function Downloads() {
     <div>
       <h1 className="text-3xl font-bold mb-6">Downloads</h1>
       <div className="space-y-3">
-        {downloads.map(dl => {
-          const prog = progress[dl.id]
-          const percent = prog?.percent ?? (dl.total_bytes > 0 ? Math.round((dl.downloaded_bytes / dl.total_bytes) * 100) : 0)
-          const downloaded = prog?.downloaded ?? dl.downloaded_bytes
-          const total = prog?.total ?? dl.total_bytes
-
+        {items.map(({ dl, title: name, percent, done: downloaded, total, speed, eta, clearable }) => {
           return (
             <div key={dl.id} className="bg-surface/80 backdrop-blur rounded-lg p-5">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium truncate mr-4">{titles[dl.game_id] || dl.file_path.split(/[/\\]/).pop()}</span>
+                <span className="font-medium truncate mr-4">{name}</span>
                 <div className="flex items-center gap-2">
                   <StatusBadge status={dl.status} />
                   {dl.status === 'downloading' && (
-                    <button onClick={() => window.api.pauseDownload(dl.id)}
+                    <button onClick={() => pause(dl.id)}
                       className="text-sm px-4 py-2 bg-yellow-500/10 text-yellow-400 rounded hover:bg-yellow-500/20 transition-colors">
                       Pause
                     </button>
                   )}
                   {(dl.status === 'paused' || dl.status === 'error') && (
-                    <button onClick={() => window.api.resumeDownload(dl.id)}
+                    <button onClick={() => resume(dl.id)}
                       className="text-sm px-4 py-2 bg-green-500/10 text-green-400 rounded hover:bg-green-500/20 transition-colors">
                       Resume
                     </button>
                   )}
                   {dl.status !== 'completed' && (
-                    <button onClick={() => window.api.cancelDownload(dl.id)}
+                    <button onClick={() => cancel(dl.id)}
                       className="text-sm px-4 py-2 bg-red-500/10 text-red-400 rounded hover:bg-red-500/20 transition-colors">
                       Cancel
                     </button>
                   )}
-                  {/* Not while it still waits for "Yes, install it": clearing would take that choice away. */}
-                  {dl.status === 'completed' && !dl.ask && !/^(Scanning|Unpacking|Running|Windows Defender)/.test(dl.note || '') && (
-                    <button onClick={() => window.api.clearDownload(dl.id).then(() => window.api.getDownloads()).then(setDownloads)}
+                  {clearable && (
+                    <button onClick={() => clear(dl.id)}
                       className="text-sm px-4 py-2 bg-surface-light text-muted rounded hover:text-white transition-colors">
                       Clear
                     </button>
@@ -109,8 +71,8 @@ export function Downloads() {
               <div className="flex justify-between text-xs text-muted mt-1">
                 <span>{formatBytes(downloaded)} / {formatBytes(total)}</span>
                 <span>
-                  {dl.status === 'downloading' && speed[dl.id] > 0 && (
-                    <>{formatBytes(speed[dl.id])}/s{total > downloaded && <> · {timeLeft((total - downloaded) / speed[dl.id])} left</>} · </>
+                  {speed > 0 && (
+                    <>{formatBytes(speed)}/s{eta !== null && <> · {timeLeft(eta)} left</>} · </>
                   )}
                   {percent}%
                 </span>
@@ -119,18 +81,18 @@ export function Downloads() {
               {dl.note && <p className={`text-sm mt-1 ${/^Installed/.test(dl.note) ? 'text-go-hover' : /^Windows Defender/.test(dl.note) ? 'text-red-400' : 'text-muted'}`}>{dl.note}</p>}
               {dl.ask && dl.status === 'completed' && (
                 <div className="mt-2 flex gap-2">
-                  <button onClick={() => window.api.installDownload(dl.id)}
+                  <button onClick={() => install(dl.id)}
                     className="text-sm px-4 py-2 bg-go hover:bg-go-hover text-white rounded transition-colors">
                     Yes, install it
                   </button>
-                  <button onClick={() => window.api.cancelDownload(dl.id)}
+                  <button onClick={() => cancel(dl.id)}
                     className="text-sm px-4 py-2 bg-red-500/10 text-red-400 rounded hover:bg-red-500/20 transition-colors">
                     Delete it
                   </button>
                 </div>
               )}
               {dl.note?.startsWith('Windows Defender flagged') && (
-                <button onClick={() => window.api.installAnyway(dl.id)}
+                <button onClick={() => installAnyway(dl.id)}
                   className="mt-2 text-sm px-4 py-2 bg-surface-light hover:bg-red-500/20 text-white rounded transition-colors">
                   Install anyway
                 </button>

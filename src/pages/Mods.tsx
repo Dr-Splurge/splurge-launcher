@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ModOverview } from '../types'
 import { GameTile } from '../components/GameTile'
+import { useModOverview } from '../core/useModOverview'
 
 const fmt = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n)
 const grid = 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6'
@@ -10,37 +9,11 @@ const link = 'text-[11px] px-2 py-0.5 rounded bg-surface hover:bg-accent/30 text
 
 export default function Mods() {
   const navigate = useNavigate()
-  const [data, setData] = useState<ModOverview | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [hasKey, setHasKey] = useState(true)
-  const [updates, setUpdates] = useState<Record<string, number> | null>(null)
-  const [checking, setChecking] = useState(false)
-  const [find, setFind] = useState('')
-  const [all, setAll] = useState(false)
-
-  useEffect(() => {
-    if (!window.api) return
-    window.api.modOverview().then(setData).catch(e => setError(e.message || 'Could not load mod info'))
-    window.api.getSettings().then(s => setHasKey(!!s.nexus_api_key))
-  }, [])
+  const { loading, error, modded, ready, mineCount, hasKey, updates, totalUpdates, checking, checkAll, popular } = useModOverview()
+  const { find, setFind, all, matches, shown: shownPopular, searching } = popular
 
   if (error) return <p className="text-red-400">{error}</p>
-  if (!data) return <p className="text-muted">Looking up which of your games can be modded…</p>
-
-  const modded = data.mine.filter(g => g.mods > 0)
-  const ready = data.mine.filter(g => g.mods === 0 && (g.community || g.nexus))
-  const q = find.trim().toLowerCase()
-  const popular = data.popular.filter(p => !q || p.name.toLowerCase().includes(q))
-  const shownPopular = all || q ? popular : popular.slice(0, 24)
-
-  const checkAll = async () => {
-    setChecking(true)
-    const found: Record<string, number> = {}
-    for (const g of modded) found[g.id] = Object.keys(await window.api.checkModUpdates(g.id).catch(() => ({}))).length
-    setUpdates(found)
-    setChecking(false)
-  }
-  const totalUpdates = Object.values(updates ?? {}).reduce((a, b) => a + b, 0)
+  if (loading) return <p className="text-muted">Looking up which of your games can be modded…</p>
 
   return (
     <div className="space-y-10">
@@ -86,7 +59,7 @@ export default function Mods() {
           </div>
         ) : (
           <p className="text-sm text-gray-300">
-            {data.mine.length ? 'None of your other installed games were found on the mod sites.' : 'Install a game first; ones with mods show up here.'}
+            {mineCount ? 'None of your other installed games were found on the mod sites.' : 'Install a game first; ones with mods show up here.'}
             {' '}If a game is listed under a different name, open it and pick it under "Thunderstore game".
           </p>
         )}
@@ -98,7 +71,7 @@ export default function Mods() {
             <h2 className="text-xl font-semibold mb-1">Popular games for modding</h2>
             <p className="text-sm text-muted">The most-modded games on Thunderstore. Pick one you don't have to find it on the game sites.</p>
           </div>
-          <input value={find} onChange={e => setFind(e.target.value)} placeholder={`Find one of ${data.popular.length} games…`}
+          <input value={find} onChange={e => setFind(e.target.value)} placeholder={`Find one of ${popular.total} games…`}
             className="w-72 bg-surface/80 border border-white/10 rounded-md px-4 py-2.5 text-white placeholder-muted" />
         </div>
         <div className={grid}>
@@ -115,10 +88,10 @@ export default function Mods() {
             </div>
           ))}
         </div>
-        {!q && !all && popular.length > 24 && (
-          <button onClick={() => setAll(true)} className={`${btn} mt-6`}>Show all {popular.length} games</button>
+        {!searching && !all && matches.length > 24 && (
+          <button onClick={popular.showAll} className={`${btn} mt-6`}>Show all {matches.length} games</button>
         )}
-        {q && !popular.length && <p className="text-sm text-muted">No game matches "{find}".</p>}
+        {searching && !matches.length && <p className="text-sm text-muted">No game matches "{find}".</p>}
       </section>
 
       {!hasKey && (

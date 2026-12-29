@@ -1,23 +1,14 @@
-import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { Game } from '../types'
 import { GameTile } from '../components/GameTile'
-import { useFavorites } from '../hooks/useFavorites'
+import { useLibrary } from '../core/useLibrary'
 
 export function Library() {
-  const [games, setGames] = useState<Game[]>([])
-  const [loading, setLoading] = useState(true)
+  const { items, loading, open, isFav, toggleFav } = useLibrary('all')
   const navigate = useNavigate()
-  const { isFav, toggle } = useFavorites()
-
-  useEffect(() => {
-    if (!window.api) { setLoading(false); return }
-    window.api.getGames().then(g => { setGames(g); setLoading(false) })
-  }, [])
 
   if (loading) return <div className="text-muted">Loading library...</div>
 
-  if (games.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] text-center">
         <svg className="w-16 h-16 text-muted/30 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
@@ -39,11 +30,11 @@ export function Library() {
     <div>
       <h1 className="text-3xl font-bold mb-6">My Library</h1>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-6">
-        {games.map(game => (
-          <GameTile key={game.id} title={game.title} cover={game.cover_url} subtitle={game.source_site || undefined}
-            onClick={() => navigate(`/game/${game.id}`)}
+        {items.map(game => (
+          <GameTile key={game.game_id} title={game.title} cover={game.cover_url} subtitle={game.source}
+            onClick={() => open(game)}
             favorited={isFav(game.title)}
-            onFavorite={() => toggle({ title: game.title, cover_url: game.cover_url, game_id: game.id })} />
+            onFavorite={() => toggleFav(game)} />
         ))}
       </div>
     </div>
