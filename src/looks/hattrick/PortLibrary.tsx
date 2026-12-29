@@ -36,7 +36,7 @@ function Block({ ports, act, selecting, selected, order, size = 's', style, pict
       {...(order && dragSort(entry.key, order.ids, order.save))}>
       <button type="button" className="ht-cover" data-focus-id={entry.key} aria-pressed={selecting ? selected : undefined} onClick={e => act.open(ports, e)}>
         <span data-fav hidden onClick={e => { e.stopPropagation(); act.toggle(ports) }} />
-        <span className="ht-art" data-off={!entry.installed || undefined} data-picture={picture}>
+        <span className="ht-art" data-picture={picture}>
           <Picture entry={entry} kind={picture} name={name} className="h-full w-full" />
           <span className="ht-marks">
             {selecting && <Badge tone="info">{selected ? <Icon name="check" /> : 'Pick'}</Badge>}

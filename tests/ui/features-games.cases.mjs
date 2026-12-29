@@ -1,4 +1,5 @@
 // One case per GAMES feature row, for features-games.mjs. d is its driver; a case passes by not throwing.
+import fs from 'node:fs'
 import path from 'node:path'
 
 const F = []
@@ -1042,7 +1043,53 @@ t('G81', async (d, { need }) => {
   await d.pad(1)
   await d.until(async () => !(await d.dialog()), 'B did not close it')
 })
-t('G82', async (d, { skip }) => skip('the in-app file browser only opens in Steam Deck mode'))
+t('G82', async (d, { need }) => {
+  d.fake({ 'ui-deck': true, 'folder:open': null, 'metadata:fetch': META })
+  await d.reload()
+  const at = () => d.js(`return document.querySelector('[role=dialog] h2')?.textContent`)
+  const focused = () => d.js(`return document.activeElement.textContent`)
+  const browse = async () => {
+    await d.click(/^(Browse Local Files|Open folder)$/)
+    await d.until(async () => (await d.dialog()) === 'Files' && !(await d.count(/Loading…/, '[role=dialog] p')), 'no file browser')
+  }
+  await game(d, 'g0', 'Files', { 'ui-deck': true, 'folder:open': null })
+  await browse()
+  const root = await at()
+  fs.mkdirSync(path.join(root, 'Empty one'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'notes.txt'), 'x'.repeat(2048))
+  await d.click(/^Close$/)
+  await d.until(async () => !(await d.dialog()), 'Close did not close')
+
+  await browse() // mouse
+  await d.see(/game\.exe/)
+  await d.see(/notes\.txt\s*2(\.0)? KB/)
+  need(await d.count(/^Empty one/, '[role=dialog] [data-row] svg, [role=dialog] [data-row]'), 'no folder row')
+  need(await d.js(`return [...document.querySelectorAll('[role=dialog] [data-row]')].every(r => r.querySelector('svg'))`), 'a row without an icon')
+  await d.click(/^Open in File Manager$/)
+  await d.called('folder:open', p => p === root)
+  await d.click(/^Empty one/)
+  await d.see(/Empty folder/)
+  await d.click(/^\.\.$/)
+  await d.until(async () => (await at()) === root, '.. did not go up')
+  await d.click(/^Empty one/)
+  await d.see(/Empty folder/)
+  await d.esc()
+  await d.until(async () => (await at()) === root, 'Escape did not go up')
+  await d.esc()
+  await d.until(async () => !(await d.dialog()), 'Escape did not close')
+
+  await browse() // pad: folders come first, A opens, B goes up then closes
+  need(/^Empty one/.test(await focused()), `first row not focused: ${await focused()}`)
+  await d.pad(0)
+  await d.see(/Empty folder/)
+  need((await focused()) === '..', `".." not focused: ${await focused()}`)
+  await d.pad(1)
+  await d.until(async () => (await at()) === root, 'B did not go up')
+  await d.pad(13)
+  need(!/^Empty one/.test(await focused()), 'down did not move')
+  await d.pad(1)
+  await d.until(async () => !(await d.dialog()), 'B did not close')
+})
 t('G83', async (d, { need }) => {
   await d.go('/search')
   const box = () => d.js(`t.find('^Search every site','','input')[0].focus()`)

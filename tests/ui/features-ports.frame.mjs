@@ -1,6 +1,48 @@
+import path from 'node:path'
 import { LIB, lib, menu, discover } from './features-ports.data.mjs'
 
 const job = (more = {}) => ({ id: 'j1', key: 'port6', name: 'Dino Valley', version: '1.0.0', kind: 'install', state: 'downloading', received: 40, total: 100, startedAt: Date.now(), ...more })
+
+// The first-run welcome, as a fresh profile gets it. Returns a check of which step is up.
+async function welcome(d, more = {}) {
+  d.fake({ 'recomps:settings': { ...await d.js(`return window.recomps.call('settings')`), setupDone: false }, ...more })
+  await d.go('/recomps')
+  await d.reload()
+  await d.until(() => d.dialog(), 'no welcome')
+  d.mark()
+  return (n, title = '') => d.until(async () => new RegExp(`${title}.*\\(${n} of 4\\)`).test(await d.dialog()), `not on step ${n} ${title}`)
+}
+const set = (d, test) => d.called('recomps:setSettings', test)
+const mouse = d => d.js(`window.dispatchEvent(new MouseEvent('mousemove'));window.dispatchEvent(new MouseEvent('mousedown'));return true`)
+// With a controller the welcome asks through our own browser; by mouse, through the system's.
+async function browse(d, to = 'Use this folder') {
+  await d.pad(0)
+  await d.until(async () => (await d.dialog()) === 'Choose a folder', 'no folder browser')
+  if (to !== 'Cancel') {
+    await d.pad(0) // into the first place
+    await d.until(() => d.count(/^Use this folder$/, 'button'), 'did not open a folder')
+  }
+  await padTo(d, new RegExp(`^${to}$`))
+  await d.pad(0)
+  await d.until(async () => /of 4/.test(await d.dialog()), 'folder browser did not close')
+}
+const done = d => d.calls('recomps:setSettings').some(([p]) => p?.setupDone === true)
+const looks = [['Grid', 'layout', 'grid'], ['List', 'layout', 'list'], ['Single row', 'layout', 'row'], ['Box art', 'picture', 'box'], ['Wide cover', 'picture', 'wide'], ['Icon', 'picture', 'icon']]
+  .map(([name, key, value]) => [new RegExp(`^${name}$`), key, value])
+// Walks the pad around the popup until the named control has focus.
+async function padTo(d, re) {
+  const at = () => d.js(`return t.name(document.activeElement)`)
+  for (const dir of [15, 14, 12, 14, 13, 15, 12, 15, 13, 14]) {
+    for (let i = 0, was; i < 20; i++) { // until it stops moving: the folder list can be long
+      const now = await at()
+      if (re.test(now)) return
+      if (now === was) break
+      was = now
+      await d.pad(dir)
+    }
+  }
+  throw new Error(`the pad cannot reach ${re}, stuck on ${await at()}`)
+}
 
 export default [
   ['P1', async d => {
@@ -53,11 +95,127 @@ export default [
     await d.called('recomps:setSettings', p => p.ui?.window?.bar && !p.ui.window.bar.includes('downloads'))
     need(!(await d.count(/^Downloads/, d.ht ? '.ht-band a' : 'nav[data-pad-side] a')), 'Downloads still in the bar')
   }],
-  ['P5', async (d, { skip }) => {
+  ['P5', async (d, { need }) => {
+    // The seeded Music folder sits beside the apps folder. Saving is real here, so the app serves the files.
+    const { appsDir } = await d.js(`return window.recomps.call('settings')`)
+    const settings = async () => {
+      await d.go('/recomps/settings')
+      if (!d.ht) await d.click(/^Sound$/, { sel: '[aria-label="Settings sections"] button' })
+    }
+    const has = () => d.count(/^(Play|Pause) music$/, 'button')
+    const title = () => d.js(`return t.find('^Pause music$','','button')[0]?.parentElement.title`)
+    d.fake({ 'recomps:setSettings': undefined, 'recomps:pickFolder': path.join(path.dirname(appsDir), 'Music') })
     await lib(d)
-    if (!(await d.count(/^(Play|Pause) music$/, 'button'))) skip('no music folder in the seeded profile, so the controls are hidden')
+    need(!(await has()), 'controls shown with music off')
+    await settings()
+    await d.click(/^Music$/, { sel: '[role=switch],button[aria-pressed]' })
+    await lib(d)
+    need(!(await has()), 'controls shown with no tracks')
+    await settings()
+    // Hat Trick has every folder button on one page, so take the one in the Music folder row.
+    const folderButton = () => d.js(`let row=[...document.querySelectorAll('main *')].find(e=>!e.children.length&&e.textContent==='Music folder');while(!row.querySelector('button'))row=row.parentElement;const b=[...row.querySelectorAll('button')].pop();b.focus();b.click();return true`)
+    await folderButton() // Choose…
+    await d.until(has, 'no controls')
+    await lib(d)
+    await d.until(async () => (await title()) === 'Song A', 'not playing')
+    await d.click(/^Pause music$/)
+    await d.until(() => d.count(/^Play music$/, 'button'), 'did not pause')
     await d.click(/^Play music$/)
+    await d.until(async () => (await title()) === 'Song A', 'did not play again')
     await d.click(/^Next track$/)
+    await d.until(async () => (await title()) === 'Song B', 'did not move on')
+    await d.js(`t.find('^Pause music$','','button')[0].focus()`)
+    await d.pad(0)
+    await d.until(() => d.count(/^Play music$/, 'button'), 'A did not pause')
+    await d.pad(15)
+    await d.pad(0)
+    await d.until(async () => (await title()) === 'Song A', 'A on Next track did nothing')
+    await settings()
+    await d.click(/^Music$/, { sel: '[role=switch],button[aria-pressed]' })
+    await d.until(async () => !(await has()), 'controls stayed with music off')
+    // Saving waits a moment; a reload before then would leave music on for the cases after this one.
+    await d.until(() => d.js(`return !(await window.recomps.call('settings')).ui.window.music`), 'music off not saved')
+    await folderButton() // Remove
+    await d.see(/None chosen/)
+  }],
+  ['W1', async (d, { need }) => {
+    const step = await welcome(d, { 'recomps:pickFolder': 'D:\\Picked' })
+    // Mouse, every step.
+    await mouse(d)
+    await step(1, 'Where should apps go')
+    await d.see(/Splurge Recomps/)
+    await d.click(/^Choose another folder…$/)
+    await set(d, p => p.appsDir === 'D:\\Picked')
+    await d.click(/^Next$/)
+    await step(2, 'Where are your own game files')
+    await d.click(/^Add a folder…$/)
+    await set(d, p => p.romFolders?.some(f => f.path === 'D:\\Picked'))
+    await d.click(/^Back$/)
+    await step(1, 'Where should apps go')
+    // Pad, every step: A on the focused Next, and the arrows to the others.
+    await padTo(d, /^Choose another folder…$/)
+    d.mark()
+    await browse(d, 'Cancel')
+    need(!d.calls('recomps:setSettings').length, 'Cancel saved a folder')
+    await browse(d)
+    await set(d, p => p.appsDir === 'D:\\Picked')
+    await padTo(d, /^Next$/)
+    await d.pad(0)
+    await step(2, 'Where are your own game files')
+    await padTo(d, /^Add a folder…$/)
+    d.mark()
+    await browse(d)
+    await set(d, p => p.romFolders)
+    await padTo(d, /^Back$/)
+    await d.pad(0)
+    await step(1, 'Where should apps go')
+    need(!done(d), 'counted as answered while open')
+    // Skipped: button by mouse and pad, Escape and B.
+    for (const skip of [() => d.click(/^Skip all$/), async () => { await padTo(d, /^Skip all$/); await d.pad(0) }, () => d.esc(), () => d.pad(1)]) {
+      await welcome(d)
+      d.mark()
+      await skip()
+      await d.until(async () => !(await d.dialog()) && done(d), 'skip did not count as answered')
+    }
+  }],
+  ['W2', async (d, { need }) => {
+    let step = await welcome(d)
+    const walk = async press => { for (const n of [2, 3]) { await press(/^Next$/); await step(n) } }
+    // Mouse.
+    await walk(re => d.click(re))
+    await d.see(/Wait for the 48 hour check/)
+    await d.click(/^Get updates right away$/)
+    await set(d, p => p.timing === 'early')
+    await d.click(/^Wait for the 48 hour check$/)
+    await set(d, p => p.timing === 'wait')
+    await d.click(/^Next$/)
+    await step(4, 'How should your library look')
+    for (const [name, key, value] of looks) {
+      await d.click(name)
+      await set(d, p => p.ui?.library?.[key] === value)
+    }
+    need(!done(d), 'counted as answered while open')
+    await d.click(/^Done$/)
+    await d.until(async () => !(await d.dialog()) && done(d), 'Done did not finish')
+    // Pad.
+    step = await welcome(d)
+    const press = async re => { await padTo(d, re); d.mark(); await d.pad(0) }
+    await walk(press)
+    await press(/^Get updates right away$/)
+    await set(d, p => p.timing === 'early')
+    await press(/^Wait for the 48 hour check$/)
+    await set(d, p => p.timing === 'wait')
+    await press(/^Back$/)
+    await step(2)
+    await press(/^Next$/)
+    await press(/^Next$/)
+    await step(4, 'How should your library look')
+    for (const [name, key, value] of looks) {
+      await press(name)
+      await set(d, p => p.ui?.library?.[key] === value)
+    }
+    await press(/^Done$/)
+    await d.until(async () => !(await d.dialog()) && done(d), 'A on Done did not finish')
   }],
   ['P6', async d => {
     await lib(d)

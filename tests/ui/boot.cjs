@@ -71,6 +71,12 @@ setInterval(() => {
   for (const [channel, ...args] of list) BrowserWindow.getAllWindows()[0]?.webContents.send(channel, ...args)
 }, 100)
 
+// A test fakes 'ui-deck' to have the window think it is on a Steam Deck. Only the window: main.js stays windowed.
+listen('ui-deck', e => { e.returnValue = !!read('fakes.json')?.['ui-deck'] })
+const deck = path.join(root, 'deck.cjs')
+fs.writeFileSync(deck, "if (require('electron').ipcRenderer.sendSync('ui-deck')) process.argv.push('--deck')")
+app.whenReady().then(() => require('electron').session.defaultSession.registerPreloadScript({ type: 'frame', filePath: deck }))
+
 // Off the screen, out of the taskbar, never full screen.
 app.on('browser-window-created', (_, w) => {
   w.setPosition(-4000, 0)

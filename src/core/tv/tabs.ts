@@ -130,7 +130,8 @@ export function useTvTabs() {
       const want = pathname.startsWith(`${BASE}/app/`) ? undefined : places.get(pathname)
       const found = want ? el.querySelector<HTMLElement>(`[data-focus-id="${CSS.escape(want)}"]`) : null
       const target = found ?? ((!want || tries > 10) ? el.querySelector<HTMLElement>('[data-tv-main] button, [data-i]') ?? (tries > 4 ? el.querySelector<HTMLElement>('button:not([disabled]), input, select') : null) : null)
-      if (target) target.focus()
+      // focus() alone leaves a partly showing tile cut off at the edge.
+      if (target) { target.focus(); target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
       else if (tries++ < 20) timer = setTimeout(place, 100)
     }
     timer = setTimeout(place)

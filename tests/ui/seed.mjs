@@ -12,7 +12,7 @@ export function seed(dir, { empty = false } = {}) {
   const at = (...p) => path.join(dir, ...p)
   const write = (file, data) => {
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data))
+    fs.writeFileSync(file, typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data))
   }
   const ago = days => new Date(Date.now() - days * DAY).toISOString()
   const cover = n => `https://img.invalid/cover-${n}.jpg`
@@ -64,6 +64,12 @@ export function seed(dir, { empty = false } = {}) {
   write(at('userData', 'catalog.json'), catalog)
 
   const appsDir = at('home', 'Splurge Recomps')
+  // Two short silent tracks for the music controls (8 kHz, 8 bit, mono).
+  const wav = Buffer.alloc(44 + 80000, 128)
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16)
+  wav.writeUInt32LE(0x10001, 20); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt32LE(0x80001, 32)
+  wav.write('data', 36); wav.writeUInt32LE(80000, 40)
+  for (const name of ['Song A.wav', 'Song B.wav']) write(at('home', 'Music', name), wav)
   const ports = ['Star Hopper 64', 'Temple of Echoes', 'Kart Parade', 'Moonlit Castle', 'Bomb Buddies', 'Sky Patrol', 'Dino Valley', 'The Extremely Long Adventures of a Plumber and Friends', 'Puzzle Garden', 'Night Racer']
   const entries = ports.map((name, i) => {
     const key = `port${i}`

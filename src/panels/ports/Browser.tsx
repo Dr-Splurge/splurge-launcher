@@ -1,4 +1,5 @@
 // Choosing a file or folder with a controller, where the system's chooser can't be used.
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorText, recomps, setChooser } from '../../recomps/api'
 import { Button, Badge } from '../../ui'
@@ -92,5 +93,6 @@ function Browser({ folder, title, extensions, done }: Want) {
 
 export function BrowserHost() {
   const open = useSyncExternalStore(l => { listeners.add(l); return () => { listeners.delete(l) } }, () => want)
-  return open && <Browser {...open} />
+  // Last in the page, so it is drawn over, and holds the pad for, the popup that asked (welcome, game files).
+  return open && createPortal(<Browser {...open} />, document.body)
 }

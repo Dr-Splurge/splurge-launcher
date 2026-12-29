@@ -83,7 +83,7 @@
 | G79 | Settings saved note after changes | useSettings saved | settings, Toast | [x] | [x] |
 | G80 | Collection menu with ticks and new | useCollections | CollectionMenu | [x] | [x] |
 | G81 | Screenshot viewer with arrows and Escape | none | Screenshots | [x] | [x] |
-| G82 | In-app file browser popup | window.api.listFolder | FileBrowser | [ ] | [ ] |
+| G82 | In-app file browser popup | window.api.listFolder | FileBrowser | [x] | [x] |
 | G83 | On-screen keyboard for text boxes | gamepad-keyboard event | OnScreenKeyboard | [x] | [x] |
 | G84 | A selects, B goes back | useGamepad | all screens | [x] | [x] |
 | G85 | X favorite, Y search, bumpers tabs | useGamepad, core/nav | all screens | [x] | [x] |
@@ -92,7 +92,7 @@
 | P2 | Tool buttons with order and More | usePortsBar buttons | Frame | [x] | [x] |
 | P3 | Downloads badge counts jobs and updates | usePortsBar badge | Frame | [x] | [x] |
 | P4 | Optional labels beside tool buttons | usePortsBar buttons | Frame | [x] | [x] |
-| P5 | Music play, pause and next | useMusic | MusicControls | [ ] | [ ] |
+| P5 | Music play, pause and next | useMusic | MusicControls | [x] | [x] |
 | P6 | TV button and F11 key | enterTv | Frame | [x] | [x] |
 | P7 | Back to Games button or switch | core/nav side | Frame | [x] | [x] |
 | P8 | Notice banner with details and dismiss | onRecomps notice | NoticeBanner | [x] | [x] |
@@ -166,8 +166,8 @@
 | P76 | Guided game file popup | gameFiles | GameFiles | [x] offline: call checked | [x] offline: call checked |
 | P77 | Artwork popup with crop and search | artwork | Artwork | [x] offline: call checked | [x] offline: call checked |
 | P78 | Button capture, file browser, rename popups | captureButton, setChooser | PadCapture, Browser | [x] offline: call checked | [x] offline: call checked |
-| W1 | Welcome: apps folder and game folders | welcome | Welcome | [ ] | [ ] |
-| W2 | Welcome: update timing and library look | welcome, setUi | Welcome | [ ] | [ ] |
+| W1 | Welcome: apps folder and game folders | welcome | Welcome | [x] | [x] |
+| W2 | Welcome: update timing and library look | welcome, setUi | Welcome | [x] | [x] |
 | T1 | Full screen in TV mode, restored after | useTvTabs fullscreen | TvApp | [x] | [x] |
 | T2 | Enter and leave TV mode ways | enterTv/leaveTv/startTv | Frame, TvApp | [x] | [x] |
 | T3 | TV tab strip with console tabs | useTvTabs tabs | TvApp | [x] | [x] |

@@ -2,7 +2,8 @@
 // Audits every screen of the built app on a seeded, offline, throwaway profile. Exit 1 on failures.
 // By design, so not failures: keyboard Escape never goes back (it only closes popups and menus); Home has nowhere to go
 // back to and TV home answers B with its menu; text over a picture, a reach search that ran out of time and offline
-// network errors are only listed to check by eye.
+// network errors are only listed to check by eye. Controls beside a search box (TAB_ONLY) are reached from it by Tab or
+// the pad: keyboard left/right stay in the box to move the cursor.
 import fs from 'node:fs'
 import path from 'node:path'
 import { start, tempProfile, sleep, SCRATCH } from './app.mjs'
@@ -13,6 +14,11 @@ const look = opt('look')
 const sizes = (opt('sizes') || '1280x800,1440x900,1920x1080').split(',')
 const shots = opt('shots') && path.resolve(opt('shots'))
 if (shots) fs.mkdirSync(shots, { recursive: true })
+const TAB_ONLY = {
+  '/recomps/library': ['Sort', 'Reverse the order', 'Filters'],
+  '/recomps/discover': ['Sort', 'Filters (1)', 'Show games', 'All apps'],
+  '/recomps/tv/discover': ['All consoles · Newest'],
+}
 const WORKERS = 4
 const started = Date.now()
 
@@ -138,8 +144,8 @@ function audit(minFont) {
 
 /* State of the focused element after a real arrow press. */
 async function focusState() {
-  // Wait for smooth scrolling to stop: the element must hold still for a few frames (1 s at most).
-  for (let last = '', still = 0, until = Date.now() + 1000; still < 3 && Date.now() < until;) {
+  // Wait for smooth scrolling to stop: the element must hold still for a few frames (3 s at most: back to the top of a long list takes more than 1 s).
+  for (let last = '', still = 0, until = Date.now() + 3000; still < 3 && Date.now() < until;) {
     await new Promise(r => setTimeout(r, 40));
     const b = document.activeElement?.getBoundingClientRect(), now = b ? b.x + ',' + b.y : '';
     still = now === last ? still + 1 : 0;
@@ -216,7 +222,7 @@ async function check(app, size, route) {
     for (const p of await app.run(`(${focusState})()`)) bad.add(p)
   }
   for (const p of bad) add('focus', p)
-  const unreached = await app.run(`(${reach})()`)
+  const unreached = (await app.run(`(${reach})()`))?.filter(n => !TAB_ONLY[route]?.includes(n))
   if (!unreached) add('reach-incomplete', route, true)
   else if (unreached.length) add('unreachable', `${unreached.length}: ${unreached.slice(0, 4).join(', ')}`)
 

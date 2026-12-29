@@ -22,7 +22,7 @@ html.tv .tv-pad { padding: 1rem .75rem; }
 html.tv .tv-h2 { padding: .2rem .75rem 0; font-size: 1.6rem; font-weight: 800; line-height: 1.25; }
 html.tv .tv-soft { color: var(--tv-soft); }
 html.tv .tv-label { font-weight: 800; }
-html.tv .tv-track { display: flex; align-items: flex-start; padding: .6rem .75rem; overflow-x: auto; overflow-y: hidden; }
+html.tv .tv-track { display: flex; align-items: flex-start; padding: .6rem .75rem; scroll-padding-inline: .75rem; overflow-x: auto; overflow-y: hidden; }
 html.tv .tv-shelf { min-height: 22rem; }
 html.tv .tv-gridpad { padding-inline: .75rem; }
 html.tv .tv-grid { display: grid; justify-content: center; }
