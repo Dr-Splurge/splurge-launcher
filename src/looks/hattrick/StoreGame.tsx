@@ -32,7 +32,7 @@ function View() {
   const ref = { title: game.title, cover_url: coverUrl, unified_id: game.id }
   const sites = game.sources.map(s => s.site)
   const about = () => loadingMeta || meta || description || genres.length
-    ? <AboutGame meta={meta} description={description} genres={genres} loading={loadingMeta} />
+    ? <AboutGame meta={meta} description={description} size={game.size} genres={genres} loading={loadingMeta} />
     : <p>Nothing is known about this game yet.</p>
   const doors: Door[] = [
     { id: 'about', label: 'About', note: genres[0] || 'Details and scores', icon: 'info', body: about },

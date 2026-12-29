@@ -134,7 +134,7 @@ function CollectionList() {
         <div className="dl-cards">
           {collections.map(c => (
             <button key={c.id} type="button" title={c.name} onClick={() => navigate(`/collections?id=${c.id}`)}>
-              <span className="dl-stack">{c.games.slice(0, 4).map(g => <Thumb key={g.title} title={g.title} url={g.cover_url} />)}</span>
+              <span className="dl-stack">{c.games.slice(0, 5).map(g => <Thumb key={g.title} title={g.title} url={g.cover_url} />)}{c.games.length > 5 && <span className="dl-over">+{c.games.length - 5}</span>}</span>
               <span className="dl-card-name"><span className="dl-dot" style={{ '--dot': c.color } as CSSProperties} /><b>{c.name}</b></span>
               <span>{c.games.length} {c.games.length === 1 ? 'game' : 'games'}</span>
             </button>

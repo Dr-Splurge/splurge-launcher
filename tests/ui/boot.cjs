@@ -47,6 +47,30 @@ if (process.env.UI_OFFLINE === '1') {
   }
 }
 
+// Every call the window makes is logged to calls.jsonl. A test answers one itself by naming its channel in fakes.json
+// ({__delay, value} is slow, {__error} fails), and sends the app's own events by writing push.json.
+const { ipcMain, BrowserWindow } = require('electron')
+const note = (channel, args) => fs.appendFileSync(path.join(root, 'calls.jsonl'), JSON.stringify([channel, args]) + '\n')
+const read = name => { try { return JSON.parse(fs.readFileSync(path.join(root, name), 'utf8')) } catch { return null } }
+const handle = ipcMain.handle.bind(ipcMain)
+ipcMain.handle = (channel, fn) => handle(channel, async (e, ...args) => {
+  note(channel, args)
+  const fakes = read('fakes.json')
+  if (!fakes || !(channel in fakes)) return fn(e, ...args)
+  const f = fakes[channel]
+  if (f?.__delay !== undefined) await new Promise(r => setTimeout(r, f.__delay))
+  if (f?.__error) throw new Error(f.__error)
+  return f?.__delay !== undefined ? f.value : f
+})
+const listen = ipcMain.on.bind(ipcMain)
+ipcMain.on = (channel, fn) => listen(channel, (e, ...args) => { note(channel, args); if (!(read('fakes.json') || {})[channel]) fn(e, ...args) })
+setInterval(() => {
+  const list = read('push.json')
+  if (!list) return
+  fs.rmSync(path.join(root, 'push.json'))
+  for (const [channel, ...args] of list) BrowserWindow.getAllWindows()[0]?.webContents.send(channel, ...args)
+}, 100)
+
 // Off the screen, out of the taskbar, never full screen.
 app.on('browser-window-created', (_, w) => {
   w.setPosition(-4000, 0)

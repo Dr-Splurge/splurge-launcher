@@ -33,7 +33,7 @@ export function useModOverview() {
   const totalUpdates = Object.values(updates ?? {}).reduce((a, b) => a + b, 0)
 
   return {
-    loading: !data, error, modded, ready, mineCount: mine.length, hasKey, updates, totalUpdates, checking, checkAll,
+    loading: !data && !error, error, modded, ready, mineCount: mine.length, hasKey, updates, totalUpdates, checking, checkAll,
     popular: { find, setFind, all, showAll: () => setAll(true), matches: popular, shown: shownPopular, total: data?.popular.length ?? 0, searching: !!q },
   }
 }

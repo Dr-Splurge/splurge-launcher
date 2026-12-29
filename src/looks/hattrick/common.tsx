@@ -25,7 +25,7 @@ export function Art({ title, cover, shape }: { title: string; cover: string | nu
   return <Cover title={title} src={src} onError={failed} shape={shape} />
 }
 
-type Props = { title: string; cover: string | null; sub?: ReactNode; fav: boolean; onFav: () => void; onOpen: () => void }
+type Props = { title: string; cover: string | null; sub?: ReactNode; fav: boolean; onFav: () => void; onOpen: () => void; onSelect?: () => void }
 export const GameCard = ({ title, cover, ...rest }: Props) => <CoverTile title={title} cover={<Art title={title} cover={cover} />} {...rest} />
 
 export const Loading = ({ n = 14 }: { n?: number }) => (

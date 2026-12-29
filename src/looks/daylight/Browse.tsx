@@ -90,11 +90,13 @@ function All({ cats }: { cats: Cats }) {
   const all = useAllGames()
   const sitesShown = sites ?? !all.total
   const { features: feat, want, toggleWant, genre, crawling } = all
+  const navigate = useNavigate()
   const count = genre || all.shown.length !== all.total ? `${all.shown.length} games` : `${all.total} games from every site`
   return (
     <div className="dl-page">
       <Head title={genre ? `${all.genreLabel || 'Category'} games` : 'All Games'}
-        note={`${count}${genre === 'other' ? ' · Other categories' : ''}${crawling.length ? ` · still collecting from ${crawling.map(s => s.site).join(', ')}…` : ''}`}><JumpSearch /></Head>
+        note={<>{count}{genre === 'other' && <> · <Button kind="quiet" size="small" onClick={() => navigate('/categories')}>Other categories</Button></>}
+          {crawling.length > 0 && ` · still collecting from ${crawling.map(s => s.site).join(', ')}…`}</>}><JumpSearch /></Head>
       <Sentence cats={cats} genre={genre} site={all.site} sites={all.status.map(s => [s.site, `${s.site} (${s.count})`])} sort="all" setSite={all.setSite}>
         {feat && <Choice label="with" value="" set={k => k && toggleWant(k)}
           options={[['', want.length ? 'and also…' : 'any features'], ...feat.features.filter(f => !want.includes(f.key)).map(f => [f.key, f.label + (feat.ready.includes(f.key) ? '' : ' (loading…)')] as [string, string])]} />}

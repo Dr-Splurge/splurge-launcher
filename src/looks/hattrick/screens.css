@@ -10,6 +10,9 @@ html[data-look='hattrick'][data-theme] {
   .ht-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
   .ht-head > h2 { min-width: 0; overflow-wrap: anywhere; }
   .ht-grow { flex: 1; }
+  .ht-feature { display: flex; gap: 20px; align-items: flex-end; }
+  .ht-feature > .ui-cover { width: 130px; flex: none; }
+  .ht-feature > div { min-width: 0; }
   .ht-wait { display: flex; align-items: center; gap: 8px; }
   .ht-error { padding: 6px 14px; border-radius: 20px; background: var(--brand-ink); color: var(--pink); font-weight: 800; }
   .ht-close { align-self: center; margin-top: 14px; }

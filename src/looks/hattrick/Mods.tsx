@@ -37,7 +37,8 @@ export function Mods() {
           <div className="ht-side" role="group" aria-label="Games">
             {modded.length > 0 && <h3>Your modded games</h3>}
             {modded.map(g => pick(g, `${g.on} of ${g.mods} on${updates?.[g.id] ? `, ${updates[g.id]} update${updates[g.id] > 1 ? 's' : ''}` : ''}`))}
-            {ready.length > 0 && <h3>Ready to mod</h3>}
+            <h3>Ready to mod</h3>
+            {!ready.length && <p className="ht-note">{mineCount ? 'None of your other installed games were found on the mod sites.' : 'Install a game first; ones with mods show up here.'} If a game is listed under a different name, open it and pick it under "Thunderstore game".</p>}
             {ready.map(g => pick(g, [g.community && 'Thunderstore', g.nexus && 'Nexus Mods'].filter(Boolean).join(', ')))}
             <Button icon="search" onClick={() => setPicked('popular')}>Find popular games</Button>
           </div>
@@ -59,10 +60,11 @@ export function Mods() {
                       <span className="ui-tile-title">{p.name}</span>
                       <span className="ui-tile-sub">{p.owned ? 'In your library' : `${fmt(p.mods)} mods, ${fmt(p.downloads)} downloads`}</span>
                     </button>
-                    {(p.wiki || p.discord) && <span>
+                    <span>
+                      <Button size="small" onClick={() => window.api.openModPage(p.page)}>Mods site</Button>
                       {p.wiki && <Button size="small" onClick={() => window.api.openModPage(p.wiki!)}>Wiki</Button>}
                       {p.discord && <Button size="small" onClick={() => window.api.openModPage(p.discord!)}>Discord</Button>}
-                    </span>}
+                    </span>
                   </div>
                 ))}
               </div> : <Empty title="Nothing matches"><p>{popular.total ? 'No popular game has that name.' : 'The list could not be loaded.'}</p></Empty>}

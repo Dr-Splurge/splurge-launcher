@@ -164,6 +164,7 @@ html[data-look='daylight'] {
   .dl-stack { display: flex; width: 100%; min-height: 96px; }
   .dl-stack .ui-cover { width: 64px; height: 96px; aspect-ratio: auto; flex: none; }
   .dl-stack .ui-cover + .ui-cover { margin-left: -16px; box-shadow: -2px 0 0 var(--hover); }
+  .dl-over { align-self: flex-end; padding-left: 8px; font-size: var(--small); }
   .dl-card-name { display: flex; align-items: center; gap: 8px; max-width: 100%; }
   .dl-card-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

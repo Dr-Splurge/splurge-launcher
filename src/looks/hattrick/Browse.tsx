@@ -8,13 +8,13 @@ import { useCategories } from '../../core/useCategories'
 import { useHome } from '../../core/useHome'
 import { BrowseFilters, SiteStatus } from '../../panels/games'
 import type { UnifiedGame } from '../../types'
-import { Fan, GameCard, Loading, Popup, useFlag } from './common'
+import { Art, Fan, GameCard, Loading, Popup, useFlag } from './common'
 
 type CardsFrom = { cover: (g: UnifiedGame) => string | null; isFav: (t: string) => boolean; open: (g: UnifiedGame) => void; toggleFav: (g: UnifiedGame) => void }
 const sites = (g: UnifiedGame) => g.sources.length > 1 ? `${g.sources.length} sources` : g.sources[0]?.site ?? ''
 
-const cards = (games: UnifiedGame[], from: CardsFrom, sub: (g: UnifiedGame, i: number) => string = sites) => games.map((g, i) => (
-  <GameCard key={g.id} title={g.title} cover={from.cover(g)} sub={sub(g, i)} fav={from.isFav(g.title)} onFav={() => from.toggleFav(g)} onOpen={() => from.open(g)} />
+const cards = (games: UnifiedGame[], from: CardsFrom, sub: (g: UnifiedGame, i: number) => string = sites, select?: (g: UnifiedGame) => void) => games.map((g, i) => (
+  <GameCard key={g.id} title={g.title} cover={from.cover(g)} sub={sub(g, i)} fav={from.isFav(g.title)} onFav={() => from.toggleFav(g)} onOpen={() => from.open(g)} onSelect={select && (() => select(g))} />
 ))
 const rank = (g: UnifiedGame, i: number) => `#${i + 1} · ${sites(g)}`
 
@@ -33,14 +33,14 @@ function Categories({ cats, open, fan, top }: ReturnType<typeof useCategories> &
   if (!cats) return <Loading n={8} />
   if (!cats.length) return <p>Getting the category lists… this takes a few minutes the first time.</p>
   return (
-    <nav className="ht-cats" aria-label="Categories" data-top={top || undefined}>
+    <div className="ht-cats" role="group" aria-label="Categories" data-top={top || undefined}>
       {(top ? cats.slice(0, 18) : cats).map((c, i) => (
         <button key={c.key} type="button" onClick={() => open(c.key)} data-big={i < 2 || undefined}>
           {i < 2 && fan && <Fan games={fan.slice(i * 3, i * 3 + 3)} />}
           <span><strong>{c.label}</strong> <span>{c.count.toLocaleString()}</span></span>
         </button>
       ))}
-    </nav>
+    </div>
   )
 }
 
@@ -54,6 +54,7 @@ function Front() {
   const categories = useCategories()
   const { query, setQuery, run, games, searched, loading, failed } = search
   const popular = trending.games ?? []
+  const { hero, select } = home
   // Clearing the box brings the front of Browse back.
   const results = searched && query.trim() !== ''
 
@@ -67,6 +68,8 @@ function Front() {
         <Button kind="quiet" onClick={() => navigate('/categories')}>All categories</Button>
       </div>
 
+      {!searched && <p className="ht-note">With a controller, select the box and press A to type.</p>}
+
       {loading ? <><p role="status">Searching every site…</p><Loading /></>
         : results ? (games.length ? <>
           <h2>{games.length.toLocaleString()} {games.length === 1 ? 'game' : 'games'} found</h2>
@@ -76,15 +79,26 @@ function Front() {
           : <Empty title="Nothing matches"><p>No results found for "{query}"</p></Empty>)
         : <>
           <Categories {...categories} top fan={popular.slice(0, 6).map(g => ({ title: g.title, cover: trending.cover(g) }))} />
+          {hero && (
+            <section className="ht-feature" aria-label="Featured game">
+              <Art key={hero.id} title={hero.title} cover={home.cover(hero)} shape="box" />
+              <div>
+                <p>{home.featured ? 'Selected' : 'Featured'}</p>
+                <h2 title={hero.title}>{hero.title}</h2>
+                <p>Available from {hero.sources.map(s => s.site).join(', ')}</p>
+                <Button kind="main" onClick={() => home.open(hero)}>View Game</Button>
+              </div>
+            </section>
+          )}
           <div className="ht-head"><h2 className="ht-grow">Popular right now</h2><Button size="small" kind="quiet" onClick={() => navigate('/trending')}>See all</Button></div>
           {!trending.games ? <Loading n={8} />
-            : popular.length ? <div className="ht-grid grid">{cards(popular.slice(0, 16), trending, rank)}</div>
+            : popular.length ? <div className="ht-grid grid">{cards(popular.slice(0, 16), trending, rank, select)}</div>
             : <p>Couldn't reach Steam's best-seller list right now.</p>}
           {home.empty && !home.loading
             ? <Failed message="Couldn't load any games. Check your internet connection and try again." retry={home.reload} />
             : home.empty ? <><p role="status">Loading games from all sites…</p><Loading n={8} /></> : <>
-              {home.newGames.length > 0 && <Shelf title="New Releases" onSeeAll={() => navigate('/all')}>{cards(home.newGames, home)}</Shelf>}
-              {home.shelves.map(s => <Shelf key={s.key} title={`${s.title} on ${s.site}`} onSeeAll={() => navigate(`/all?site=${encodeURIComponent(s.site)}`)}>{cards(s.games, home)}</Shelf>)}
+              {home.newGames.length > 0 && <Shelf title="New Releases" onSeeAll={() => navigate('/all')}>{cards(home.newGames, home, sites, select)}</Shelf>}
+              {home.shelves.map(s => <Shelf key={s.key} title={`${s.title} on ${s.site}`} onSeeAll={() => navigate(`/all?site=${encodeURIComponent(s.site)}`)}>{cards(s.games, home, sites, select)}</Shelf>)}
             </>}
         </>}
     </div>

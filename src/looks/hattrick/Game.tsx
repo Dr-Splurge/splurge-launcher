@@ -95,6 +95,7 @@ function View({ id }: { id: string | undefined }) {
         { id: 'files', label: 'Files', note: 'Folder and settings', icon: 'folder', body: () => <>
           <h2>Files</h2>
           {game.install_path && <p className="ht-path">Installed in {game.install_path}</p>}
+          {game.exe_path && <p className="ht-path">Executable: {game.exe_path}</p>}
           <div className="ht-acts">
             {game.install_path && <Button size="small" icon="folder" onClick={openFiles}>Open folder</Button>}
             {game.exe_path && <Button size="small" icon="file" onClick={togglePicker}>Change program</Button>}
