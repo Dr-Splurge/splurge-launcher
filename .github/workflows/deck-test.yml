@@ -6,6 +6,35 @@ on:
 permissions:
   contents: read
 jobs:
+  # The single file is made on Windows, as for a release, then opened on Linux.
+  make-appimage:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: mkdir seed; npx vite build
+      - run: npx electron-builder --linux --publish never --config.directories.output=release-linux
+      - run: node scripts/pack-linux.js release-linux
+      - uses: actions/upload-artifact@v4
+        with: { name: appimage, path: release-linux/*.AppImage, retention-days: 1, compression-level: 0 }
+  open-appimage:
+    needs: make-appimage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: appimage, path: /tmp/appimage }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick x11-apps zenity
+      - run: sudo unshare -n bash -c 'ip link set lo up && exec sudo -u runner --preserve-env=PATH env HOME=/home/runner PATH="$PATH" xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session bash .github/deck-test/appimage.sh'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: appimage-results, path: /tmp/results }
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
