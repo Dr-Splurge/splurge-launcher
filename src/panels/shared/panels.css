@@ -1,0 +1,19 @@
+.p-dot { background: var(--dot, var(--line)); }
+.p-dot[data-on] { background: var(--good); }
+
+/* The looks size chips as pills; these cards grow to hold their picture. */
+.p-look-card.p-look-card { height: auto !important; padding: .5rem !important; border-radius: 12px !important; }
+
+/* The two pictures in the Look choice. They show the other look too, so they can't use its tokens. */
+.p-look-picture { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 14% 1fr 18%; gap: 5%; width: 12rem; height: 7rem; padding: .5rem; border-radius: 8px; }
+.p-look-picture i:first-child { grid-column: 1 / -1; }
+.p-look-picture[data-picture='dark'] { background: #171026; }
+.p-look-picture[data-picture='dark'] i { background: #2B2046; border-radius: 3px; }
+.p-look-picture[data-picture='dark'] i:nth-child(6) { background: #7C3AED; }
+.p-look-picture[data-picture='light'] { background: #F6F4FB; }
+.p-look-picture[data-picture='light'] i { background: #DAD4E8; border-radius: 3px; }
+.p-look-picture[data-picture='light'] i:nth-child(6) { background: #6B21D8; }
+.p-look-picture[data-picture='hattrick'] { background: #5B1BD0; }
+.p-look-picture[data-picture='hattrick'] i { background: #FFDF3D; border-radius: 999px; }
+.p-look-picture[data-picture='hattrick'] i:nth-child(2n) { background: #FF8AC4; border-radius: 10px; }
+.p-look-picture[data-picture='hattrick'] i:nth-child(6) { background: #7FF0C5; }
