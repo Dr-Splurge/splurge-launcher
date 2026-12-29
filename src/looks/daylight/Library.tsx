@@ -62,7 +62,7 @@ function Split({ route }: { route: string | null }) {
 
   return (
     <div className="dl-split">
-      <div className="dl-list-col">
+      <div className="dl-list-col" data-sort={lib.sort.by}>
         <div className="dl-list-head">
           <div className="dl-top">
             <h1 title={col.collection?.name}>{col.collection?.name || (view === 'favorites' && route ? 'Favorites' : 'Library')}</h1>
@@ -92,8 +92,8 @@ function Split({ route }: { route: string | null }) {
                     aria-current={keyOf(i) === sel || undefined} data-autofocus={keyOf(i) === sel || undefined} onClick={() => pick(i)}>
                     <Thumb title={i.title} url={cover(i)} className="dl-thumb" />
                     <span className="dl-what"><b>{i.title}</b><span>{g ? (g.exe_path ? g.source_site || 'Added by you' : 'Not set up') : 'Not installed'}</span></span>
-                    <span>{ago(g?.last_played)}</span>
-                    <span>{ago(g?.added_at || i.added)}</span>
+                    <span className="dl-played">{ago(g?.last_played)}</span>
+                    <span className="dl-added">{ago(g?.added_at || i.added)}</span>
                   </RowButton>
                 )
               })}

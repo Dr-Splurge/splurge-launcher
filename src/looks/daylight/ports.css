@@ -1,0 +1,75 @@
+/* Ports screens; the games helpers in screens.css (.dl-*) do most of it. */
+html[data-look='daylight'] {
+  .ui-button.\!text-xs, p.mt-10, p.mt-10 button { font-size: var(--small) !important; }
+  p.mt-10 button { min-height: 32px; }
+  .dp-link { min-height: 32px !important; }
+  .dp-inline, .dp-tools, .dp-chips, .dp-bulk, .dp-banner, .dp-back { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dp-tools, .dp-chips { margin: 8px 0; }
+  .dp-tools > .ui-field { flex: 1 1 200px; }
+  .dl-cross > nav > .ui-field { display: flex; width: auto; min-width: 0; margin: 0 0 8px; }
+  .dl-cross > nav > .ui-field input { min-width: 0; width: 100%; }
+  .dp-back { margin-bottom: 8px; }
+  .dp-back span { margin-left: auto; font-size: var(--small); color: var(--soft); }
+  .dp-panel { padding: 12px; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--pane); }
+  .dp-notes { max-height: 240px; overflow-y: auto; }
+  .dp-banner { padding: 8px 12px; margin: 8px 0; border-radius: 8px; background: var(--wash); }
+  .dp-playlist { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+  .dp-playlist h2 { overflow-wrap: anywhere; }
+  .dp-bulk { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 8px 12px; background: var(--pane); border: 1px solid var(--accent); border-radius: 8px; }
+  .dp-bulk b { flex: 1; }
+  .p-card .ui-tile-title, .p-card .ui-tile-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+  .p-card .ui-button[data-kind] { min-width: 0; padding: 0 4px; }
+  .p-card .flex.gap-1 { flex-wrap: wrap; }
+  .p-card .flex.gap-1 > .ui-button { flex: 1 1 100%; }
+  .p-row .ui-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .p-card .ui-tile-art .ui-badge { background: var(--pane); padding: 0 6px; }
+  .dp-side { display: flex; align-items: flex-start; gap: 16px; }
+  .dp-side > div:last-child { flex: 1; min-width: 0; }
+  .dp-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .2; z-index: -1; pointer-events: none; }
+  .dp-grid { display: grid; align-items: start; }
+  .dp-row { display: flex; align-items: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .dp-row > .p-card { width: 176px; flex: none; }
+  .dp-more { display: flex; justify-content: center; margin-top: 16px; }
+  .dp-shelf { margin-top: 24px; min-height: 22rem; }
+
+  .dp-slide { position: relative; display: flex; align-items: flex-end; min-height: 260px; margin-bottom: 8px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--pane); }
+  .dp-slide > img { position: absolute; inset: 0 0 0 40%; width: 60%; height: 100%; object-fit: cover; }
+  .dp-slide > div:last-child { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 40%; min-width: 320px; padding: 20px 24px; }
+  .dp-slide h2 { font-size: 30px; line-height: 1.15; overflow-wrap: anywhere; }
+  .dp-slide p { margin: 0; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .dp-continue { min-height: 200px; margin-bottom: 16px; }
+  .dp-dot { width: 10px; height: 10px; min-height: 0; padding: 0; border: 0; border-radius: 5px; background: var(--line); }
+  .dp-dot[aria-current='true'] { width: 22px; background: var(--accent); }
+
+  .dp-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 8px 0 16px; }
+  .dp-games button { display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 8px; }
+  .dp-games button > span { display: flex; flex-direction: column; min-width: 0; }
+  .dp-games button span span, .dp-game span { font-size: var(--small); color: var(--soft); }
+  .dp-mini { width: 44px; height: 64px; flex: none; border-radius: 4px; }
+  .dp-game { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 8px; }
+  .dp-gameart { width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; }
+
+  .dp-hero { position: relative; height: clamp(120px, 22vh, 260px); overflow: hidden; border-radius: 8px; background: var(--pane); }
+  .dp-hero > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+  .dp-logo { position: absolute; right: 16px; top: 16px; max-height: 80px; max-width: 220px; }
+  .dp-head { display: flex; align-items: flex-start; gap: 16px; margin: 16px 0 8px; }
+  .dp-head > div:not(.dp-box, .dp-avatar) { flex: 1; min-width: 0; }
+  .dp-head h1 { overflow-wrap: anywhere; }
+  .dp-head p { margin: 4px 0 8px; color: var(--soft); }
+  .dp-box { width: 96px; height: 144px; flex: none; border-radius: 6px; }
+  .dp-avatar { width: 80px; height: 80px; flex: none; border-radius: 40px; }
+  .dp-dev { flex-wrap: wrap; }
+  .dp-link { padding: 0; min-height: 0; border: 0; background: none; font: inherit; color: var(--accent-text); text-decoration: underline; }
+  .dp-desc { max-width: 72ch; margin: 8px 0; white-space: pre-line; }
+  .dp-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 32px; margin: 8px 0 24px; }
+  .dp-body aside { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .dp-body aside > div > span, .dp-facts dt { display: block; font-size: var(--small); color: var(--soft); }
+  .dp-body aside b, .dp-facts dd { display: block; margin: 0; font-weight: var(--bold); overflow-wrap: anywhere; }
+  .dp-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .dp-port[data-embedded] .dp-hero { height: clamp(132px, 20vh, 220px); }
+  .dp-port[data-embedded] .dp-body { grid-template-columns: minmax(0, 1fr); }
+}
+/* ListRow writes aria-current="false", which the shared [aria-current] row rule reads as selected. */
+html[data-look='daylight'] .p-row[aria-current='false']:not([data-state~='selected']) { background: var(--row-bg); color: var(--ink); --soft: inherit; }
+/* The catalog credit is written for dark pages only; too faint on the light one. */
+html[data-look='daylight'] p.mt-10, html[data-look='daylight'] p.mt-10 button { color: var(--soft) !important; }

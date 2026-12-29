@@ -63,6 +63,15 @@ html[data-look='daylight'] {
   .dl-row[aria-current] b { color: var(--accent-text); }
   .dl-fav { display: none; color: var(--accent-text); }
   .dl-fav[data-on] { display: block; position: absolute; right: 2px; top: 4px; font-size: .75rem; }
+  /* Narrow list: one date column (the one you sort by), so names get the room and wrap. */
+  .dl-list-col { container-type: inline-size; }
+  .dl-row b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; }
+  @container (max-width: 520px) {
+    .dl-row { grid-template-columns: 36px minmax(0, 1fr) 84px; }
+    .dl-cols { grid-template-columns: 36px minmax(0, 1fr) auto auto; }
+    .dl-row > .dl-added, .dl-list-col[data-sort='added'] .dl-row > .dl-played { display: none; }
+    .dl-list-col[data-sort='added'] .dl-row > .dl-added { display: inline; }
+  }
   .dl-pane { min-height: 0; overflow-y: auto; background: var(--pane); border-left: 1px solid var(--line); border-top: 1px solid var(--line); border-top-left-radius: 10px; }
   .dl-pane > .ui-empty { margin-top: 22vh; }
   .dl-unlist { margin: 16px 0 0 48px; }

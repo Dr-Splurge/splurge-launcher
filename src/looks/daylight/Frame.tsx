@@ -54,7 +54,7 @@ function Side() {
       <div className="dl-brand"><img src={logo} alt="" /><span>Splurge Launcher</span></div>
       <div className="dl-mode">
         <button type="button" aria-pressed={!ports} onClick={() => ports && navigate('/')}>Games</button>
-        <button type="button" aria-pressed={ports} onClick={() => !ports && navigate('/recomps')}>Recomps and Ports</button>
+        <button type="button" aria-pressed={ports} onClick={() => !ports && navigate('/recomps/library')}>Recomps and Ports</button>
       </div>
       {places.filter(p => p.id !== 'settings').map(link)}
       {ports ? (
