@@ -4,8 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Splurge Launcher</title>
+    <!-- Not inline: the page's content security policy only runs script files. -->
+    <script src="/first-paint.js"></script>
   </head>
-  <body class="bg-surface-dark text-white">
+  <body class="text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

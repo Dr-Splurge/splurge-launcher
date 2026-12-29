@@ -5,7 +5,8 @@ const fields = 'button:not([disabled]), input:not([disabled]), select:not([disab
 
 type DialogProps = { children: ReactNode; wide?: boolean; onClose: () => void; menu?: boolean; style?: CSSProperties; label?: string }
 
-// The backdrop traps the pad and Tab. A popup that changes step keeps the focus inside.
+// The backdrop traps the pad and Tab. A popup that changes step keeps the focus inside,
+// and so does a click on its text or blank space: the box itself takes the focus.
 export function Dialog({ children, wide, onClose, menu, style, label }: DialogProps) {
   const box = useRef<HTMLDivElement>(null)
   const first = () => (box.current?.querySelector<HTMLElement>('[data-autofocus]') ?? box.current?.querySelector<HTMLElement>(fields))?.focus()
@@ -20,12 +21,12 @@ export function Dialog({ children, wide, onClose, menu, style, label }: DialogPr
       onKeyDown={e => {
         if (e.key === 'Escape') { e.stopPropagation(); onClose() }
         if (e.key !== 'Tab') return
-        const items = [...box.current!.querySelectorAll<HTMLElement>(fields)]
+        const items = [...box.current!.querySelectorAll<HTMLElement>(fields)].filter(el => el.checkVisibility()) // a look may hide some
         const edge = e.shiftKey ? items[0] : items[items.length - 1]
-        if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? items[items.length - 1] : items[0])?.focus() }
+        if (!items.length || document.activeElement === edge || (e.shiftKey && document.activeElement === box.current)) { e.preventDefault(); (e.shiftKey ? items[items.length - 1] : items[0])?.focus() }
       }}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={label} data-wide={wide || undefined} style={style} className="ui-dialog">
+      <div ref={box} role="dialog" aria-modal="true" aria-label={label} data-wide={wide || undefined} style={style} tabIndex={-1} className="ui-dialog !outline-none ![box-shadow:var(--shadow)]">
         {children}
       </div>
     </div>

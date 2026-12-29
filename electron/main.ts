@@ -55,6 +55,7 @@ function createWindow() {
     frame: false,
     fullscreen: onDeck, // the Deck runs it full screen, with an Exit button in place of the window buttons
     backgroundColor: '#171026',
+    show: onDeck, // elsewhere it appears once the page has painted in the chosen look
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       additionalArguments: onDeck ? ['--deck'] : [],
@@ -63,6 +64,16 @@ function createWindow() {
       sandbox: true,
     },
   })
+  if (!onDeck) {
+    const win = mainWindow
+    const reveal = () => win.show()
+    const fallback = setTimeout(reveal, 3000) // a page that never paints still gets its window
+    win.once('ready-to-show', reveal)
+    // Shown once by any route: don't bring it back after it is hidden or minimised.
+    const done = () => { clearTimeout(fallback); win.removeListener('ready-to-show', reveal) }
+    win.once('show', done)
+    win.once('closed', done)
+  }
   // This window can start programs, so it only ever shows the app's own page.
   mainWindow.webContents.on('will-navigate', e => e.preventDefault())
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

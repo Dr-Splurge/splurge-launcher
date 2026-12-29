@@ -1,7 +1,6 @@
-// Which screen a path shows. A look provides screens by id; a Ports screen it lacks shows the old page inside its Frame.
-import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { matchPath } from 'react-router-dom'
-import { useLook, type Look } from './look'
+// Which screen a path shows. A look provides screens by id.
+import type { ComponentType } from 'react'
+import { loaded, useLook } from './look'
 
 export type ScreenId =
   | 'home' | 'library' | 'game' | 'storeGame' | 'browse' | 'mods' | 'downloads' | 'settings'
@@ -13,21 +12,10 @@ export type LookModule = {
   screens: Partial<Record<ScreenId, ComponentType>>
 }
 
-// Not React.lazy: the module in hand stays on screen until the next one is here, so nothing remounts to a blank.
-const loaders: Record<Look['look'], () => Promise<LookModule>> = { daylight: () => import('./daylight'), hattrick: () => import('./hattrick') }
-const loaded: Partial<Record<Look['look'], LookModule>> = {}
-export const loadLook = async (look: Look['look']) => (loaded[look] ??= await loaders[look]())
+// Not React.lazy: look.ts switches only once the module is here, so nothing remounts to a blank.
+export const useLookModule = () => loaded[useLook().look]
 
-export function useLookModule() {
-  const { look } = useLook()
-  const [, again] = useState(0)
-  const last = useRef(loaded[look])
-  useEffect(() => { if (!loaded[look]) loadLook(look).then(() => again(n => n + 1), e => console.error(e)) }, [look])
-  return (last.current = loaded[look] ?? last.current)
-}
-
-// Ports' Mods place has no old page.
-type Table = [path: string, id: ScreenId, old?: ComponentType][]
+type Table = [path: string, id: ScreenId][]
 export const gameRoutes: Table = [
   ['/', 'home'], ['/library', 'library'], ['/favorites', 'library'], ['/collections', 'library'],
   ['/game/:id', 'game'], ['/unified/:id', 'storeGame'],
@@ -41,14 +29,7 @@ export const portRoutes: Table = [
   ['/recomps/downloads', 'portDownloads'], ['/recomps/settings', 'portSettings'],
 ]
 
-export function Screen({ id, old }: { id: ScreenId; old?: ComponentType }) {
-  const S = useLookModule()?.screens[id] ?? old
+export function Screen({ id }: { id: ScreenId }) {
+  const S = useLookModule()?.screens[id]
   return S ? <S /> : null
-}
-
-// Old pages are drawn for a dark ground: the shell gives them theirs.
-export function useIsOld(path: string) {
-  const module = useLookModule()
-  const route = [...gameRoutes, ...portRoutes].find(r => matchPath(r[0], path))
-  return !!route?.[2] && !module?.screens[route[1]]
 }
