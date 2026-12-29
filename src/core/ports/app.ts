@@ -7,6 +7,7 @@ import { visible } from '../../recomps/discover'
 import { ago, aiName, bytes, osName, playtime, projectUrl as urlOf, thisOs, typeName, words } from '../../recomps/format'
 import { entryFor, getState, setUi, useStore } from '../../recomps/store'
 import { releaseTime } from '../../recomps/match'
+import { useBackdrop } from '../backdrop'
 import { useHero } from '../../panels/ports/Picture'
 import { hasMods } from '../../recomps/mods'
 import type { AppDetail, CatalogApp, Facets, Fetched, Page, PortSetting, Release } from '../../recomps/types'
@@ -61,6 +62,7 @@ export function useAppPage(slug: string) {
   const app = detail?.data.entry ?? library.find(e => e.app?.slug === slug)?.app
   const entry = entryFor(library, app ?? { catalogId: '', slug })
   const backdrop = useHero(entry, app)
+  useBackdrop('ports', backdrop)
   const installedKey = entry?.installed ? entry.key : ''
   useEffect(() => {
     setSize(0)

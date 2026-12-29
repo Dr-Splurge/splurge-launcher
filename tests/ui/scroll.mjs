@@ -17,7 +17,7 @@ for (let n = 0; n < +(opt('runs') || 3); n++) {
     await sleep(16)
   }
   const r = await app.run(`(()=>{const f=__f.sort((a,b)=>a-b);window.__f=null;const m=document.querySelector('main'),g=m.querySelector('.grid')
-    return{frames:f.length,avg:f.reduce((a,b)=>a+b,0)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1),over33:f.filter(x=>x>33).length,tiles:g.children.length,scrolledPx:Math.round(m.scrollTop),domNodes:document.getElementsByTagName('*').length}})()`)
+    return{behind:document.querySelectorAll('.ui-behind img').length,frames:f.length,avg:f.reduce((a,b)=>a+b,0)/f.length,p95:f[Math.floor(f.length*.95)],worst:f.at(-1),over33:f.filter(x=>x>33).length,tiles:g.children.length,scrolledPx:Math.round(m.scrollTop),domNodes:document.getElementsByTagName('*').length}})()`)
   await Promise.all(sent)
   r.heapMB = (await app.cdp('Runtime.getHeapUsage')).usedSize / 1048576
   for (const k in r) r[k] = Math.round(r[k] * 10) / 10

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Game } from '../types'
 import { cleanError } from './errors'
+import { useBackdrop } from './backdrop'
 
 export function useGamePage(id: string | undefined) {
   const navigate = useNavigate()
@@ -15,6 +16,7 @@ export function useGamePage(id: string | undefined) {
   const [installing, setInstalling] = useState(false)
   const [steamMsg, setSteamMsg] = useState('')
   const [browsing, setBrowsing] = useState(false)
+  useBackdrop('games', game?.cover_url)
   const linux = window.api?.platform === 'linux'
 
   const loadChoices = () => id && window.api.exeChoices(id).then(setChoices)

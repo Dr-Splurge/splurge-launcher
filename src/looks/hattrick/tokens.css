@@ -4,6 +4,7 @@
 html[data-look='hattrick'] {
   --violet: #5B1BD0; --plum: #7A1470; --brand-ink: #1D0A44; --lilac: #CDB2FF; --white: #FFFFFF; --lemon: #FFDF3D; --pink: #FF8AC4; --mint: #7FF0C5;
   --page: var(--violet);
+  --behind: .75; --behind-cap: #404040; --behind-mix: luminosity; --behind-mask: linear-gradient(#000, #0000 85%);
   /* The hat: progress, the wipe between pages, empty states and drawn covers. Nowhere else. */
   --stripes: repeating-linear-gradient(105deg, #FFDF3D 0 9px, #FFFFFF 9px 18px);
   --stripes-quiet: repeating-linear-gradient(105deg, #ffffff1f 0 14px, #0000 14px 34px);

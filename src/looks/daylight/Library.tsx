@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useBackdrop } from '../../core/backdrop'
 import { useCollection } from '../../core/useCollection'
 import { useLibrary } from '../../core/useLibrary'
 import { useCollections } from '../../hooks/useCollections'
@@ -45,6 +46,7 @@ function Split({ route }: { route: string | null }) {
   const open = (i: Item) => { const g = game(i); g ? navigate(`/game/${g.id}`) : lib.open(i) }
   const pick = (i: Item) => keyOf(i) === sel ? open(i) : setPicked(keyOf(i))
   const cover = (i: Item) => col.covers[i.title] || i.cover_url
+  useBackdrop('games', at && cover(at))
 
   const sortBy = (by: 'name' | 'lastPlayed' | 'added', label: string) => (
     <button type="button" aria-pressed={lib.sort.by === by} onClick={() => lib.sort.set(by, lib.sort.by === by ? (lib.sort.dir === 1 ? -1 : 1) : by === 'name' ? 1 : -1)}>

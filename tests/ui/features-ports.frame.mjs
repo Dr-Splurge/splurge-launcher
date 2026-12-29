@@ -249,7 +249,14 @@ export default [
     await d.click(/^Undo$/)
     await d.gone(/\bUndo\b/)
   }],
-  ['P10', async (d, { skip }) => skip('new looks may drop the art behind the page (the row says design may omit)')],
+  ['P10', async (d, { need }) => {
+    await d.go('/recomps/library')
+    await d.until(() => d.js(`return !!document.querySelector('.ui-behind img')?.naturalWidth`), 'no art behind the page')
+    const ports = await d.js(`return document.querySelector('.ui-behind img').src`)
+    await d.go('/library')
+    await new Promise(r => setTimeout(r, 500))
+    need(await d.js(`return document.querySelector('.ui-behind img')?.src`) !== ports, 'the port art stayed in Games')
+  }],
   // The four faults known before this run (the first is P4).
   ['F2', async (d, { need }) => {
     d.fake({ 'recomps:settings': { ...await d.js(`return window.recomps.call('settings')`), setupDone: false }, 'recomps:setSettings': null })

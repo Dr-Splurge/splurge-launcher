@@ -14,6 +14,8 @@ html[data-look='daylight'] {
   --toast: #352956; --toast-ink: #F5F1FD; --main-filter: none;
   --img-edge: inset 0 0 0 1px rgba(245, 241, 253, .12); --img-dim: brightness(.92);
 
+  --behind: .55; --behind-cap: #6E6E6E; --behind-mix: darken;
+
   --side: #1F1042; --side-ink: #F5F1FD; --side-soft: #C3B2EC; --side-hover: #2C1A57; --side-press: #180B36; --side-selected: #452B88;
   --side-line: #3C2A6C; --side-control-line: #8E78CC; --side-edge: #8E78CC; --side-focus: #F5F1FD; --side-fill: #C4A8FF;
   --side-switch: #452B88; --side-switch-ink: #FFFFFF;
@@ -30,6 +32,8 @@ html[data-look='daylight'][data-theme='light'] {
   --scrim: rgba(28, 21, 51, .45); --shadow: 0 12px 32px rgba(28, 21, 51, .18);
   --toast: #1C1533; --toast-ink: #F6F4FB; --main-filter: brightness(1.1);
   --img-edge: none; --img-dim: none;
+
+  --behind: .5; --behind-cap: #D8D8D8; --behind-mix: luminosity;
 
   --side: #2A1158; --side-ink: #FFFFFF; --side-soft: #CDBBF7; --side-hover: #3A1C74; --side-press: #22094B; --side-selected: #5A2FB0;
   --side-line: #4C2E88; --side-control-line: #4C2E88; --side-edge: #9D86D4; --side-focus: #FFFFFF; --side-fill: #FFFFFF;

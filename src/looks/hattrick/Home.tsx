@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Icon, Progress } from '../../ui'
+import { useBackdrop } from '../../core/backdrop'
 import { useLibrary, type LibraryItem } from '../../core/useLibrary'
 import { useModOverview } from '../../core/useModOverview'
 import { useDownloads } from '../../core/useDownloads'
@@ -34,6 +35,7 @@ export function Home() {
   const mods = useModOverview()
   const { items: downloads } = useDownloads()
   const [hero, ...rest] = byRecency(items)
+  useBackdrop('games', hero?.cover_url)
   const next = rest.slice(0, 3)
   const [dice, setDice] = useState(0)
   const shape = useShape()

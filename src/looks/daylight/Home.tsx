@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
+import { useBackdrop } from '../../core/backdrop'
 import { useDownloads } from '../../core/useDownloads'
 import { useGamePage } from '../../core/useGamePage'
 import { useHome } from '../../core/useHome'
@@ -31,6 +32,7 @@ export function Home() {
   const [width, height] = useWindowSize()
 
   const last = lib.games.filter(g => g.exe_path && g.last_played).sort((a, b) => b.last_played!.localeCompare(a.last_played!))[0]
+  useBackdrop('games', last?.cover_url ?? (home.hero && home.cover(home.hero)))
   const wide = width >= 1600, coverW = wide ? 160 : 120
   const fit = Math.max(3, Math.floor((Math.min(width - 232, wide ? 1680 : 1120) - (wide ? 96 : 64) + 16) / (coverW + 16)))
   const recent = lib.games.filter(g => g !== last)

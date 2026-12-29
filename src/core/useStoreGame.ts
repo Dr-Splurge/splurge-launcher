@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { deduplicateLocal, titleKey } from '../utils/dedup'
 import type { UnifiedGame, GameSource, Game, Download, DownloadProgress, SearchResult } from '../types'
+import { useBackdrop } from './backdrop'
 import { fixCover } from './covers'
 import { cleanError } from './errors'
 
@@ -145,6 +146,7 @@ export function useStoreGame(state: UnifiedGame | null, title: string | null) {
     .filter(u => u !== coverUrl && !game?.sources.some(s => s.image_url === u))
   const screenshots: string[] = meta?.screenshots?.length ? meta.screenshots : siteShots
   const heroArt = meta?.background || screenshots[0] || coverUrl
+  useBackdrop('games', heroArt)
   const genres = meta?.genre ? meta.genre.split(', ') : game?.genres ?? []
 
   const openMirror = (i: number, url: string) => {

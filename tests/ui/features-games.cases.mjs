@@ -151,7 +151,17 @@ t('G6', async d => {
   await d.see(/Installed Cool Mod from the website/)
   await d.gone(/Installed Cool Mod from the website/, 11000)
 })
-t('G7', async (d, { skip }) => skip('new looks may drop the blurred backdrop (the row says so)'))
+t('G7', async (d, { need }) => {
+  await d.go('/library')
+  await d.see(/Lethal Company/)
+  if (!d.ht) await d.click(/^Grid view$/)
+  const pick = n => d.js(`const b=[...document.querySelectorAll('main button')].filter(b=>b.querySelector('.ui-cover img'))[${n}];b?.focus();return b?.querySelector('.ui-cover img').src`)
+  for (const n of [0, 1]) {
+    const src = await pick(n)
+    need(src, 'no cover to pick')
+    await d.until(() => d.js(`return document.querySelector('.ui-behind img')?.src===${JSON.stringify(src)}`), 'the picked cover is not behind the app')
+  }
+})
 t('G8', async (d, { need }) => {
   await d.go('/library')
   await d.see(/Lethal Company/)

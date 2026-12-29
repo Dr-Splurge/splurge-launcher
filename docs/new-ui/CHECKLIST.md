@@ -8,7 +8,7 @@
 | G4 | Clock, window buttons, Deck Exit, drag | window.api | Frame, ui WindowButtons | [x] | [x] |
 | G5 | Update banner with download and restart | useUpdate | UpdateBanner | [x] offline: call checked | [x] offline: call checked |
 | G6 | Mod install toast from website links | useToasts | ModToast | [x] | [x] |
-| G7 | Selected game art behind the app | core/backdrop | Frame (design may omit) | [ ] | [ ] |
+| G7 | Selected game art behind the app | core/backdrop | App | [x] | [x] |
 | G8 | Game tiles with cover fallback and heart | core/covers, toggleFav | ui CoverTile | [x] | [x] |
 | G9 | Hint bar with Back and Search | core/nav | look Hints | [x] | [x] |
 | G10 | Featured game block with View button | useHome hero/open | home | [x] | [x] |
@@ -97,7 +97,7 @@
 | P7 | Back to Games button or switch | core/nav side | Frame | [x] | [x] |
 | P8 | Notice banner with details and dismiss | onRecomps notice | NoticeBanner | [x] | [x] |
 | P9 | Toast with Undo and one popup | actions ask/showToast | ui Dialog, Toast | [x] | [x] |
-| P10 | Last played art behind the page | core/backdrop | Frame (design may omit) | [ ] | [ ] |
+| P10 | Last played art behind the page | core/backdrop | App | [x] | [x] |
 | P11 | Search games and ports, paste links | useDiscover text/games | discover | [x] | [x] |
 | P12 | Sort by newest, updated, rating, name | useDiscover sort | discover | [x] | [x] |
 | P13 | Filters panel with count and selects | useDiscover filters | DiscoverFilters | [x] | [x] |

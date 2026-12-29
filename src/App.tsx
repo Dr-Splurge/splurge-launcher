@@ -10,6 +10,7 @@ import { useGamepad } from './hooks/useGamepad'
 import { useScrollReset } from './hooks/usePageMemory'
 import { gameRoutes, Screen, useLookModule } from './looks/Screens'
 import { Dialogs } from './panels/Dialogs'
+import { Backdrop } from './core/backdrop'
 
 // Every part in every state, for judging the looks. Never for users: only dev, or a test that set the flag.
 const Gallery = lazy(() => import('./looks/gallery'))
@@ -29,6 +30,7 @@ export default function App() {
   // One <main> for every look, so a switch keeps the scroll, and pages that stay keep what was typed.
   return (
     <div className="shell" data-bare={bare || undefined}>
+      {!bare && Frame && <Backdrop side={recomps ? 'ports' : 'games'} />}
       {!bare && Frame && <Frame at="before" />}
       <main>
         {!bare && <UpdateBanner />}
