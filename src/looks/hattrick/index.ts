@@ -1,7 +1,16 @@
 import './tokens.css'
 import './parts.css'
 import './frame.css'
+import './tv.css'
+import './screens.css'
+import { Browse } from './Browse'
+import { Downloads } from './Downloads'
+import { Game } from './Game'
+import { Home } from './Home'
+import { Library } from './Library'
+import { Mods } from './Mods'
+import { Settings } from './Settings'
+import { StoreGame } from './StoreGame'
 import type { LookModule } from '../Screens'
-
 export { Frame } from './Frame'
-export const screens: LookModule['screens'] = {}
+export const screens: LookModule['screens'] = { home: Home, library: Library, game: Game, storeGame: StoreGame, browse: Browse, mods: Mods, downloads: Downloads, settings: Settings }

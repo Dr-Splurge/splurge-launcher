@@ -71,7 +71,7 @@ html[data-look='hattrick'][data-theme] {
   .ui-menu button[data-state~='selected'] { background: var(--brand-ink); color: var(--white); }
   .ui-menu button:is(:disabled, [data-state~='disabled']) { background: var(--disabled-bg); }
   .ui-menu-close { width: 100%; }
-  .ui-toast { bottom: calc(var(--band, 5.1rem) + .7rem); padding: .7rem 1.41rem; border-radius: 999px; font-size: 1.18rem; font-weight: 850; border: 3px solid var(--brand-ink); --control: var(--lilac); --focus: var(--brand-ink); }
+  .ui-toast { bottom: calc(var(--band, 4.44rem) + .7rem); padding: .7rem 1.41rem; border-radius: 999px; font-size: 1.18rem; font-weight: 850; border: 3px solid var(--brand-ink); --control: var(--lilac); --focus: var(--brand-ink); }
 
   .ui-badge { height: 1.65rem; padding: 0 .65rem; border-radius: 999px; font-weight: 900; --badge-bg: var(--tone); --badge-ink: var(--brand-ink); }
   .ui-progress { height: 1.65rem; border-radius: 999px; }
@@ -121,15 +121,16 @@ html[data-look='hattrick'][data-theme] {
   button.ui-rating:is(:disabled, [data-state~='disabled']) { --soft: var(--disabled); }
 
   /* The navigation band: full width, content ends above it. Hints use its sides. */
-  .ht-band { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 1rem; padding: 0 1.41rem .47rem; background: var(--brand-ink); color: var(--white); --focus: var(--white); }
-  .ht-band nav { grid-column: 2; display: flex; gap: 4px; padding-top: .47rem; }
-  .ht-band-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 6.1rem; height: 4.1rem; border: 0; border-radius: 22px; background: none; color: var(--white); font-weight: 800; cursor: pointer; }
-  .ht-band-item .ui-icon { width: 1.88rem; height: 1.88rem; }
+  --band: 4.44rem;
+  .ht-band { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .42rem 1.41rem; background: var(--brand-ink); color: var(--white); --focus: var(--white); }
+  .ht-band nav { grid-column: 2; display: flex; gap: 4px; }
+  .ht-band-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 6.1rem; height: 3.6rem; border: 0; border-radius: 18px; background: none; color: var(--white); font-weight: 800; cursor: pointer; }
+  .ht-band-item .ui-icon { width: 1.65rem; height: 1.65rem; }
   .ht-band-item:is(:hover, [data-state~='hover']) { background: #35196B; }
   .ht-band-item:is(:active, [data-state~='pressed']) { background: #12052E; }
-  /* The current page stands up out of the band, ringed in the ground's colour. */
-  .ht-band-item:is([aria-current], [data-state~='selected']) { background: var(--white); color: var(--brand-ink); transform: translateY(-.7rem); box-shadow: 0 0 0 6px var(--page); }
-  .ht-band-item:is([aria-current]):focus-visible { outline-color: var(--white); outline-offset: 8px; }
+  /* The current page is the white one. Nothing rises out of the band: it must never cover the page. */
+  .ht-band-item:is([aria-current], [data-state~='selected']) { background: var(--white); color: var(--brand-ink); }
+  .ht-band-item:is([aria-current]):focus-visible { outline-color: var(--white); outline-offset: 2px; }
   .ht-band-item:is(:disabled, [data-state~='disabled']) { color: #7E6BB0; background: none; cursor: default; }
   .ht-band-item .ui-badge { position: absolute; top: 2px; right: .8rem; height: 1.41rem; min-width: 1.41rem; justify-content: center; padding: 0 .4rem; }
   .ht-hints { display: flex; align-items: center; gap: .82rem; align-self: center; font-weight: 700; white-space: nowrap; }

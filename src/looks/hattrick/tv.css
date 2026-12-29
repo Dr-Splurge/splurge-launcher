@@ -1,0 +1,22 @@
+/* TV mode in Hat Trick: blocks on the Ports plum, and a big band of places along the bottom. */
+html[data-look='hattrick'].tv {
+  --tv-bg: var(--page); --tv-card: var(--brand-ink); --tv-card-on: var(--lilac); --tv-ink: var(--white); --tv-soft: var(--lilac);
+  --tv-focus: var(--white); --tv-tab-on: var(--white); --tv-tab-on-ink: var(--brand-ink);
+  --tv-chip: var(--brand-ink); --tv-chip-ink: var(--white);
+}
+html[data-look='hattrick'].tv .tv-frame { grid-template: 'brand status' auto 'body body' minmax(0, 1fr) 'hints hints' auto 'tabs tabs' auto / minmax(0, 1fr) auto; background: var(--tv-bg); }
+html[data-look='hattrick'].tv .tv-brand { font-size: 1.9rem; font-weight: 850; }
+html[data-look='hattrick'].tv .tv-tabs { padding: .2rem 1rem; border-radius: 1.4rem; background: var(--brand-ink); }
+html[data-look='hattrick'].tv .tv-tablist { justify-content: safe center; }
+html[data-look='hattrick'].tv .tv-tab { padding: .7rem .8rem; border-radius: 1rem; font-weight: 850; }
+html[data-look='hattrick'].tv :is(.tv-busy, .tv-leave) { font-weight: 850; }
+html[data-look='hattrick'].tv :is(.tv-tile, .tv-option, .tv-setting) { border-radius: 1.1rem; }
+html[data-look='hattrick'].tv .tv-badge { color: var(--brand-ink); background: var(--lilac); }
+html[data-look='hattrick'].tv .tv-badge[data-tone='update'] { background: var(--pink); }
+html[data-look='hattrick'].tv .tv-badge[data-tone='running'] { background: var(--mint); }
+html[data-look='hattrick'].tv .tv-hero { margin: 0 .75rem; border-radius: 1.4rem; background: var(--brand-ink); }
+html[data-look='hattrick'].tv .tv-hold { border-color: var(--pink); }
+html[data-look='hattrick'].tv .tv-hold-fill { background: var(--pink); }
+html[data-look='hattrick'].tv :focus { outline: 4px solid var(--tv-focus); box-shadow: none; }
+html[data-look='hattrick'].tv .tv-tile:focus { outline: 4px solid var(--tv-focus); transform: scale(1.05); }
+html[data-look='hattrick'].tv .tv-tile:focus > :first-child { box-shadow: none; }
