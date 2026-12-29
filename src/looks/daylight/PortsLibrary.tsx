@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { bulkActions } from '../../core/ports/bulk'
 import { useLib } from '../../core/ports/library'
 import { setBackdrop } from '../../components/Backdrop'
@@ -12,19 +13,19 @@ import { addPlaylist, playlistMenu, PlaylistNav } from '../../panels/ports/Playl
 import { viewOptions } from '../../panels/ports/ViewOptions'
 import { play, run } from '../../recomps/actions'
 import { recomps } from '../../recomps/api'
-import { canInstall, gameName, portName } from '../../recomps/format'
+import { ago, canInstall, gameName, portName } from '../../recomps/format'
 import { bestPort, sorts, type GroupId, type SortId } from '../../recomps/match'
 import { entryFor, setUi } from '../../recomps/store'
 import { StopButton } from '../../recomps/components/ui'
 import type { Entry } from '../../recomps/types'
-import { Button, Empty, Field, IconButton, Link, Spinner } from '../../ui'
+import { Button, Empty, Field, IconButton, Link, Rating, Spinner } from '../../ui'
 import { Head, Sect } from './common'
 import { PortView } from './PortPage'
 
 const baseWidth = { box: 10, wide: 15, icon: 8 }
 
 function Continue({ entry }: { entry: Entry }) {
-  const { navigate } = useLib()
+  const navigate = useNavigate() // not useLib: a second copy overwrites what the library keeps
   const hero = useHero(entry)
   useEffect(() => { setBackdrop(hero) }, [hero])
   return (
@@ -32,8 +33,9 @@ function Continue({ entry }: { entry: Entry }) {
       {hero && <img src={hero} alt="" />}
       <div>
         <p>Continue playing</p>
-        <h2>{portName(entry)}</h2>
-        <p>{gameName(entry)}</p>
+        <h2>{portName(entry)} <small>{entry.installed!.version}</small></h2>
+        <p>{[gameName(entry), `Played ${ago(entry.lastPlayed)}`].filter(Boolean).join(' · ')}</p>
+        {entry.app && <Rating app={entry.app} variant="line" />}
         <div className="dp-inline">
           {entry.running ? <StopButton appKey={entry.key} /> : <Button kind="main" onClick={() => play(entry.key)}>Play</Button>}
           {entry.app && <Button onClick={() => navigate(`/recomps/app/${entry.app!.slug}`)}>Details</Button>}
@@ -54,8 +56,10 @@ export function PortsLibrary() {
   const lib = useLib()
   const { library, loaded, playlists, ui, navigate, search, setSearch, setView, setPicked, setOwnOrder, showFilters, setShowFilters, selection, setSelection, shownLibrary, sets, view, playlist, manual, followed, inOwnOrder, groups, closed, open, openEntry, selected, act, order, fresh, dismissFresh, last, selectAll, saveSearch, background } = lib
   if (!loaded || !ui) return <Spinner />
+  const art = background && <img src={background} alt="" className="dp-bg" />
   if (!library.length && !playlists.length) return (
     <div className="dl-page">
+      {art}
       <Empty title="Your library is empty">
         Find a port in Discover, add your own, or follow a list.<br />
         <span className="dp-inline"><Button kind="main" onClick={() => navigate('/recomps/discover')}>Go to Discover</Button><Button onClick={addApp}>Add an app of your own…</Button><Button onClick={() => addPlaylist()}>Follow or import a list…</Button></span>
@@ -68,7 +72,6 @@ export function PortsLibrary() {
   const grid = { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${width}rem), 1fr))`, gap: `${ui.gap}rem` }
 
   const top = list || ui.playlistsAt === 'top'
-  const art = background && <img src={background} alt="" className="dp-bg" />
   const nav = <PlaylistNav top={top} at={view} open={id => { setView(id); setSelection(null) }}
     views={Object.entries(sets.fixed).map(([id, v]) => ({ id, label: v.label, count: v.entries.length }))}
     lists={sets.lists.map(({ p, entries }) => ({ id: p.id, label: p.name, playlist: p, count: p.kind === 'followed' ? p.items?.length ?? 0 : entries.length }))} />
@@ -113,7 +116,7 @@ export function PortsLibrary() {
     {playlist && <div className="dp-playlist">
       <div>
         <h2>{playlist.name}</h2>
-        <p className="dl-note">{followed ? [`Followed list${playlist.owner ? ` by ${playlist.owner}` : ''}`, 'updates by itself', playlist.unavailable ? `${playlist.unavailable} no longer available` : '', playlist.description].filter(Boolean).join(' · ') : playlist.kind === 'smart' ? 'Smart playlist: fills itself' : playlist.description}</p>
+        <p className="dl-note">{followed ? [`Followed list${playlist.owner ? ` by ${playlist.owner}` : ''}`, 'updates by itself', playlist.unavailable ? `${playlist.unavailable} no longer available` : '', playlist.description].filter(Boolean).join(' · ') : playlist.kind === 'smart' ? 'Smart playlist: fills itself from its rules' : playlist.description || 'Drag cards, or use their menu, to reorder'}</p>
       </div>
       <Button size="small" onClick={() => playlistMenu(playlist, playlists)}>Playlist options</Button>
     </div>}
@@ -143,7 +146,7 @@ export function PortsLibrary() {
         </div>}
         {!closed(g.id) && (list ? <div>{cards(g.items)}</div>
           : ui.layout === 'row' ? <div className="dp-row" style={{ gap: `${ui.gap}rem` }} onWheel={e => { if (!e.shiftKey) e.currentTarget.scrollLeft += e.deltaY }}>
-            {cards(g.items).map((c, at) => <div key={at} style={{ width: `${width * 1.4}rem`, flex: 'none' }}>{c}</div>)}</div>
+            {cards(g.items).map(c => <div key={c.key} style={{ width: `${width * 1.4}rem`, flex: 'none' }}>{c}</div>)}</div>
           : <div className="dp-grid" style={grid}>{cards(g.items)}</div>)}
       </section>
     ))
@@ -166,6 +169,7 @@ export function PortsLibrary() {
   const slug = openEntry?.app?.slug
   return (
     <div className="dl-split" onKeyDown={keys}>
+      {art}
       <div className="dl-list-col">
         <div className="dl-list-head">{head}</div>
         <div className="dl-list" ref={showPicked}>{body}{bulk}</div>

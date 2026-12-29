@@ -63,21 +63,24 @@ function Block({ ports, act, selecting, selected, order, size = 's', style, pict
 }
 
 // The most played take the big blocks; everything else keeps the chosen order.
-function arrange(items: Entry[][]) {
+function arrange(items: Entry[][]) { // handed to useLib, so ranges and prev/next follow what is on screen
   const top = items.filter(p => played(p) > 0).sort((a, b) => played(b) - played(a)).slice(0, 3)
   return [...top, ...items.filter(p => !top.includes(p))]
 }
 
 export function PortLibrary() {
-  const lib = useLib()
-  const { library, loaded, playlists, ui, navigate, search, setSearch, setView, setPicked, setOwnOrder, showFilters, setShowFilters, selection, setSelection,
-    shownLibrary, sets, view, playlist, manual, followed, inOwnOrder, groups, closed, shown, open, openEntry, selected, act, order, fresh, dismissFresh, last, selectAll, saveSearch } = lib
   const [same, setSame] = useRemembered('ht-same-size-ports', false)
+  const [wasLayout, setWasLayout] = useRemembered<'grid' | 'row'>('ht-ports-layout', 'grid')
+  const lib = useLib(same ? undefined : arrange)
+  const { library, loaded, playlists, ui, navigate, search, setSearch, setView, setPicked, setOwnOrder, showFilters, setShowFilters, selection, setSelection,
+    shownLibrary, background, sets, view, playlist, manual, followed, inOwnOrder, groups, closed, shown, open, openEntry, selected, act, order, fresh, dismissFresh, last, selectAll, saveSearch } = lib
   const running = useStore(s => !!s.library?.find(e => e.key === last?.key)?.running)
 
   if (!loaded || !ui) return <div className="ht-screen"><Spinner /></div>
+  const art = background && <img src={background} alt="" className="ht-bg" />
   if (!library.length && !playlists.length) return (
     <div className="ht-screen ht-ports">
+      {art}
       <h1>Your ports</h1>
       <Empty title="Your library is empty">
         <p>Get a port from Discover, add an app of your own, or follow a list.</p>
@@ -103,11 +106,11 @@ export function PortLibrary() {
   const wall = (items: Entry[][]) => {
     if (!items.length) return null // the block layout has no shape for none
     if (same || inOwnOrder || ui.group !== 'none') return <div className="ht-wall ht-same" style={sizing}>{items.map(p => block(p))}</div>
-    const sorted = arrange(items), { slots, rest } = layout(sorted.length, false)
+    const { slots, rest } = layout(items.length, false)
     const total = items.reduce((t, p) => t + played(p), 0)
     return (
       <div className="ht-wall" style={sizing}>
-        {sorted.map((p, i) => block(p, slots[i] ? (slots[i][2] > 2 ? 'xl' : slots[i][2] > 1 ? 'l' : 's') : 's', slots[i] && area(slots[i])))}
+        {items.map((p, i) => block(p, slots[i] ? (slots[i][2] > 2 ? 'xl' : slots[i][2] > 1 ? 'l' : 's') : 's', slots[i] && area(slots[i])))}
         {rest && (
           <div className="ht-rest" style={rest}>
             <strong>{items.length} {items.length === 1 ? 'port' : 'ports'}</strong>
@@ -120,9 +123,10 @@ export function PortLibrary() {
   }
 
   // A followed list also names apps that aren't in the library yet.
-  const followedList = () => (
+  const listed = followed ? (playlist!.items ?? []).filter(i => `${i.app?.projectName ?? i.custom?.name} ${i.app?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())) : []
+  const followedList = () => !listed.length ? <Empty title="Nothing here">{search ? 'Nothing in this list matches.' : 'This list is empty.'}</Empty> : (
     <div className="ht-tiles" data-list>
-      {(playlist!.items ?? []).filter(i => `${i.app?.projectName ?? i.custom?.name} ${i.app?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())).map((i, at) => {
+      {listed.map((i, at) => {
         const entry = i.app && entryFor(library, i.app)
         if (entry) return block([entry])
         if (i.app) return (
@@ -158,6 +162,7 @@ export function PortLibrary() {
 
   return (
     <div className="ht-screen ht-ports" onKeyDown={e => { if (e.key === 'Escape' && selection) setSelection(null) }}>
+      {art}
       <h1 className="sr-only">Your ports</h1>
       <div className="ht-bar">
         <div className="ht-pills">
@@ -173,9 +178,11 @@ export function PortLibrary() {
       </div>
       <div className="ht-bar">
         <label className="ht-search"><Icon name="search" /><input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your library" aria-label="Search your library" /></label>
-        <Button aria-haspopup="dialog" onClick={() => setShowFilters(true)}>Sort and filters{n ? ` (${n})` : ''}</Button>
-        <Button aria-pressed={list} onClick={() => setUi({ layout: list ? 'grid' : 'list' })}>List</Button>
-        <Switch label="Same size" on={same} set={setSame} />
+        {followed ? <Button onClick={viewOptions}>View</Button> : <>
+          <Button aria-haspopup="dialog" onClick={() => setShowFilters(true)}>Sort and filters{n ? ` (${n})` : ''}</Button>
+          <Button aria-pressed={list} onClick={() => { if (!list) setWasLayout(ui.layout as 'grid' | 'row'); setUi({ layout: list ? wasLayout : 'list' }) }}>List</Button>
+          <Switch label="Same size" on={same} set={setSame} />
+        </>}
         {!followed && <Button aria-pressed={selecting} onClick={() => setSelection(selection ? null : new Set())}>Select</Button>}
         <Button onClick={addApp}>Add an app</Button>
       </div>
@@ -191,6 +198,7 @@ export function PortLibrary() {
       {last && view === 'all' && !list && !playlist && (
         <div className="ht-note ht-carry">
           <span><strong>Continue playing {portName(last)}</strong>{last.lastPlayed ? ` · ${ago(last.lastPlayed)}` : ''}</span>
+          {last.app && <Rating app={last.app} variant="line" />}
           {running ? <StopButton appKey={last.key} /> : <Button size="small" icon="play" onClick={() => play(last.key)}>Continue</Button>}
           {last.app && <Button size="small" onClick={() => navigate(`/recomps/app/${last.app!.slug}`)}>Its page</Button>}
         </div>
@@ -229,11 +237,11 @@ export function PortLibrary() {
         </div>
       )}
 
-      {showFilters && (
+      {showFilters && !followed && (
         <Dialog wide label="Sort and filters" onClose={() => setShowFilters(false)}>
           <Sheet title="Sort and filters" actions={<>
             <Button disabled={!n && !search.trim()} onClick={saveSearch}>Save as smart playlist…</Button>
-            <Button onClick={() => setUi({ filter: {} })}>Clear filters</Button>
+            <Button disabled={!n} onClick={() => setUi({ filter: {} })}>Clear filters</Button>
             <Button kind="main" onClick={() => setShowFilters(false)}>Done</Button>
           </>}>
             <h3>Sort</h3>

@@ -96,7 +96,7 @@ export function PortsSettings() {
       </nav>
       <div className="dl-cross-pane"><div className="dl-inner">
         {!search && at === 'Look' && <SettingsRows section="look" />}
-        <PortSettingsRows key={search ? '' : at} section={search ? '' : at === 'Look' ? 'Look (Recomps and Ports only)' : at} search={search} />
+        <PortSettingsRows section={search ? '' : at === 'Look' ? 'Look (Recomps and Ports only)' : at} search={search} />
         <Credit />
       </div></div>
     </div>

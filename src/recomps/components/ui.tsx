@@ -38,30 +38,9 @@ export function Art({ sources, name, className = '' }: { sources: (string | unde
   return <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(f => [...f, src])} className={`object-cover bg-surface-light/60 ${className}`} />
 }
 
-export const Spinner = () => <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-accent" /></div>
-
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-surface/60 px-6 py-14 text-center">
-      <p className="text-lg font-bold">{title}</p>
-      <div className="mt-2 flex flex-col items-center gap-3 text-sm text-muted">{children}</div>
-    </div>
-  )
-}
-export const Failed = ({ message, retry }: { message: string; retry: () => void }) => (
-  <Empty title="Could not load this"><p>{message}</p><Button kind="primary" onClick={retry}>Retry</Button></Empty>
-)
-export const field = 'rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-sm text-white focus:border-accent'
 export const Offline = () => <p className="mb-3"><Badge tone="warn">The catalog could not be reached. Showing saved copies.</Badge></p>
 
-export const Chip = ({ children, className = '' }: { children: ReactNode; className?: string }) =>
-  <span className={`rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-gray-200 whitespace-nowrap ${className}`}>{children}</span>
-
-export const Progress = ({ value }: { value: number }) => (
-  <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/40"><div className="h-full bg-accent transition-all" style={{ width: `${value * 100}%` }} /></div>
-)
-
-export const Link = ({ url, children }: { url: string; children: ReactNode }) =>
+const Link = ({ url, children }: { url: string; children: ReactNode }) =>
   <button onClick={() => recomps.openLink(url).catch(() => {})} className="rounded text-left text-accent hover:text-accent-hover hover:underline">{children}</button>
 
 export const Credit = () => (

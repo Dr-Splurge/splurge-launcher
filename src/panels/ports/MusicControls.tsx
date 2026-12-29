@@ -1,7 +1,8 @@
 import { next, pause, play, useMusic } from '../../recomps/music'
 import { useStore } from '../../recomps/store'
-import { noDrag } from '../../components/TopBar'
 import { NextIcon, PauseIcon, PlayIcon } from '../../recomps/components/Icons'
+
+const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
 
 const button = 'flex h-8 w-8 items-center justify-center rounded-md ui-row-note'
 

@@ -265,6 +265,45 @@ export default [
     await d.type(/Search your library/, 'zzzz')
     await has(d, /Nothing here/)
   }],
+  // Faults found by comparing with the old Ports look.
+  ['X1', async d => {
+    await discover(d)
+    d.clear()
+    await lib(d)
+    await d.js('return new Promise(r => setTimeout(r, 500))')
+    if (d.calls('recomps:background').length !== 1) throw new Error(`library mounted ${d.calls('recomps:background').length} times`)
+  }],
+  ['X2', async d => {
+    const art = () => d.until(() => d.js(`return !!document.querySelector('img.dp-bg, img.ht-bg')`), 'no background picture')
+    d.fake({ 'recomps:background': 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' })
+    await d.reload()
+    await lib(d); await art()
+    await view(d); await popup(d)
+    await d.choose(/Layout/, 'List').catch(() => d.click(/^List$/))
+    await done(d); await art()
+    d.fake({ 'recomps:library': [] })
+    await d.reload()
+    await lib(d); await art()
+  }],
+  ['X5', async d => {
+    await lib(d)
+    if (d.ht) { await filters(d); await popup(d); await d.click(/^Port name$/); await done(d) }
+    else await d.choose(/^Sort$/, 'Port name')
+    const pick = (i, o) => d.js(`document.querySelectorAll('main .ht-wall button[data-focus-id], main .dp-grid button[data-focus-id]')[${i}].dispatchEvent(new MouseEvent('click',${JSON.stringify({ bubbles: true, ...o })}))`)
+    await pick(0, { ctrlKey: true })
+    await d.see(/1 selected/)
+    await pick(2, { shiftKey: true })
+    await d.see(/3 selected/)
+  }],
+  ['X6', async d => {
+    d.fake({ 'recomps:playlists': [{ id: 'f1', name: 'Shared list', kind: 'followed', keys: [], owner: 'Ann', url: 'https://example.invalid/l', items: [] }] })
+    await d.reload()
+    await lib(d)
+    await d.click(/^Shared list/)
+    await has(d, /This list is empty/)
+    await d.type(/Search your library/, 'zzzz')
+    await has(d, /Nothing in this list matches/)
+  }],
   ['R1', async d => {
     await lib(d)
     await d.until(() => d.js(`return !!document.querySelector('main .dp-grid .ui-rating, main .ht-wall .ui-rating')`), 'no rating on library cards')

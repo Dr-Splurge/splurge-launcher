@@ -17,3 +17,4 @@
 .p-look-picture[data-picture='hattrick'] i { background: #FFDF3D; border-radius: 999px; }
 .p-look-picture[data-picture='hattrick'] i:nth-child(2n) { background: #FF8AC4; border-radius: 10px; }
 .p-look-picture[data-picture='hattrick'] i:nth-child(6) { background: #7FF0C5; }
+.p-port-settings-rows:has([data-row], .p-look-rows) > .p-nothing { display: none; }

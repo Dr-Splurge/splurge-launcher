@@ -22,13 +22,8 @@ html[data-look='hattrick'][data-side='ports'] { background: #7A1470; }
 /* App.tsx's shell. A look's frame.css turns it into a grid around <main>. */
 body.bg-surface-dark { background: transparent; }
 .shell { position: relative; display: flex; flex-direction: column; height: 100vh; }
-.shell > main, .shell-under { grid-area: main; }
+.shell > main { grid-area: main; }
 .shell > main { position: relative; z-index: 1; flex: 1; min-height: 0; min-width: 0; overflow: hidden auto; }
-/* Old pages, until the look has its own screen: their dark ground and picture, kept inside <main>'s cell. */
-.shell-under { position: relative; overflow: hidden; contain: paint; background: theme('colors.surface.dark'); }
-.shell[data-bare] > .shell-under { position: absolute; inset: 0; }
-.shell-old { color: #fff; --focus: #fff; }
-
 body {
   font-family: theme('fontFamily.sans');
   overflow: hidden;

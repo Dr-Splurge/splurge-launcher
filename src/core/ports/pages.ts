@@ -5,7 +5,7 @@ import { date } from '../../recomps/format'
 import { releaseTime } from '../../recomps/match'
 import { useStore } from '../../recomps/store'
 import { setBackdrop } from '../../components/Backdrop'
-import { usePaged } from '../../recomps/pages/app/usePaged'
+import { usePaged } from './usePaged'
 
 export function useGameGroup(slug: string) {
   const library = useStore(s => s.library)

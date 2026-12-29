@@ -9,11 +9,12 @@ import type { RecompsSettings } from '../../recomps/types'
 import { addRomFolder } from './GameFiles'
 import { welcome, timings } from './Welcome'
 import { Toggle } from './menus'
+import { LookRows } from '../shared'
 import { Item, Only, Row, Search, Section, Switch } from './settingsParts'
 import { SettingsMore } from './SettingsMore'
 
-function Tokens() {
-  const { hosts, host, setHost, token, setToken, load, save, add } = useTokens()
+// The typed token is held by the page, so it survives a change of section or a search.
+function Tokens({ hosts, host, setHost, token, setToken, load, save, add }: ReturnType<typeof useTokens>) {
   return (
     <Row title="Access tokens" note="For private projects or higher limits on GitHub, GitLab and similar. Stored encrypted, only sent to that host, and never shown again."
       below={<>
@@ -31,9 +32,11 @@ const cardParts = [['kind', 'Type and console'], ['game', 'Game name'], ['verdic
 
 export function PortSettingsRows({ section = '', search }: { section?: string; search: string }) {
   const { settings, error, checking, setChecking, library, discover, consoles, load, save, pickDir, missing } = usePortSettings()
+  const tokens = useTokens()
   if (error) return <Failed message={error} retry={load} />
   if (!settings || !discover) return <Spinner />
   const s = settings
+  const q = search.trim().toLowerCase()
   const select = (label: string, value: string, options: [string, string][], onChange: (v: string) => void) => (
     <span className="ui-choice"><select value={value} onChange={e => onChange(e.target.value)} aria-label={label}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -42,8 +45,9 @@ export function PortSettingsRows({ section = '', search }: { section?: string; s
 
   return (
     <Only.Provider value={section}>
-      <Search.Provider value={search.trim().toLowerCase()}>
+      <Search.Provider value={q}>
         <div className="p-port-settings-rows space-y-2">
+          {q && 'look daylight hat trick theme dark light'.includes(q) && <LookRows />}
           <Section title="Updates and downloads">
             <Row title="Updates" note="Ask me shows what's ready. Automatically installs it by itself. Each app can differ, under Manage.">
               {select('Updates', s.updateMode, [['ask', 'Ask me'], ['auto', 'Automatically']], v => save({ updateMode: v as RecompsSettings['updateMode'] }))}
@@ -115,7 +119,7 @@ export function PortSettingsRows({ section = '', search }: { section?: string; s
           </Section>
 
           <Section title="Other sources">
-            <Tokens />
+            <Tokens {...tokens} />
           </Section>
 
           <SettingsMore settings={s} save={save} reload={load} />
@@ -123,6 +127,7 @@ export function PortSettingsRows({ section = '', search }: { section?: string; s
           <Section title="Setup">
             <Row title="Welcome questions" note="Apps folder, game file folders, update timing and library look, one after another."><Button onClick={async () => { await welcome(); load() }}>Run again</Button></Row>
           </Section>
+          {q && <p className="p-nothing ui-row-note">No settings match</p>}
         </div>
       </Search.Provider>
     </Only.Provider>

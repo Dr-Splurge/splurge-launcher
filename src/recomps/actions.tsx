@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { errorText, recomps } from './api'
 import { entryFor, getState, hasUpdate, waitForJob } from './store'
-import { gameFiles } from './components/GameFiles'
+import { gameFiles } from '../panels/ports/GameFiles'
 import { bytes, computerName, portName } from './format'
 import { Button, Field, Sheet, Spinner, Switch } from '../ui'
 import type { Entry, InstallOptions, SaveBackup } from './types'

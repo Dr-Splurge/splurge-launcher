@@ -24,7 +24,8 @@ export function openPlaylist(id: string) {
   location.hash = '/recomps/library' // HashRouter follows this
 }
 
-export function useLib() {
+// `front` lets a look move some cards first (only in the plain grid), so selection and prev/next agree with it.
+export function useLib(front?: (items: Entry[][]) => Entry[][]) {
   const library = useStore(s => s.library), loaded = useStore(s => s.loaded), playlists = useStore(s => s.playlists), ui = useStore(s => s.ui)
   const navigate = useNavigate()
   const consoleName = useConsoleName()
@@ -77,10 +78,10 @@ export function useLib() {
       && `${portName(e)} ${gameName(e)} ${e.app?.games?.map(g => g.title).join(' ') ?? ''} ${e.tags?.join(' ') ?? ''}`.toLowerCase().includes(needle))
     const sorted = inOwnOrder ? found : sortEntries(found, ui.sort, ui.reverse, ui.released)
     const items = ui.onePerGame && !inOwnOrder ? stackByGame(sorted) : sorted.map(e => [e])
-    if (ui.group === 'none') return [{ id: '', label: '', items }]
+    if (ui.group === 'none') return [{ id: '', label: '', items: front && ui.layout === 'grid' && !inOwnOrder ? front(items) : items }]
     const of = { console: (p: Entry[]) => p[0].app?.consoles?.[0], maker: (p: Entry[]) => p[0].app?.makers?.[0], genre: (p: Entry[]) => p[0].app?.genres?.[0] }[ui.group]
     return groupEntries(items, of, ui.group === 'console' ? consoleName : words, ui.pinned)
-  }, [ui, search, list, sets, view, inOwnOrder, consoleName])
+  }, [ui, search, list, sets, view, inOwnOrder, consoleName, front])
 
   const closed = (id: string) => ui!.group !== 'none' && ui!.collapsed.includes(`${ui!.group}:${id}`)
   const shown = ui ? groups.flatMap(g => (closed(g.id) ? [] : g.items)) : []

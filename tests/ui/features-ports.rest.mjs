@@ -83,7 +83,11 @@ export default [
     await d.type(/search/i, 'backups')
     await d.see(/Save backups/)
     await d.gone(/Music folder/)
+    await d.type(/search/i, 'daylight')
+    await d.until(() => d.js(`return !!document.querySelector('main .p-look-rows')`), 'Look not found by search')
     await d.type(/search/i, 'zzqq')
+    await d.see(/No settings match/)
+    await d.until(() => d.js(`return !document.querySelector('main .p-look-rows')`), 'Look rows ignore the search')
     await d.gone(/Save backups/)
   }],
   ['P57', async d => {

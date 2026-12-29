@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { errorText } from '../../api'
-import type { Fetched, Page } from '../../types'
+import { errorText } from '../../recomps/api'
+import type { Fetched, Page } from '../../recomps/types'
 
 // A list loaded one page at a time with "Show more". `fetch` must be stable.
 export function usePaged<T>(fetch: (cursor?: string) => Promise<Fetched<Page<T>>>) {

@@ -5,7 +5,7 @@ import { reportTiers } from '../../recomps/discover'
 import { Toggle } from './menus'
 import { Badge, Button, Failed, RatingBar, Spinner } from '../../ui'
 import { Offline } from '../../recomps/components/ui'
-import { usePaged } from '../../recomps/pages/app/usePaged'
+import { usePaged } from '../../core/ports/usePaged'
 import type { CatalogApp, Review } from '../../recomps/types'
 
 const tiers = {

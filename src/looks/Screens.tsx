@@ -1,15 +1,7 @@
 // Which screen a path shows. A look provides screens by id; a Ports screen it lacks shows the old page inside its Frame.
 import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { Link, matchPath } from 'react-router-dom'
+import { matchPath } from 'react-router-dom'
 import { useLook, type Look } from './look'
-import { Library as PortLibrary } from '../recomps/pages/Library'
-import { Discover } from '../recomps/pages/Discover'
-import { AppPage } from '../recomps/pages/AppPage'
-import { GamePage } from '../recomps/pages/GamePage'
-import { DeveloperPage } from '../recomps/pages/DeveloperPage'
-import { Downloads as PortDownloads } from '../recomps/pages/Downloads'
-import { Settings as PortSettings } from '../recomps/pages/Settings'
-import { usePortModsOverview } from '../core/ports/mods'
 
 export type ScreenId =
   | 'home' | 'library' | 'game' | 'storeGame' | 'browse' | 'mods' | 'downloads' | 'settings'
@@ -35,22 +27,6 @@ export function useLookModule() {
 }
 
 // Ports' Mods place has no old page.
-function PortModsList() {
-  const rows = usePortModsOverview()
-  return (
-    <>
-      <h1 className="text-2xl font-bold mb-3">Mods</h1>
-      {rows.length === 0 && <p>No app in your library has mods.</p>}
-      {rows.map(({ entry, installed }) => (
-        <Link key={entry.key} to={`/recomps/app/${entry.app?.slug ?? entry.key}`} className="flex items-center gap-3 rounded-lg bg-white/5 hover:bg-white/10 px-4 py-3 mb-2">
-          <span className="flex-1 min-w-0 truncate">{entry.name}</span>
-          <span className="text-sm text-muted">{installed} installed</span>
-        </Link>
-      ))}
-    </>
-  )
-}
-
 type Table = [path: string, id: ScreenId, old?: ComponentType][]
 export const gameRoutes: Table = [
   ['/', 'home'], ['/library', 'library'], ['/favorites', 'library'], ['/collections', 'library'],
@@ -60,9 +36,9 @@ export const gameRoutes: Table = [
   ['/mods', 'mods'], ['/downloads', 'downloads'], ['/settings', 'settings'],
 ]
 export const portRoutes: Table = [
-  ['/recomps/library', 'portLibrary', PortLibrary], ['/recomps/discover', 'discover', Discover], ['/recomps/app/:slug', 'port', AppPage],
-  ['/recomps/game/:slug', 'gameGroup', GamePage], ['/recomps/developer/:key', 'developer', DeveloperPage], ['/recomps/mods', 'portMods', PortModsList],
-  ['/recomps/downloads', 'portDownloads', PortDownloads], ['/recomps/settings', 'portSettings', PortSettings],
+  ['/recomps/library', 'portLibrary'], ['/recomps/discover', 'discover'], ['/recomps/app/:slug', 'port'],
+  ['/recomps/game/:slug', 'gameGroup'], ['/recomps/developer/:key', 'developer'], ['/recomps/mods', 'portMods'],
+  ['/recomps/downloads', 'portDownloads'], ['/recomps/settings', 'portSettings'],
 ]
 
 export function Screen({ id, old }: { id: ScreenId; old?: ComponentType }) {

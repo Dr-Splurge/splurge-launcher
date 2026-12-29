@@ -7,7 +7,7 @@ import { heroFor } from './format'
 import { getState } from './store'
 import { recomps } from './api'
 import { NoticeBanner } from '../panels/shared/NoticeBanner'
-import { welcome } from './components/Welcome'
+import { welcome } from '../panels/ports/Welcome'
 import { useShell } from './useShell'
 import { portRoutes, Screen } from '../looks/Screens'
 

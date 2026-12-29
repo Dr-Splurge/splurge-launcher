@@ -1,5 +1,5 @@
 // A port's page (poster in its own colour, big Play, big rating, doors), a game's page and a developer's page.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ago, catalogUrl, gameName, portName } from '../../recomps/format'
 import { entryFor, setDiscover } from '../../recomps/store'
@@ -63,14 +63,15 @@ function useSlots(key: string | undefined) {
 export function PortView({ slug, embedded }: { slug: string; embedded?: boolean }) {
   const page = useAppPage(slug)
   const { navigate, list, at, detail, error, consoles, allChips, setAllChips, load, app, entry, port, loadPort, step, hiddenApps } = page
-  const [opened, setOpened] = useState(() => !!page.info && page.info.open !== 'About')
+  const current = page.info && page.info.open !== 'About' ? page.info.open : null // the door left open last time
+  const opened = useRef<HTMLElement>(null)
+  useEffect(() => { opened.current?.scrollIntoView({ block: 'nearest' }) }, [current])
   const slots = useSlots(entry?.installed ? entry.key : undefined)
 
   if (!app) return <div className="ht-screen">{!embedded && <Back />}{error ? <Failed message={error} retry={load} /> : <Spinner />}</div>
   const { projectUrl, project, hidden, game, withdrawn, isWithdrawn, chips, names, open, show, facts } = page.info!
   const name = entry ? portName(entry) : app.projectName
-  const current = opened && open !== 'About' ? open : null
-  const toggle = (tab: string) => { if (current === tab) { setOpened(false); show('About') } else { show(tab); setOpened(true) } }
+  const toggle = (tab: string) => show(current === tab ? 'About' : tab)
   const missing = slots.filter(s => s.state === 'missing').length
 
   type Door = [label: string, icon: IconName, note: string, onClick: () => void, tab?: string]
@@ -112,11 +113,11 @@ export function PortView({ slug, embedded }: { slug: string; embedded?: boolean 
         <div className="ht-words">
           <h1 title={name} data-len={name.length > 30 ? 'long' : name.length > 14 ? 'mid' : undefined}>{name}</h1>
           <div className="ht-facts">{facts2.filter(Boolean).map((f, i) => <span key={i}>{f}</span>)}</div>
-          <Rating app={app} variant="full" onOpen={() => { show('Player reports'); setOpened(true) }} className="ht-bigrating" />
+          <Rating app={app} variant="full" onOpen={() => show('Player reports')} className="ht-bigrating" />
           <div className="ht-acts">
             <AppState app={app} entry={entry} slug={slug} full />
             {!entry && <Button onClick={() => run(recomps.add(slug))}>Add to library</Button>}
-            {!entry?.installed && <Button onClick={() => { show('Releases'); setOpened(true) }}>Choose a version…</Button>}
+            {!entry?.installed && <Button onClick={() => show('Releases')}>Choose a version…</Button>}
             {entry && <Button onClick={() => appPlaylists([entry])}>Playlists…</Button>}
             {entry && <IconButton icon="more" label="More…" onClick={() => appMenu(entry, [], embedded ? () => navigate(`/recomps/app/${slug}`) : undefined)} />}
             {entry && <SetupChips entry={entry} />}
@@ -141,7 +142,7 @@ export function PortView({ slug, embedded }: { slug: string; embedded?: boolean 
         ))}
       </div>
       {current && (
-        <section className="ht-opened" aria-label={current} ref={el => el?.scrollIntoView({ block: 'nearest' })}>
+        <section className="ht-opened" aria-label={current} ref={opened}>
           {current === 'Releases' && <Releases slug={slug} entry={entry} app={app} />}
           {current === 'Player reports' && <Reports slug={slug} app={app} />}
           {current === 'Mods' && <Mods slug={slug} entry={entry} launcher={app.launcher} />}
@@ -219,7 +220,7 @@ export function Developer() {
             {dev?.codeHost?.url && <Link url={dev.codeHost.url}>{dev.codeHost.login ?? 'Code'}</Link>}
             {dev?.links?.map(l => <Link key={l.url} url={l.url}>{l.label}</Link>)}
           </div>
-          {dev?.bio && <p className="ht-blurb">{dev.bio}</p>}
+          {dev?.bio && <p className="ht-blurb whitespace-pre-wrap">{dev.bio}</p>}
           {error && <p className="ht-note">{error}</p>}
           <div className="ht-acts">
             {isHidden ? <Button onClick={() => setDiscover({ hiddenDevs: hidden!.filter(d => d.key !== key) })}>Show in Discover again</Button>

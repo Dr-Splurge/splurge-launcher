@@ -53,6 +53,7 @@ html[data-look='hattrick'][data-theme] {
   .ht-cap strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 18px; font-weight: 850; line-height: 1.15; overflow-wrap: anywhere; }
   .ht-cap > span { font-size: 13px; font-weight: 650; color: #E4DAFF; }
   .ht-tile[data-wrap='false'] .ht-cap strong { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .ht-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .2; z-index: -1; pointer-events: none; }
   .ht-under { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 10px 10px; min-width: 0; }
   .ht-under > :first-child { flex: 1; min-width: 0; }
   /* the frame's main button has a min-width that slid it under the menu button, out of the arrows' reach */
@@ -66,6 +67,7 @@ html[data-look='hattrick'][data-theme] {
   .ht-wall .ht-pcell .ht-cap { position: absolute; inset: auto 0 0; background: rgb(29 10 68 / .92); }
   .ht-over { position: absolute; top: 8px; right: 8px; left: 8px; display: flex; justify-content: flex-end; gap: 8px; opacity: 0; pointer-events: none; }
   .ht-over > * { pointer-events: auto; }
+  .ht-over > div .ui-button { width: auto; min-width: 64px; }
   .ht-pcell:is(:hover, :focus-within, :has(.p-state, [role='alert'])) > .ht-over { opacity: 1; }
   .ht-wall.ht-same { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(190px * var(--ht-size, 1)), 1fr)); grid-template-areas: none; grid-auto-rows: auto; gap: var(--gap, 14px); }
   .ht-wall.ht-same .ht-pcell .ht-art { flex: none; height: auto; aspect-ratio: 3 / 4; }

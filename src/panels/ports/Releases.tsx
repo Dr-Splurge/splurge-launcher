@@ -8,7 +8,7 @@ import { Toggle } from './menus'
 import { Markdown } from './Markdown'
 import { Badge, Button, Failed, Link, Spinner } from '../../ui'
 import { Offline } from '../../recomps/components/ui'
-import { usePaged } from '../../recomps/pages/app/usePaged'
+import { usePaged } from '../../core/ports/usePaged'
 import { releaseShown } from '../../recomps/pure'
 import type { Asset, CatalogApp, Entry, Release, Scan } from '../../recomps/types'
 

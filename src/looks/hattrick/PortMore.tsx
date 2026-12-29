@@ -93,7 +93,7 @@ export function PortSettings() {
       <h1 className="ht-grow">Port settings</h1>
       <label className="ht-search"><Icon name="search" /><input ref={input} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search settings (Ctrl+F)" aria-label="Search settings" /></label>
       </div>
-      <section><LookRows /></section>
+      {!search.trim() && <section><LookRows /></section>}
       <PortSettingsRows search={search} />
       <Credit />
     </div>
