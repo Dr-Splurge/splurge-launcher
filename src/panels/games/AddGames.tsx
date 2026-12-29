@@ -14,8 +14,7 @@ export function AddGames({ collection, onClose }: { collection: Collection; onCl
         <div className="flex gap-2">
           <Field icon="search" className="flex-1" data-autofocus value={query} onChange={e => set(e.target.value)} onKeyDown={e => e.key === 'Enter' && run()}
             placeholder="Search for a game…" aria-label="Search for a game" />
-          {/* aria-disabled, not disabled: the focus stays in the popup. */}
-          <Button kind="main" aria-disabled={searching} onClick={run}>{searching ? '…' : 'Search'}</Button>
+          <Button kind="main" busy={searching} onClick={run}>{searching ? '…' : 'Search'}</Button>
         </div>
         <div className="flex flex-col">
           {results.map(g => {

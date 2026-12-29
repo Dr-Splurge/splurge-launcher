@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SiteInfo } from '../types'
 import { setLook } from '../looks/look'
 import { KEY, profileLook, readLook } from '../looks/saved'
+import { showToast } from '../recomps/actions'
 
 export function useSettings() {
   const [settings, setSettings] = useState<Record<string, string>>({})
@@ -83,8 +84,11 @@ export function useSettings() {
     if (d.favorites) localStorage.setItem('splurge-favorites', JSON.stringify(d.favorites))
     if (d.collections) localStorage.setItem('splurge-collections', JSON.stringify(d.collections))
     const look = profileLook(d)
+    const text = 'Profile imported. Restart the app to see all changes.'
+    // Another look remounts this screen and loses the message, so the app's toast says it.
+    if (look && look.look !== readLook(localStorage.getItem(KEY)).look) showToast({ text })
     if (look) setLook(look)
-    setProfileMsg({ ok: true, text: 'Profile imported. Restart the app to see all changes.' })
+    setProfileMsg({ ok: true, text })
   }
 
   return {

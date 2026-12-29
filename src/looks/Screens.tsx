@@ -1,20 +1,7 @@
-// Which screen a path shows. A look provides screens by id; until it has one, the old page shows inside its Frame.
+// Which screen a path shows. A look provides screens by id; a Ports screen it lacks shows the old page inside its Frame.
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Link, matchPath } from 'react-router-dom'
 import { useLook, type Look } from './look'
-import { Library } from '../pages/Library'
-import { Search } from '../pages/Search'
-import { Downloads } from '../pages/Downloads'
-import { Settings } from '../pages/Settings'
-import { GameDetail } from '../pages/GameDetail'
-import Home from '../pages/Home'
-import Categories from '../pages/Categories'
-import UnifiedGameDetail from '../pages/UnifiedGameDetail'
-import AllGames from '../pages/AllGames'
-import Trending from '../pages/Trending'
-import Mods from '../pages/Mods'
-import Favorites from '../pages/Favorites'
-import Collections from '../pages/Collections'
 import { Library as PortLibrary } from '../recomps/pages/Library'
 import { Discover } from '../recomps/pages/Discover'
 import { AppPage } from '../recomps/pages/AppPage'
@@ -64,13 +51,13 @@ function PortModsList() {
   )
 }
 
-type Table = [path: string, id: ScreenId, old: ComponentType][]
+type Table = [path: string, id: ScreenId, old?: ComponentType][]
 export const gameRoutes: Table = [
-  ['/', 'home', Home], ['/library', 'library', Library], ['/favorites', 'library', Favorites], ['/collections', 'library', Collections],
-  ['/game/:id', 'game', GameDetail], ['/unified/:id', 'storeGame', UnifiedGameDetail],
-  ['/browse', 'browse', AllGames], ['/search', 'browse', Search], ['/all', 'browse', AllGames], ['/trending', 'browse', Trending],
-  ['/categories', 'browse', Categories], ['/category/:slug', 'browse', Categories],
-  ['/mods', 'mods', Mods], ['/downloads', 'downloads', Downloads], ['/settings', 'settings', Settings],
+  ['/', 'home'], ['/library', 'library'], ['/favorites', 'library'], ['/collections', 'library'],
+  ['/game/:id', 'game'], ['/unified/:id', 'storeGame'],
+  ['/browse', 'browse'], ['/search', 'browse'], ['/all', 'browse'], ['/trending', 'browse'],
+  ['/categories', 'browse'], ['/category/:slug', 'browse'],
+  ['/mods', 'mods'], ['/downloads', 'downloads'], ['/settings', 'settings'],
 ]
 export const portRoutes: Table = [
   ['/recomps/library', 'portLibrary', PortLibrary], ['/recomps/discover', 'discover', Discover], ['/recomps/app/:slug', 'port', AppPage],
@@ -78,14 +65,14 @@ export const portRoutes: Table = [
   ['/recomps/downloads', 'portDownloads', PortDownloads], ['/recomps/settings', 'portSettings', PortSettings],
 ]
 
-export function Screen({ id, old: Old }: { id: ScreenId; old: ComponentType }) {
-  const S = useLookModule()?.screens[id] ?? Old
-  return <S />
+export function Screen({ id, old }: { id: ScreenId; old?: ComponentType }) {
+  const S = useLookModule()?.screens[id] ?? old
+  return S ? <S /> : null
 }
 
 // Old pages are drawn for a dark ground: the shell gives them theirs.
 export function useIsOld(path: string) {
   const module = useLookModule()
   const route = [...gameRoutes, ...portRoutes].find(r => matchPath(r[0], path))
-  return !!route && !module?.screens[route[1]]
+  return !!route?.[2] && !module?.screens[route[1]]
 }

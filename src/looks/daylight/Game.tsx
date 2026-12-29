@@ -55,7 +55,7 @@ export function GameDetail({ id, full }: { id: string; full?: boolean }) {
         <Tabs items={[{ id: 'about', label: 'About' }, { id: 'mods', label: 'Mods' }, { id: 'files', label: 'Files' }, { id: 'settings', label: 'Settings' }]} at={tab} set={t => setTab(t as Tab)} />
         <div className="dl-tabbody">
           {tab === 'about' && <p className="dl-prose">{g.description || 'No description yet.'}</p>}
-          {tab === 'mods' && <GameMods key={g.id} title={g.title} gameId={g.install_path ? g.id : null} />}
+          <div hidden={tab !== 'mods'}><GameMods key={g.id} title={g.title} gameId={g.install_path ? g.id : null} /></div>
           {tab === 'files' && <>
             {g.exe_path && <p className="dl-path">Executable: {g.exe_path}</p>}
             {g.install_path && <p className="dl-path">Path: {g.install_path}</p>}

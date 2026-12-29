@@ -1115,3 +1115,65 @@ t('LOOK', async (d, { need }) => {
   await d.go('/search')
   need((await d.value(/^Search every site/)) === 'keep me', 'typed text lost on look change')
 })
+
+/* ---------- things a review found lost ---------- */
+t('FIX1', async (d, { need }) => {
+  const gone = { id: 'g0', title: 'Zeta Quest', exe_path: 'C:/x/game.exe', install_path: null, added_at: '2026-01-01' }
+  for (const page of ['game', 'store']) {
+    d.mark()
+    if (page === 'game') await game(d, 'g0', 'Mods', { ...MODS, 'library:get': gone, 'library:getAll': [gone] })
+    else { await store(d, { ...MODS, 'library:getAll': [gone] }); await open(d, 'Mods') }
+    await modPanel(d)
+    need(!d.calls('mods:installed').length, `${page}: mod actions for a game that is not installed`)
+  }
+})
+t('FIX2', async (d, { need }) => {
+  if (!d.ht) return
+  await game(d, 'g0', null)
+  await d.js(`const o=Element.prototype.scrollIntoView;window.__n=0;Element.prototype.scrollIntoView=function(a){if(this.matches('.ht-opened'))window.__n++;return o.call(this,a)}`)
+  await open(d, 'Files')
+  await d.click(/^Change program$/)
+  await sleep(500)
+  need(await d.js(`return window.__n`) === 1, 'the open door scrolled again on redraw')
+})
+t('FIX4', async d => {
+  await withCollections(d, '/collections?id=c0')
+  await d.click(/^Delete$/, { sel: '.p-collection-options button' })
+  await d.click(/^Press again to delete$/)
+  if (!d.ht) await d.until(async () => (await d.hash()) === '/collections', 'did not go back to the lists')
+  await d.see(/No collections yet/)
+})
+t('FIX5', async d => {
+  d.fake({ ...BROWSE })
+  await withCollections(d, '/collections?id=c0', [{ ...coll[0], games: [{ title: 'Lethal Company', unified_id: 'u1' }] }])
+  await d.click(/Lethal Company/, { sel: 'main button,main a' })
+  await d.until(async () => /^\/unified\/u1/.test(await d.hash()), 'a store entry opened the local game')
+})
+t('FIX6', async (d, { need }) => {
+  if (d.ht) return
+  await all(d)
+  need(await d.count(/Collect games$/), 'Collect is hidden while a site has nothing')
+})
+t('FIX8', async (d, { need }) => {
+  await mods(d)
+  await d.type(/^Search mods for/, 'kept words')
+  await open(d, 'Files')
+  await open(d, 'Mods')
+  need((await d.value(/^Search mods for/)) === 'kept words', 'mod search text lost')
+})
+t('FIX12', async (d, { need }) => {
+  const [other, back] = d.ht ? ['daylight', 'Hat Trick'] : ['hattrick', 'Daylight']
+  d.fake({ 'profile:import': { ok: true, data: { look: { look: other, theme: 'dark' } } } })
+  await settings(d, 'Game sites')
+  await d.type(/^Site address$/, 'half typed')
+  if (!d.ht) {
+    for (const name of ['Profile', 'Game sites']) await d.click(new RegExp(`^${name}$`), { sel: 'main nav button' })
+    need((await d.value(/^Site address$/)) === 'half typed', 'typed site lost on section switch')
+    await d.click(/^Profile$/, { sel: 'main nav button' })
+  }
+  await d.click(/^Import Profile$/)
+  await d.see(/Profile imported/)
+  await settings(d, 'Look')
+  await d.click(new RegExp(`^${back}$`), { sel: 'main button' })
+  await sleep(500)
+})

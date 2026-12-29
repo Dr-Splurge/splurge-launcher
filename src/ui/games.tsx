@@ -11,7 +11,7 @@ type CoverProps = { title: string; src?: string | null; sources?: (string | null
 
 // Tries each picture in turn, then draws the name.
 export function Cover({ title, src, sources = [src], shape = 'box', onError, className = '' }: CoverProps) {
-  const list = sources.filter((s): s is string => !!s && /^(https:|data:image\/)/.test(s))
+  const list = sources.filter((s): s is string => !!s && /^(https?:|data:image\/)/.test(s))
   const [bad, setBad] = useState(0)
   useEffect(() => setBad(0), [list.join()])
   return (

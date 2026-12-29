@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Glyph } from './Glyph'
-import { links, tabIndexFor } from '../core/nav'
 import logoImg from '../assets/logo.png'
 
 export const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
@@ -55,55 +52,5 @@ export function BarEnd() {
       </div>
       )}
     </div>
-  )
-}
-
-// Big Picture style top bar: page tabs (LB / RB to switch), clock, window buttons. Drag it to move the window.
-export function TopBar() {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const step = (by: number) => navigate(links[(tabIndexFor(pathname) + by + links.length) % links.length].to)
-  // In a narrow window the tabs scroll: keep the open one in sight.
-  useEffect(() => { document.querySelector('nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname])
-
-  return (
-    <nav className={barClass} style={barStyle}>
-      <Brand top="SPLURGE" bottom="LAUNCHER" />
-
-      <div className="flex-1 flex items-center [justify-content:safe_center] gap-0.5 min-w-0 overflow-x-auto scrollbar-hide" style={noDrag}>
-        <button tabIndex={-1} onClick={() => step(-1)} className="mr-1 shrink-0 opacity-70 hover:opacity-100" title="Previous tab">
-          <Glyph k="LB" />
-        </button>
-        {links.map(({ to, label }) => (
-          <NavLink key={to} to={to} end={to === '/'}
-            className={({ isActive }) =>
-              `relative px-2 py-1.5 rounded-md text-xs font-semibold tracking-wide whitespace-nowrap transition-colors ${
-                isActive ? 'text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}>
-            {({ isActive }) => (
-              <>
-                {label}
-                {isActive && <span className="absolute left-2 right-2 -bottom-0.5 h-[2px] rounded-full bg-accent" />}
-              </>
-            )}
-          </NavLink>
-        ))}
-        <button tabIndex={-1} onClick={() => step(1)} className="ml-1 shrink-0 opacity-70 hover:opacity-100" title="Next tab">
-          <Glyph k="RB" />
-        </button>
-      </div>
-
-      {/* The other mode, set apart from the tabs. Not in `links`, so LB / RB never lands on it. */}
-      {/* From 1280px wide there is room beside the tabs, so it takes no space of its own and they stay where they were. */}
-      <div className="flex shrink-0 items-center justify-end gap-2 min-[1280px]:w-0 min-[1280px]:-ml-3" style={noDrag}>
-        <span className="h-5 w-px shrink-0 bg-white/20 min-[1280px]:hidden min-[1400px]:block" />
-        <button onClick={() => navigate('/recomps')}
-          className="shrink-0 whitespace-nowrap rounded-full border border-accent/50 bg-accent/10 px-2.5 py-0.5 text-[0.65rem] min-[1400px]:py-1 min-[1400px]:text-xs font-bold leading-tight text-white hover:bg-accent/30 transition-colors">
-          Recomps <br className="min-[1400px]:hidden" />and Ports
-        </button>
-      </div>
-
-      <BarEnd />
-    </nav>
   )
 }

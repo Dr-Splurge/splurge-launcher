@@ -11,7 +11,7 @@ export function Settings() {
         <h1>Settings</h1>
         {SECTIONS.map(([id, label]) => <button key={id} type="button" className="dl-pick" aria-current={at === id || undefined} onClick={() => set(id)}>{label}</button>)}
       </nav>
-      <div className="dl-cross-pane"><div className="dl-inner"><SettingsRows key={at} section={at} /></div></div>
+      <div className="dl-cross-pane"><div className="dl-inner">{SECTIONS.map(([id]) => <div key={id} hidden={at !== id}><SettingsRows section={id} /></div>)}</div></div>
     </div>
   )
 }

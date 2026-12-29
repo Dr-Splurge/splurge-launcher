@@ -42,7 +42,7 @@ export function Mods() {
       <div className="dl-cross-pane">
         <div className="dl-inner">
           <div className="dl-actions">
-            <span className="dl-note">{m.modded.length} games with mods · {mods} mods installed · {m.totalUpdates ? `${m.totalUpdates} updates ready` : 'everything up to date'}</span>
+            <span className="dl-note">{m.modded.length} games with mods · {mods} mods installed{m.updates && ` · ${m.totalUpdates ? `${m.totalUpdates} updates ready` : 'everything up to date'}`}</span>
             <Button size="small" icon="refresh" busy={m.checking} onClick={m.checkAll}>{m.checking ? 'Checking…' : 'Check all for updates'}</Button>
             <Button size="small" kind="quiet" onClick={() => navigate('/settings')}>Mod settings</Button>
           </div>

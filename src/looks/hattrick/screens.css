@@ -154,6 +154,7 @@ html[data-look='hattrick'][data-theme] {
   .ht-door span span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
   .ht-opened, .ht-pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 24px; border-radius: 28px; background: var(--brand-ink); }
   .ht-opened { scroll-margin: 14px; }
+  .ht-opened[hidden] { display: none; }
   .ht-opened .ui-row, .ht-pane .ui-row { --row-bg: #35196B; }
   .ht-path { overflow-wrap: anywhere; }
 

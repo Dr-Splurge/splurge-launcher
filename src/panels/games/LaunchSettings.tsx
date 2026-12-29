@@ -13,7 +13,9 @@ export function LaunchSettings({ page }: { page: ReturnType<typeof useGamePage> 
       {linux && <>
         <Choice label="Proton version" value={game.proton || ''} set={proton => saveOptions({ proton })}
           options={[['', 'Automatic (best installed)'], ...protons.map(p => [p.path, p.name] as [string, string])]} />
-        <p>Settings like PROTON_USE_WINED3D=1 go first, then the game's own options.</p>
+      </>}
+      <p>Settings like PROTON_USE_WINED3D=1 go first, then the game's own options.</p>
+      {linux && <>
         <Button onClick={remakeSteam}>Remake Steam entry</Button>
         <p>{steamMsg || "Points this game's Steam entry at the file above."}</p>
       </>}

@@ -1,24 +1,6 @@
 // Where things are, for every bar and for the controller.
 import { isRecomps } from '../recomps/nav'
-export { recompsLinks } from '../recomps/nav'
 export { isRecomps }
-
-// Today's Games tabs, in LB / RB order (the old bar).
-export const links = [
-  { to: '/', label: 'Home' },
-  { to: '/library', label: 'Library' },
-  { to: '/mods', label: 'Mods' },
-  { to: '/favorites', label: 'Favorites' },
-  { to: '/collections', label: 'Collections' },
-  { to: '/all', label: 'All Games' },
-  { to: '/search', label: 'Search' },
-  { to: '/categories', label: 'Categories' },
-  { to: '/downloads', label: 'Downloads' },
-  { to: '/settings', label: 'Settings' },
-]
-
-export const tabIndexFor = (path: string, tabs: { to: string }[] = links) =>
-  Math.max(0, tabs.findIndex(l => (l.to === '/' ? path === '/' : path.startsWith(l.to))))
 
 type Box = { left: number; right: number; top: number; bottom: number }
 

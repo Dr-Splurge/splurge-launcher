@@ -36,7 +36,7 @@ export function useSearchToAdd() {
   const [searching, setSearching] = useState(false)
 
   const run = async () => {
-    if (!query.trim() || !window.api) return
+    if (searching || !query.trim() || !window.api) return
     setSearching(true)
     try {
       setResults(deduplicateLocal(await window.api.search(query)))

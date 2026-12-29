@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Empty, Icon, IconButton, Menu, Spinner, type IconName } from '../../ui'
 import { gameSize, useGamePage } from '../../core/useGamePage'
@@ -31,16 +31,20 @@ export type Door = { id: string; label: string; note: string; icon: IconName; bo
 // The doors open in place, under the poster.
 export function Doors({ doors }: { doors: Door[] }) {
   const [open, setOpen] = useState<string | null>(null)
-  const current = doors.find(d => d.id === open)
+  // A door once opened stays mounted, so a mod search survives looking behind another.
+  const [seen, setSeen] = useState<string[]>([])
+  const shown = useRef<HTMLElement>(null)
+  useEffect(() => { shown.current?.scrollIntoView({ block: 'nearest' }) }, [open])
+  const toggle = (id: string) => { setOpen(open === id ? null : id); if (!seen.includes(id)) setSeen([...seen, id]) }
   return <>
     <div className="ht-doors">
       {doors.map(d => (
-        <button key={d.id} type="button" className="ht-door" aria-expanded={open === d.id} onClick={() => setOpen(open === d.id ? null : d.id)}>
+        <button key={d.id} type="button" className="ht-door" aria-expanded={open === d.id} onClick={() => toggle(d.id)}>
           <Icon name={d.icon} /><span><strong>{d.label}</strong><span>{d.note}</span></span>
         </button>
       ))}
     </div>
-    {current && <section className="ht-opened" aria-label={current.label} ref={el => el?.scrollIntoView({ block: 'nearest' })}>{current.body()}</section>}
+    {doors.filter(d => seen.includes(d.id)).map(d => <section key={d.id} className="ht-opened" aria-label={d.label} hidden={open !== d.id} ref={open === d.id ? shown : undefined}>{d.body()}</section>)}
   </>
 }
 
@@ -90,7 +94,7 @@ function View({ id }: { id: string | undefined }) {
         </>} />
 
       <Doors doors={[
-        { id: 'mods', label: 'Mods', note: 'Add and manage', icon: 'mods', body: () => <GameMods title={game.title} gameId={game.id} /> },
+        { id: 'mods', label: 'Mods', note: 'Add and manage', icon: 'mods', body: () => <GameMods title={game.title} gameId={game.install_path ? game.id : null} /> },
         { id: 'about', label: 'About', note: game.genre || 'Details', icon: 'info', body: () => <AboutGame meta={null} description={game.description} size={size} genres={game.genre ? [game.genre] : []} /> },
         { id: 'files', label: 'Files', note: 'Folder and settings', icon: 'folder', body: () => <>
           <h2>Files</h2>
@@ -115,6 +119,7 @@ function View({ id }: { id: string | undefined }) {
         <Popup label={`${remove} ${game.title}`} onClose={stopAsking}>
           <h2>{remove} {game.title}?</h2>
           <p>{game.install_path ? 'This deletes the game’s folder.' : 'This takes the game out of your library.'}</p>
+          {error && <p role="alert" className="ht-error">{error}</p>}
           <Button kind="danger" onClick={uninstall}>{armed ? 'Press again to delete' : remove}</Button>
         </Popup>
       )}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCollection } from '../../core/useCollection'
 import { useLibrary } from '../../core/useLibrary'
 import { useCollections } from '../../hooks/useCollections'
@@ -38,7 +38,8 @@ function Split({ route }: { route: string | null }) {
   const [picked, setPicked] = useRemembered('picked', '')
 
   const isList = !!col.collection
-  const game = (i: Item) => all.games.find(g => i.game_id ? g.id === i.game_id : g.title === i.title)
+  // A saved store entry stays a store entry, even with a local game of the same name.
+  const game = (i: Item) => i.unified_id ? undefined : all.games.find(g => i.game_id ? g.id === i.game_id : g.title === i.title)
   const at = lib.items.find(i => keyOf(i) === picked) || lib.items[0]
   const sel = at && keyOf(at)
   const open = (i: Item) => { const g = game(i); g ? navigate(`/game/${g.id}`) : lib.open(i) }
@@ -54,11 +55,11 @@ function Split({ route }: { route: string | null }) {
   const emptyWith = (title: string, text: string, action: string, run: () => void) =>
     <Empty title={title}>{text}<br /><Button onClick={run}>{action}</Button></Empty>
   const empty = lib.search ? emptyWith('No match', `Nothing here is called "${lib.search}".`, 'Clear search', () => lib.setSearch(''))
-    : view === 'favorites' ? emptyWith('No favorites yet', 'Press the heart on a game to keep it here.', 'Browse games', () => navigate('/browse'))
+    : view === 'favorites' ? emptyWith('No favorites yet', 'Press the heart on a game (X on a controller, F on a keyboard) to keep it here.', 'Browse games', () => navigate('/browse'))
       : isList ? <Empty title="This list is empty">Add the games you want to keep together with Add Games above.</Empty>
         : emptyWith('Your library is empty', 'Games you download appear here.', 'Browse games', () => navigate('/browse'))
 
-  if (route && route !== 'favorites' && !col.collection) return <div className="dl-page">{emptyWith('That list is gone', '', 'All lists', () => navigate('/collections'))}</div>
+  if (route && route !== 'favorites' && !col.collection) return <Navigate to="/collections" replace />
 
   return (
     <div className="dl-split">

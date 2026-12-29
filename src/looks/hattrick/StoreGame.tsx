@@ -38,7 +38,7 @@ function View() {
     { id: 'about', label: 'About', note: genres[0] || 'Details and scores', icon: 'info', body: about },
     ...(screenshots.length ? [{ id: 'pictures', label: 'Pictures', note: `${screenshots.length} pictures`, icon: 'picture' as const, body: () => <Screenshots urls={screenshots} /> }] : []),
     { id: 'files', label: 'Files', note: `${sites.length} ${sites.length === 1 ? 'site' : 'sites'}`, icon: 'folder', body: () => <Sources game={store} /> },
-    { id: 'mods', label: 'Mods', note: 'Find mods', icon: 'mods', body: () => <GameMods title={game.title} gameId={owned?.game.id ?? null} /> },
+    { id: 'mods', label: 'Mods', note: 'Find mods', icon: 'mods', body: () => <GameMods title={game.title} gameId={owned?.game.install_path ? owned.game.id : null} /> },
   ]
 
   return (

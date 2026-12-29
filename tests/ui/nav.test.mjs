@@ -2,11 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../recomps/ts-resolve.mjs'
 
-const { across, links, placeFor, places, stepPlace, tabIndexFor } = await import('../../src/core/nav.ts')
+const { across, placeFor, places, stepPlace } = await import('../../src/core/nav.ts')
 
-test('tabs and places', () => {
-  assert.equal(tabIndexFor('/category/action'), 0)
-  assert.equal(links[tabIndexFor('/all')].label, 'All Games')
+test('places', () => {
   assert.equal(places('ports').length, 5)
   assert.equal(placeFor('games', '/unified/x').id, 'browse')
   assert.equal(placeFor('games', '/').id, 'home')

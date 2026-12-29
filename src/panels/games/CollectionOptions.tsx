@@ -26,7 +26,7 @@ export function CollectionOptions({ collection }: { collection: Collection }) {
       </div>
       {showColors && (
         <div className="flex flex-wrap gap-2">
-          {colors.map(c => <Button key={c} size="small" aria-label={`Color ${c}`} aria-pressed={c === collection.color} onClick={() => setColor(c)}><Dot color={c} /></Button>)}
+          {colors.map(c => <Button key={c} size="small" aria-label={`Color ${c}`} aria-pressed={c === collection.color} onClick={() => { setColor(c); setShowColors(false) }}><Dot color={c} /></Button>)}
         </div>
       )}
       {showAdd && <AddGames collection={collection} onClose={() => setShowAdd(false)} />}

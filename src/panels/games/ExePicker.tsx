@@ -16,7 +16,7 @@ export function ExePicker({ page }: { page: ReturnType<typeof useGamePage> }) {
         <div className="flex flex-col">
           {choices.files.map((f, i) => (
             <button key={f.path} type="button" onClick={() => pickExe(f.path)} className="ui-row p-exe w-full text-left">
-              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              <span className="min-w-0 flex-1 break-all">{f.name}</span>
               <span>{(f.size / 1048576).toFixed(1)} MB</span>
               {i === 0 && !f.unlikely && <Badge tone="good">Best guess</Badge>}
               {f.unlikely && <span>(setup or helper program)</span>}

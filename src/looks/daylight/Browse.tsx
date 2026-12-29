@@ -124,14 +124,15 @@ function Popular({ cats }: { cats: Cats }) {
 function All({ cats }: { cats: Cats }) {
   const [sites, setSites] = useState<boolean | null>(null)
   const all = useAllGames()
-  const sitesShown = sites ?? !all.total
+  // Open by itself while a site has nothing, so Collect and the errors are in sight.
+  const sitesShown = sites ?? (!all.total || all.status.some(s => !s.count || s.error))
   const { features: feat, want, toggleWant, genre, crawling } = all
   const navigate = useNavigate()
   const count = genre || all.shown.length !== all.total ? `${all.shown.length} games` : `${all.total} games from every site`
   return (
     <div className="dl-page">
       <Head title={genre ? `${all.genreLabel || 'Category'} games` : 'All Games'}
-        note={<>{count}{genre === 'other' && <> · <Button kind="quiet" size="small" onClick={() => navigate('/categories')}>Other categories</Button></>}
+        note={<>{count}{genre && <> · <Button kind="quiet" size="small" onClick={() => navigate('/categories')}>Other categories</Button></>}
           {crawling.length > 0 && ` · still collecting from ${crawling.map(s => s.site).join(', ')}…`}</>}><JumpSearch /></Head>
       <Sentence cats={cats} genre={genre} site={all.site} sites={all.status.map(s => [s.site, `${s.site} (${s.count})`])} sort="all" setSite={all.setSite}>
         {feat && <Choice label="with" value="" set={k => k && toggleWant(k)}
