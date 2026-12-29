@@ -1,0 +1,110 @@
+/* TV mode's parts, at couch size. Each look's tv.css places the frame and gives the --tv-* colours.
+   Text is 1.25rem (28px at 1920x1080); the 5vw and 5vh edges are the TV safe area (96px and 54px there). */
+html[data-look].tv { --small: 1.25rem; --body: 1.25rem; --head: 1.6rem; }
+html.tv .tv-frame { position: fixed; inset: 0; z-index: 30; display: grid; padding: 5vh 5vw; gap: .6rem 1.2rem; color: var(--tv-ink); font-size: 1.25rem; line-height: 1.3; }
+html.tv .tv-brand { grid-area: brand; min-width: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
+html.tv .tv-status { grid-area: status; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; white-space: nowrap; }
+html.tv .tv-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+html.tv :is(.tv-busy, .tv-leave) { padding: .25rem .9rem; border-radius: 999px; font-weight: 700; background: var(--tv-chip); color: var(--tv-chip-ink); }
+html.tv .tv-tabs { grid-area: tabs; display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 0; }
+html.tv .tv-tablist { display: flex; flex: 1; min-width: 0; min-height: 0; gap: .25rem; overflow: auto; padding: .4rem; }
+html.tv .tv-tab { flex: none; padding: .3rem .8rem; border-radius: .6rem; white-space: nowrap; font-weight: 700; text-align: left; }
+html.tv .tv-tab[aria-current] { background: var(--tv-tab-on); color: var(--tv-tab-on-ink); }
+html.tv .tv-body { grid-area: body; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+html.tv .tv-body > main { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+html.tv .tv-hints { grid-area: hints; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .2rem 1.4rem; }
+html.tv .tv-hint { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+html.tv .tv-key { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 1.8rem; min-width: 2.6rem; padding: 0 .4rem; border: 2px solid currentColor; border-radius: .5rem; font-size: 1.25rem; font-weight: 800; line-height: 1; }
+html.tv .tv-key-face { min-width: 1.8rem; padding: 0; border-radius: 999px; }
+
+html.tv .tv-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+html.tv .tv-pad { padding: 1rem .75rem; }
+html.tv .tv-h2 { padding: .2rem .75rem 0; font-size: 1.6rem; font-weight: 800; line-height: 1.25; }
+html.tv .tv-soft { color: var(--tv-soft); }
+html.tv .tv-label { font-weight: 800; }
+html.tv .tv-track { display: flex; align-items: flex-start; padding: .5rem .75rem 0; overflow-x: auto; overflow-y: hidden; }
+html.tv .tv-shelf { min-height: 22rem; }
+html.tv .tv-gridpad { padding-inline: .75rem; }
+html.tv .tv-grid { display: grid; justify-content: center; }
+
+html.tv .tv-tile { position: relative; display: block; flex: none; overflow: hidden; border-radius: .8rem; background: var(--tv-card); color: var(--tv-ink); text-align: left; }
+html.tv .tv-cover { display: block; position: relative; overflow: hidden; }
+html.tv .tv-cover :is(.p-picture, .p-picture > *, img) { width: 100%; height: 100%; object-fit: cover; }
+html.tv .tv-text { display: block; min-width: 0; }
+html.tv .tv-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; padding: .3rem .5rem 0; font-weight: 700; line-height: 1.2; }
+html.tv .tv-tile .ui-rating { display: flex; justify-content: flex-start; gap: .1rem .5rem; padding: 0 .5rem .5rem; border: 0; font-size: 1.25rem; line-height: 1.2; color: inherit; --bar: .45rem; }
+html.tv .tv-badge { position: absolute; top: .4rem; left: .4rem; padding: 0 .5rem; border-radius: .5rem; font-size: 1.25rem; font-weight: 800; background: var(--tv-card-on); color: var(--tv-ink); }
+html.tv .tv-job { position: absolute; left: .5rem; right: .5rem; bottom: .4rem; height: .8rem; }
+
+/* The list: cover, name with its rating under it, then what it is up to. */
+html.tv .tv-split { display: flex; flex: 1; min-height: 0; gap: 1.2rem; }
+html.tv .tv-split > .tv-scroll { flex: 0 0 55%; }
+html.tv .tv-split .tv-tile { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; width: 100%; padding: .3rem .6rem .3rem .3rem; }
+html.tv .tv-split .tv-cover { height: 5rem; border-radius: .4rem; }
+html.tv .tv-split .tv-name { -webkit-line-clamp: 1; padding: 0; }
+html.tv .tv-split .tv-tile .ui-rating { flex-wrap: nowrap; align-items: center; padding: 0; white-space: nowrap; }
+html.tv .tv-split .tv-tile .ui-rating-bar { flex: 1 1 0; min-width: 0; max-width: 6rem; }
+html.tv .tv-split .tv-badge { position: static; }
+html.tv .tv-split .tv-job { position: static; width: 7rem; }
+
+html.tv .tv-about { min-width: 0; overflow: hidden; }
+html.tv .tv-art { position: relative; overflow: hidden; border-radius: .8rem; background: var(--tv-card); }
+html.tv .tv-art > img:not(.tv-logo), html.tv .tv-art .p-picture, html.tv .tv-art .p-picture > * { width: 100%; height: 100%; object-fit: cover; }
+html.tv .tv-art .tv-logo { position: absolute; right: .8rem; bottom: .6rem; max-width: 45%; max-height: 45%; object-fit: contain; }
+html.tv .tv-heading { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 2rem; font-weight: 800; line-height: 1.15; }
+html.tv .tv-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 36rem; }
+html.tv :is(.tv-about, .tv-app-info) .ui-rating { justify-content: flex-start; gap: .1rem .7rem; max-width: 22rem; padding: 0; border: 0; font-size: 1.25rem; color: inherit; --bar: .55rem; }
+html.tv .tv-pane { flex: 1; display: flex; flex-direction: column; gap: .4rem; padding: .75rem 0; }
+html.tv .tv-pane .tv-art { flex: 0 1 14rem; min-height: 6rem; }
+html.tv .tv-pane > :not(.tv-art) { flex: none; }
+html.tv .tv-hero { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 40%; grid-auto-flow: row dense; grid-auto-rows: min-content; column-gap: 1rem; padding: .5rem .75rem; }
+html.tv .tv-hero > * { grid-column: 1; }
+html.tv .tv-hero .tv-art { grid-column: 2; grid-row: 1 / span 5; align-self: stretch; contain: size; }
+html.tv .tv-hero .tv-desc { display: none; }
+html.tv .tv-hero .tv-heading { -webkit-line-clamp: 1; }
+html.tv .tv-hero > .tv-soft { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+html.tv .tv-appbox { display: flex; flex: 1; min-height: 0; }
+html.tv .tv-app { display: flex; flex: 1; min-width: 0; min-height: 0; align-items: center; gap: 1.5rem; }
+html.tv .tv-app-info { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: .4rem; padding: .3rem .75rem; max-height: 100%; overflow: hidden; }
+html.tv .tv-app-info .tv-logo { align-self: flex-start; max-height: 5rem; max-width: 20rem; object-fit: contain; }
+html.tv .tv-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; flex: none; font-size: 2.6rem; font-weight: 850; line-height: 1.1; }
+html.tv .tv-alert { color: var(--bad, var(--tv-ink)); font-weight: 700; }
+html.tv .tv-main-buttons { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: .8rem; padding: .5rem 0; }
+html.tv .tv-main-buttons .ui-button { min-height: 3.6rem; min-width: 11rem; font-size: 1.5rem; }
+html.tv .tv-options { display: flex; flex-direction: column; flex: none; width: 15rem; max-height: 100%; gap: .35rem; padding: .4rem; overflow-y: auto; }
+html.tv .tv-option { flex: none; padding: .35rem .9rem; border-radius: .7rem; background: var(--tv-card); color: var(--tv-ink); font-weight: 700; text-align: left; }
+html.tv .tv-app-pic { flex: none; width: 13rem; height: 19.5rem; overflow: hidden; border-radius: .8rem; }
+html.tv .tv-app-pic :is(*, img) { width: 100%; height: 100%; object-fit: cover; }
+
+html.tv .tv-search { display: flex; flex: none; gap: .75rem; padding: .4rem .75rem; }
+html.tv .tv-search input { flex: 1; min-width: 0; padding: .4rem 1rem; border-radius: .7rem; background: var(--tv-card); color: var(--tv-ink); font-size: 1.25rem; }
+html.tv .tv-settings { display: flex; flex-direction: column; max-width: 46rem; margin: 0 auto; gap: .45rem; padding: .5rem .75rem; }
+html.tv .tv-settings > div { display: flex; gap: .45rem; }
+html.tv .tv-setting { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 1rem; padding: .55rem 1.1rem; border-radius: .7rem; background: var(--tv-card); color: var(--tv-ink); font-weight: 700; text-align: left; scroll-margin: 3rem; }
+html.tv .tv-earlier { width: auto; flex: none; }
+html.tv .tv-earlier:disabled { opacity: .4; }
+
+html.tv .tv-uninstall { display: flex; flex-direction: column; gap: .7rem; padding: .5rem .75rem; }
+html.tv .tv-uninstall ul { max-height: 9rem; overflow-y: auto; padding: .4rem 1rem; border-radius: .7rem; background: var(--tv-card); }
+html.tv .tv-hold { position: relative; overflow: hidden; padding: .5rem 1.6rem; border-radius: 999px; border: 2px solid var(--bad, currentColor); font-weight: 800; }
+html.tv .tv-hold-fill { position: absolute; inset: 0 auto 0 0; background: var(--bad, currentColor); opacity: .45; }
+html.tv .tv-hold > span:last-child { position: relative; }
+
+/* Old pages, panels and popups reused here: the same couch size. */
+html[data-look].tv .tv-old { padding: .75rem; }
+html[data-look].tv :is(.tv-reuse, [role='dialog'], [data-gamepad-trap]) :is(.text-xs, .text-sm, .text-base, .text-lg, button, p, li, input, select, label, dt, dd, a, td, th) { font-size: 1.25rem; line-height: 1.35; }
+html[data-look].tv :is(.tv-reuse, [role='dialog'], .tv-main-buttons, main) :is(.ui-button, .ui-chip, .ui-tabs button, .ui-segmented button, .ui-menu button) { height: auto; min-height: 2.8rem; font-size: 1.25rem; }
+html[data-look].tv [role='dialog'] { font-size: 1.25rem; }
+html[data-look].tv :is(.ui-badge, .ui-toast) { font-size: 1.25rem; }
+html.tv .tv-frame .ui-rating-players { color: var(--tv-soft); }
+html[data-look].tv .tv-frame main :is(.ui-row-title, .ui-row-note) { font-size: 1.25rem; }
+html[data-look].tv :is(.tv-frame, [role='dialog'], [data-gamepad-trap]) .\!text-xs { font-size: 1.25rem !important; }
+html[data-look].tv [data-gamepad-trap] .ui-glyph { font-size: 1.25rem; height: auto; min-height: 1.6em; min-width: 1.6em; }
+html[data-look].tv .tv-frame .tv-main-buttons :is(span, p) { font-size: 1.25rem; }
+html[data-look][data-theme].tv .ui-sheet-title, html[data-look].tv .tv-frame h2:not(.tv-h2) { font-size: 1.5rem; }
+/* The reused Downloads page's green buttons are too faint from a couch: the look's main button instead. */
+html[data-look].tv .tv-old .bg-go { background: var(--main); color: var(--main-ink); border-color: var(--main); }
+/* Downloads is not redrawn yet, so it keeps the dark ground its white text needs, also in a light theme. */
+html[data-look].tv .tv-old.shell-old { background: var(--page); color: var(--ink); --control-ink: var(--ink); --progress-fill: var(--accent-text); --track: var(--line); border-radius: .8rem; }
+html[data-look][data-theme].tv .tv-frame .ui-progress { height: .6rem; }

@@ -1,5 +1,5 @@
 // TV mode's tabs, buttons, clock and focus.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { recomps } from '../../recomps/api'
 import { menu } from '../../panels/ports/menus'
@@ -27,6 +27,8 @@ const padNow = () => [...navigator.getGamepads()].find(p => p?.connected)
 
 export function useTvTabs() {
   useFullscreen()
+  // TV mode has no look Frame to say which side this is; the looks colour Ports by it.
+  useLayoutEffect(() => { document.documentElement.dataset.side = 'ports' }, [])
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)

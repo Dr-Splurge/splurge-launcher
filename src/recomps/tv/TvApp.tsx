@@ -1,9 +1,12 @@
-// TV mode: tabs across the top, the page, and the buttons that work right now along the bottom.
-import { type ReactNode } from 'react'
+// TV mode: the tabs, the page, and the buttons that work right now. Each look's tv.css places them.
+import { useLayoutEffect, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import { useLook } from '../../looks/look'
 import { buttonNames, padSource, type Binds } from '../pure'
+import './tv.css'
 import { actions } from './actions'
 import { AppScreen } from './AppScreen'
+import { leaveTv } from './entry'
 import { buttonName, type Button, type PadStyle } from './logic'
 import { Discover, DownloadsPage, Home, LibraryGrid, Playlists } from './pages'
 import { TvSettings } from './TvSettings'
@@ -16,35 +19,48 @@ function Key({ button, style, binds = {}, swap }: { button: Button; style: PadSt
   const moved = at !== padSource(slot, {}, swap)
   const name = !moved ? buttonName(button, style, swap) : at < 8 ? buttonName(buttonNames[at] as Button, style) : buttonNames[at]
   const face = name.length === 1
-  return <span className={`inline-flex h-6 items-center justify-center border border-white/40 bg-white/10 text-xs font-bold leading-none ${face ? 'w-6 rounded-full' : 'min-w-[2rem] rounded-md px-1.5'}`}>{name}</span>
+  return <span className={`tv-key ${face ? 'tv-key-face' : ''}`}>{name}</span>
 }
 
 export function TvApp({ notice }: { notice: ReactNode }) {
   const { pathname, main, prefs, shell, labelX, labelY, tabs, isTab, active, go, openMenu, back, search } = useTvTabs()
 
+  // Daylight keeps the tabs in a column beside the page, Hat Trick in a band under it.
+  const column = useLook().look === 'daylight'
+  // App counts TV as a page not redrawn yet (.shell-old), which pins the dark tokens: in Light that is dark on dark.
+  useLayoutEffect(() => {
+    const main = document.querySelector('main')
+    main?.classList.remove('shell-old')
+    return () => main?.classList.add('shell-old')
+  }, [])
+
   const hint = (keys: Button[], label: string, onClick?: () => void) => (
-    <button key={label} tabIndex={-1} onClick={onClick} disabled={!onClick} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-gray-200 enabled:hover:bg-white/10">
+    <button key={keys.join()} tabIndex={-1} onClick={onClick} disabled={!onClick} className="tv-hint">
       {keys.map(k => <Key key={k} button={k} style={shell.style} binds={prefs.binds} swap={prefs.swapAB} />)}{label}
     </button>
   )
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-surface-dark">
-      <nav className="flex h-16 shrink-0 items-center gap-2 px-6">
+    <div className="tv-frame">
+      <p className="tv-brand">{column ? 'Splurge Launcher' : tabs.find(t => t.to === lastTab)?.label}</p>
+      <div className="tv-status">
+        {active.length > 0 && <button onClick={() => go(`${BASE}/downloads`)} className="tv-busy">{active.length} downloading</button>}
+        <span className="tv-clock">{shell.time}</span>
+        <button onClick={() => leaveTv()} className="tv-leave">Leave TV mode</button>
+      </div>
+      <nav className="tv-tabs" data-pad-side={column || undefined}>
         <Key button="LB" style={shell.style} binds={prefs.binds} swap={false} />
-        <div className="shelf flex min-w-0 flex-1 gap-1 overflow-x-auto p-1.5">
+        <div className="tv-tablist shelf">
           {tabs.map(t => (
-            <button key={t.to} data-tab={t.to} aria-current={lastTab === t.to ? 'page' : undefined} onClick={() => go(t.to)}
-              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-base font-bold ${lastTab === t.to ? 'bg-accent text-white' : 'text-gray-400 hover:text-white'}`}>{t.label}</button>
+            <button key={t.to} data-tab={t.to} aria-current={lastTab === t.to ? 'page' : undefined} onClick={() => go(t.to)} className="tv-tab">{t.label}</button>
           ))}
         </div>
         <Key button="RB" style={shell.style} binds={prefs.binds} swap={false} />
-        {active.length > 0 && <button onClick={() => go(`${BASE}/downloads`)} className="shrink-0 rounded-full bg-go px-3 py-1 text-sm font-bold">{active.length} downloading</button>}
-        <span className="shrink-0 pl-2 text-base font-semibold tabular-nums">{shell.time}</span>
       </nav>
-      <div className="px-10 empty:hidden">{notice}</div>
-      <main key={pathname} ref={main} className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        onFocus={e => { const id = (e.target as HTMLElement).dataset.focusId; if (id) places.set(pathname, id) }}>
+      <div className="tv-body">
+        <div className="empty:hidden">{notice}</div>
+        <main key={pathname} ref={main}
+          onFocus={e => { const id = (e.target as HTMLElement).dataset.focusId; if (id) places.set(pathname, id) }}>
         <Routes>
           <Route index element={<Home />} />
           <Route path="all" element={<LibraryGrid />} />
@@ -56,8 +72,9 @@ export function TvApp({ notice }: { notice: ReactNode }) {
           <Route path="app/:slug" element={<AppScreen />} />
           <Route path="*" element={<Home />} />
         </Routes>
-      </main>
-      <footer className="flex h-11 shrink-0 select-none items-center justify-end gap-3 bg-black/40 px-6">
+        </main>
+      </div>
+      <footer className="tv-hints">
         {shell.popup ? <>{hint(['A'], 'Select')}{hint(['B'], 'Close')}</> : <>
           {hint(['Start'], 'Menu', openMenu)}
           {hint(['LB', 'RB'], 'Tabs')}

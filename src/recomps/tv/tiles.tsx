@@ -1,10 +1,10 @@
 // Tiles, sideways rows and grids. Only what is near the screen is rendered, and each row remembers its place.
 import { memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { jobFraction, portName } from '../format'
-import { Picture } from '../../panels/ports/Picture'
-import { Rating } from '../../ui'
-import { Progress } from '../components/ui'
+import { ago, gameName, jobFraction, playtime, portName } from '../format'
+import { useLook } from '../../looks/look'
+import { Logo, Picture, useHero } from '../../panels/ports/Picture'
+import { Progress, Rating } from '../../ui'
 import { entryFor, hasUpdate, jobFor, useStore } from '../store'
 import { letterJump } from './logic'
 import type { CatalogApp, Entry } from '../types'
@@ -17,27 +17,56 @@ export const appItem = (app: CatalogApp, library: Entry[]): Item => {
 }
 export const pageOf = (item: Item) => `/recomps/tv/app/${item.app?.slug ?? item.id}`
 
-// In rem. Fixed sizes, so what is off screen can be replaced by empty space.
-const W = 8.5, GAP = 1, STRIDE = W + GAP, ROW = 18
+// In rem. Fixed sizes, so what is off screen can be replaced by empty space. Tiles get them as inline sizes.
+const W = 10, GAP = 1, STRIDE = W + GAP, LINE = 6 // LINE: a row of the list
+// In rem. A large TV size leaves little height, so the cover gives way and the tile still fits.
+const cover = () => window.innerHeight / rem() < 38 ? 5.5 : 10
+const row = () => cover() + 9.8
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize)
 const places = new Map<string, number>() // page|row -> the tile the controller was last on
 
-const Tile = memo(function Tile({ item, focusId, index }: { item: Item; focusId: string; index: number }) {
+const Tile = memo(function Tile({ item, focusId, index, line }: { item: Item; focusId: string; index: number; line?: boolean }) {
   const navigate = useNavigate()
   const job = useStore(s => jobFor(s.jobs, item.entry?.key ?? item.app?.catalogId))
-  const badge = item.entry && hasUpdate(item.entry) ? ['Update', 'bg-go'] : item.entry?.running ? ['Running', 'bg-emerald-600'] : item.entry?.installed ? ['Installed', 'bg-accent'] : null
+  const badge = item.entry && hasUpdate(item.entry) ? ['Update', 'update'] : item.entry?.running ? ['Running', 'running'] : item.entry?.installed ? ['Installed', 'installed'] : null
+  // Inside the cover on a tile, so it follows the cover's height.
+  const bar = job && <Progress className="tv-job" label={`Installing ${item.name}`} value={jobFraction(job)} />
   return (
-    <button data-focus-id={focusId} data-i={index} onClick={() => navigate(pageOf(item))} className="tv-tile relative block w-[8.5rem] shrink-0 rounded-xl text-left">
-      <div className="relative h-[12.75rem] overflow-hidden rounded-xl border border-white/10">
-        <Picture entry={item.entry} app={item.app} name={item.name} className="h-full w-full" />
-        {badge && !job && <span className={`absolute left-1.5 top-1.5 rounded px-1.5 text-[0.65rem] font-bold uppercase ${badge[1]}`}>{badge[0]}</span>}
-        {job && <div className="absolute inset-x-1.5 bottom-1.5"><Progress value={jobFraction(job)} /></div>}
-      </div>
-      <p className="mt-1.5 h-6 truncate text-sm font-semibold">{item.name}</p>
-      {item.app && <Rating app={item.app} variant="card" className="mt-1" />}
+    <button data-focus-id={focusId} data-i={index} onClick={() => navigate(pageOf(item))} className="tv-tile" style={line ? { height: `${LINE - 0.4}rem` } : { width: `${W}rem` }}>
+      <span className="tv-cover" style={line ? undefined : { height: `${cover()}rem` }}>
+        <Picture entry={item.entry} app={item.app} name={item.name} />
+        {!line && bar}
+      </span>
+      <span className="tv-text">
+        <span className="tv-name">{item.name}</span>
+        {item.app && <Rating app={item.app} variant="tv" />}
+      </span>
+      {badge && !job && <span className="tv-badge" data-tone={badge[1]}>{badge[0]}</span>}
+      {line && bar}
     </button>
   )
 })
+
+// What the focused app is: the list's side pane, and the top of Home.
+export function About({ item, className }: { item?: Item; className: string }) {
+  const entry = item?.entry, app = item?.app
+  const hero = useHero(entry, app)
+  if (!item) return null
+  const state = entry?.running ? 'Running' : entry && hasUpdate(entry) ? 'Update waiting' : entry?.installed ? 'Installed' : entry ? 'In your library' : 'Not in your library'
+  return (
+    <div className={`tv-about ${className}`}>
+      <div className="tv-art">
+        {hero ? <img key={hero} src={hero} alt="" className="fade-in" /> : <Picture entry={entry} app={app} name={item.name} />}
+        <Logo entry={entry} app={app} className="tv-logo" />
+      </div>
+      <p className="tv-heading">{item.name}</p>
+      <p className="tv-soft">{[entry ? gameName(entry) : app?.games?.[0]?.title, app?.consoles?.join(', ').toUpperCase()].filter(Boolean).join(' · ')}</p>
+      <p className="tv-soft">{[state, entry && playtime(entry.playMs), entry?.lastPlayed && `Played ${ago(entry.lastPlayed)}`].filter(Boolean).join(' · ')}</p>
+      {app && <Rating app={app} variant="tv" />}
+      {app?.description && <p className="tv-desc">{app.description}</p>}
+    </div>
+  )
+}
 
 const indexOf = (e: FocusEvent) => Number((e.target as HTMLElement).dataset.i ?? -1)
 // Scrolls a freshly opened row or grid to where it was.
@@ -79,9 +108,9 @@ export function Row({ id, title, items, onFocus }: { id: string; title: string; 
 
   return (
     <section data-row={id}>
-      <h2 className="px-10 text-lg font-bold">{title}</h2>
+      <h2 className="tv-h2">{title}</h2>
       <div ref={box} onFocus={focus} onScroll={e => setFirst(Math.floor(e.currentTarget.scrollLeft / (STRIDE * rem())))}
-        className="shelf flex h-[18rem] items-start overflow-x-auto overflow-y-hidden px-10 pt-3" style={{ gap: `${GAP}rem` }}>
+        className="shelf tv-track" style={{ gap: `${GAP}rem`, height: `${row() + 0.5}rem` }}>
         {start > 0 && <div className="shrink-0" style={{ width: `${start * STRIDE - GAP}rem` }} />}
         {items.slice(start, end).map((item, i) => <Tile key={item.id} item={item} index={start + i} focusId={`${id}/${item.id}`} />)}
         {end < items.length && <div className="h-px shrink-0" style={{ width: `${(items.length - end) * STRIDE - GAP}rem` }} />}
@@ -91,17 +120,20 @@ export function Row({ id, title, items, onFocus }: { id: string; title: string; 
 }
 
 // `letters`: the list is by name, so LT and RT go by first letter; otherwise a screenful.
+// Daylight shows it as a list with the focused app beside it, Hat Trick as blocks.
 export function Grid({ id, items, letters, onEnd, children }: { id: string; items: Item[]; letters?: boolean; onEnd?: () => void; children?: ReactNode }) {
   const key = `${useLocation().pathname}|${id}`
   const box = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(places.get(key) ?? 0)
   const [top, setTop] = useState(0)
   const { w, h } = useWidth(box)
-  const cols = Math.max(1, Math.floor((w / rem() - 5 + GAP) / STRIDE))
-  const rows = Math.ceil(items.length / cols), shown = Math.ceil(h / (ROW * rem()))
+  const list = useLook().look === 'daylight'
+  const tall = list ? LINE : row()
+  const cols = list ? 1 : Math.max(1, Math.floor((w / rem() - 1.5 + GAP) / STRIDE)) // 1.5: the sides' padding
+  const rows = Math.ceil(items.length / cols), shown = Math.ceil(h / (tall * rem()))
   const now = Math.floor(Math.min(at, Math.max(0, items.length - 1)) / cols)
   const start = Math.max(0, Math.min(top, now) - 2), end = Math.min(rows, Math.max(top + shown, now) + 3)
-  useLayoutEffect(() => { if (at) box.current!.scrollTop = grid.current!.offsetTop + (Math.floor(at / cols) - 1) * ROW * rem() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (at) box.current!.scrollTop = grid.current!.offsetTop + (Math.floor(at / cols) - 1) * tall * rem() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (onEnd && end >= rows - 1) onEnd() }, [onEnd, end, rows])
 
   useEffect(() => {
@@ -116,15 +148,16 @@ export function Grid({ id, items, letters, onEnd, children }: { id: string; item
     return () => window.removeEventListener('tv-jump', jump)
   }, [items, at, cols, shown, letters, key])
 
-  return (
-    <div ref={box} className="min-h-0 flex-1 overflow-y-auto pb-6" onScroll={e => setTop(Math.max(0, Math.floor((e.currentTarget.scrollTop - grid.current!.offsetTop) / (ROW * rem()))))}
+  const scroller = (
+    <div ref={box} className="tv-scroll" onScroll={e => setTop(Math.max(0, Math.floor((e.currentTarget.scrollTop - grid.current!.offsetTop) / (tall * rem()))))}
       onFocus={e => { const i = indexOf(e); if (i >= 0) { places.set(key, i); setAt(i) } }}>
       {children}
-      <div ref={grid} className="px-10" style={{ paddingTop: `${start * ROW + 0.75}rem`, paddingBottom: `${(rows - end) * ROW}rem` }}>
-        <div className="grid justify-center" style={{ gridTemplateColumns: `repeat(${cols}, ${W}rem)`, gridAutoRows: `${ROW}rem`, columnGap: `${GAP}rem` }}>
-          {items.slice(start * cols, end * cols).map((item, i) => <div key={item.id}><Tile item={item} index={start * cols + i} focusId={`${id}/${item.id}`} /></div>)}
+      <div ref={grid} className="tv-gridpad" style={{ paddingTop: `${start * tall + 0.75}rem`, paddingBottom: `${(rows - end) * tall + 0.75}rem` }}>
+        <div className="tv-grid" style={{ gridTemplateColumns: list ? '1fr' : `repeat(${cols}, ${W}rem)`, gridAutoRows: `${tall}rem`, columnGap: `${GAP}rem` }}>
+          {items.slice(start * cols, end * cols).map((item, i) => <div key={item.id}><Tile line={list} item={item} index={start * cols + i} focusId={`${id}/${item.id}`} /></div>)}
         </div>
       </div>
     </div>
   )
+  return list ? <div className="tv-split">{scroller}<About className="tv-pane" item={items[Math.min(at, items.length - 1)]} /></div> : scroller
 }
