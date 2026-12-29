@@ -1,28 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { errorText, recomps } from '../api'
-import { entryFor, setDiscover, useStore } from '../store'
+import { entryFor, setDiscover } from '../store'
 import { AppCard, gridClass } from '../components/AppCard'
 import { hideDeveloper } from '../components/menus'
-import { usePaged } from './app/usePaged'
 import { Art, Button, Chip, Failed, Link, Spinner } from '../components/ui'
 import { BackIcon } from '../components/Icons'
+import { useDeveloper } from '../../core/ports/pages'
 
-interface Developer { name: string; bio?: string; avatar?: string; verified?: boolean; trusted?: object; links?: { label: string; url: string }[]; codeHost?: { url?: string; login?: string } }
 
 export function DeveloperPage() {
   const key = useParams().key!
   const navigate = useNavigate()
   const fromHistory = useLocation().key !== 'default'
-  const library = useStore(s => s.library)
-  const hidden = useStore(s => s.discover?.hiddenDevs)
-  const [dev, setDev] = useState<Developer>()
-  const [error, setError] = useState('')
-  const load = useCallback(() => { setError(''); recomps.developer(key).then(r => setDev(r.data as unknown as Developer), e => setError(errorText(e))) }, [key])
-  useEffect(load, [load])
-  const apps = usePaged(useCallback((cursor?: string) => recomps.apps({ developer: key, sort: 'rating', limit: 24, cursor }), [key]))
-  const name = dev?.name ?? apps.items[0]?.developer?.name ?? key
-  const isHidden = hidden?.some(d => d.key === key)
+  const { library, hidden, dev, error, apps, name, isHidden } = useDeveloper(key)
 
   return (
     <div>

@@ -1,27 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { BarEnd, barClass, barStyle, Brand, noDrag } from '../../components/TopBar'
 import { Glyph } from '../../components/Glyph'
 import { recompsLinks } from '../nav'
-import { hasUpdate, isActive, useStore } from '../store'
+import { isActive } from '../store'
 import { BackIcon } from './Icons'
-import { barButtons, barIds } from './bar'
+import { barButtons } from './bar'
 import { menu } from './menus'
 import { MoreIcon } from './Icons'
 import { MusicControls } from './MusicControls'
-import { enterTv } from '../tv/entry'
+import { usePortsBar } from '../../core/ports/bar'
 
 export function RecompsBar() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const { library, jobs, total, window: prefs } = useStore()
-  const at = recompsLinks.findIndex(l => pathname.startsWith(l.to))
-  const step = (by: number) => navigate(recompsLinks[(Math.max(0, at) + by + recompsLinks.length) % recompsLinks.length].to)
-  const badge = jobs.filter(isActive).length + library.filter(e => !e.hidden && hasUpdate(e)).length
-  const counts = [library.filter(e => !e.hidden).length, total]
+  const { prefs, step, badge, counts, ids, tv, leave } = usePortsBar()
 
   // What doesn't fit moves into "More", last button first. Settings stays.
-  const ids = barIds(prefs.bar)
   const row = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
@@ -75,9 +69,9 @@ export function RecompsBar() {
         <button tabIndex={-1} onClick={() => step(1)} className="ml-1 shrink-0 opacity-70 hover:opacity-100" title="Next page" hidden={tight}><Glyph k="RB" /></button>
       </div>
       <MusicControls />
-      <button onClick={enterTv} style={noDrag} title="TV mode (F11)"
+      <button onClick={tv} style={noDrag} title="TV mode (F11)"
         className="shrink-0 rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white hover:bg-white/10">TV</button>
-      <button onClick={() => navigate('/')} style={noDrag}
+      <button onClick={leave} style={noDrag}
         className="flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 px-3 py-1 text-xs font-semibold text-white hover:bg-accent/25 whitespace-nowrap">
         <BackIcon className="h-3.5 w-3.5" />Back to Games
       </button>

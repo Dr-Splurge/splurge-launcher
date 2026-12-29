@@ -1,57 +1,21 @@
 // The Settings sections for saves, the look, sound, the controller and resetting.
-import { useEffect, useState } from 'react'
-import { errorText, recomps } from '../api'
-import { confirm, run, showError, showToast } from '../actions'
+import { recomps } from '../api'
+import { run } from '../actions'
 import { bytes, thisOs } from '../format'
-import { loadMusic, next, pause, play, setVolume, useMusic } from '../music'
-import { reloadUi, setWindow, useStore } from '../store'
-import { useRunners } from '../pc'
-import { barButtons, barIds } from '../components/bar'
+import { loadMusic, next, pause, play, setVolume } from '../music'
+import { setWindow } from '../store'
+import { barButtons } from '../components/bar'
 import { field } from '../components/menus'
 import { Button } from '../components/ui'
 import { Item, Row, Section, Slider, Switch } from './settingsParts'
 import { buttonNames, padActions, padSource } from '../pure'
 import { captureButton } from '../components/PadCapture'
-import type { RecompsSettings } from '../types'
+import { useMoreSettings } from '../../core/ports/settings'
+import type { Props } from '../../core/ports/settings'
 
-interface Props { settings: RecompsSettings; save: (patch: Partial<RecompsSettings>) => Promise<unknown>; reload: () => unknown }
 
 export function SettingsMore({ settings: s, save, reload }: Props) {
-  const prefs = useStore(st => st.window)
-  const music = useMusic()
-  const runners = useRunners()
-  const [kept, setKept] = useState<{ bytes: number; files: number }>()
-  const [hasBackground, setHasBackground] = useState(false)
-  const loadKept = () => recomps.keptDownloads().then(setKept, () => {})
-  useEffect(() => { loadKept() }, [s.keepDownloads, s.keepDownloadsGb])
-  useEffect(() => { recomps.background().then(b => setHasBackground(!!b), () => {}) }, [])
-
-  const folder = async (use: (dir: string) => Partial<RecompsSettings>) => { const dir = await recomps.pickFolder(); if (dir) await save(use(dir)) }
-  const background = async (clear?: boolean) => {
-    try {
-      const file = clear ? null : await recomps.pickImage()
-      if (!clear && !file) return
-      await recomps.setBackground(file ? { file } : null)
-      setHasBackground(!!file)
-    } catch (e) { await showError(errorText(e)) }
-  }
-  const musicFolder = async (dir: string | null) => {
-    await save({ musicDir: dir })
-    if (await loadMusic() && prefs.music) play()
-    else if (dir) await showError('No music files were found in that folder.')
-  }
-  const ids = barIds(prefs.bar)
-  const moveButton = (id: string, by: number) => {
-    const list = [...ids], at = list.indexOf(id)
-    list.splice(at, 1)
-    list.splice(at + by, 0, id)
-    setWindow({ bar: list })
-  }
-  const reset = async () => {
-    if (!await confirm('Reset settings?', <p>All choices go back to how they were at first. Your library, saves, backups and installed apps stay.</p>, 'Reset', true)) return
-    if (await run(recomps.resetSettings())) { await reloadUi(); await reload(); showToast({ text: 'Settings are reset' }) }
-  }
-
+  const { prefs, music, runners, kept, hasBackground, loadKept, folder, background, musicFolder, ids, moveButton, reset } = useMoreSettings({ settings: s, save, reload })
   return (
     <>
       <Section title="Saves">

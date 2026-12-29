@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
 import { errorText, recomps } from '../api'
 import { locate, run, showError } from '../actions'
 import { portName } from '../format'
-import { setDiscover, useStore } from '../store'
+import { setDiscover } from '../store'
 import { addRomFolder } from '../components/GameFiles'
 import { welcome, timings } from '../components/Welcome'
 import { field, Toggle } from '../components/menus'
@@ -10,15 +9,11 @@ import { Item, Row, Search, Section, Switch } from './settingsParts'
 import { SettingsMore } from './SettingsMore'
 import { Button, Credit, Failed, Spinner } from '../components/ui'
 import type { RecompsSettings } from '../types'
+import { useTokens } from '../../core/ports/settings'
+import { usePortSettings } from '../../core/ports/settings'
 
 function Tokens() {
-  const [hosts, setHosts] = useState<string[]>([])
-  const [host, setHost] = useState('github.com')
-  const [token, setToken] = useState('')
-  const load = () => recomps.tokens().then(setHosts, e => showError(errorText(e)))
-  useEffect(() => { load() }, [])
-  const save = async (h: string, t: string | null) => { if (await run(recomps.setToken(h, t))) { setToken(''); load() } }
-  const add = () => { if (host.trim() && token.trim()) save(host.trim(), token.trim()) }
+  const { hosts, host, setHost, token, setToken, load, save, add } = useTokens()
   return (
     <Row title="Access tokens" note="For private projects or higher limits on GitHub, GitLab and similar. Stored encrypted, only sent to that host, and never shown again."
       below={<>
@@ -35,29 +30,10 @@ function Tokens() {
 const cardParts = [['kind', 'Type and console'], ['game', 'Game name'], ['verdict', 'Player verdict'], ['updated', 'Updated'], ['systems', 'Systems'], ['labels', 'Easy setup and AI']]
 
 export function Settings() {
-  const [settings, setSettings] = useState<RecompsSettings>()
-  const [error, setError] = useState('')
-  const [checking, setChecking] = useState(false)
-  const [search, setSearch] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-  const library = useStore(s => s.library), discover = useStore(s => s.discover)
-  const [consoles, setConsoles] = useState<{ id: string; name: string }[]>([])
-  const load = () => { setError(''); recomps.settings().then(setSettings, e => setError(errorText(e))) }
-  useEffect(() => {
-    load()
-    recomps.facets().then(f => setConsoles(f.data.consoles), () => {})
-    const find = (e: KeyboardEvent) => { if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); input.current?.focus() } }
-    window.addEventListener('keydown', find)
-    return () => window.removeEventListener('keydown', find)
-  }, [])
-
-  const save = (patch: Partial<RecompsSettings>) => recomps.setSettings(patch).then(setSettings, e => showError(errorText(e)))
-  const pickDir = async (use: (dir: string) => Partial<RecompsSettings>) => { const dir = await recomps.pickFolder(); if (dir) await save(use(dir)) }
-
+  const { settings, error, checking, setChecking, search, setSearch, input, library, discover, consoles, load, save, pickDir, missing } = usePortSettings()
   if (error) return <Failed message={error} retry={load} />
   if (!settings || !discover) return <Spinner />
   const s = settings
-  const missing = library.filter(e => e.missing)
   const select = (label: string, value: string, options: [string, string][], onChange: (v: string) => void) => (
     <select value={value} onChange={e => onChange(e.target.value)} aria-label={label} className={field}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

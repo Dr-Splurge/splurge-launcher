@@ -1,28 +1,26 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { recomps } from '../api'
-import { confirm, hide, play, run, showError } from '../actions'
+import { play, run } from '../actions'
 import { addApp } from '../components/AddApp'
-import { addToSteam, removeFromSteam } from '../pc'
-import { ago, bytes, canInstall, gameName, portName, words } from '../format'
-import { bestPort, groupEntries, members, sortEntries, sorts, stackByGame, type GroupId, type SortId } from '../match'
-import { entryFor, hasUpdate, setUi, useReleaseDates, useStore, type LibraryUi } from '../store'
+import { ago, canInstall, gameName, portName } from '../format'
+import { bestPort, sorts, type GroupId, type SortId } from '../match'
+import { entryFor, setUi, type LibraryUi } from '../store'
 import { setBackdrop } from '../../components/Backdrop'
 import { AppCard } from '../components/AppCard'
-import { filterCount, FilterFields, useConsoleName } from '../components/Filters'
-import { appMenu, appPlaylists, editTags, field, manageTags, type MenuItem } from '../components/menus'
+import { filterCount, FilterFields } from '../components/Filters'
+import { field, manageTags } from '../components/menus'
 import { Logo, useHero } from '../components/Picture'
-import { addPlaylist, move, newPlaylist, playlistMenu, PlaylistNav } from '../components/Playlists'
-import { useKeptPlace } from '../components/useKeptPlace'
+import { addPlaylist, playlistMenu, PlaylistNav } from '../components/Playlists'
 import { Button, Empty, Link, Spinner, StopButton } from '../components/ui'
 import { PlayIcon, SearchIcon } from '../components/Icons'
 import { AppView } from './AppPage'
-import { Card, ListRow, showPorts, type Act } from './library/Cards'
+import { Card, ListRow, type Act } from './library/Cards'
 import { viewOptions } from './library/ViewOptions'
 import type { Entry, FollowedItem, Playlist } from '../types'
+import { bulkActions } from '../../core/ports/bulk'
+import { useLib } from '../../core/ports/library'
 
-// Kept while the app is open.
-const kept = { search: '', view: 'all', picked: '', own: true }
 const baseWidth = { box: 10, wide: 15, icon: 8 }
 // Each group gets its own colour, the same one every time.
 const sectionColors = ['#7b2fff', '#ff6b35', '#10b981', '#38bdf8', '#f472b6', '#fbbf24']
@@ -79,141 +77,8 @@ function Followed({ list, library, search, act, ui, grid }: { list: Playlist; li
   )
 }
 
-async function uninstallMany(entries: Entry[]) {
-  const installed = entries.filter(e => e.installed && !e.running)
-  if (!installed.length) return showError('None of the selected apps can be uninstalled now.', 'Nothing to uninstall')
-  try {
-    const info = await Promise.all(installed.map(e => recomps.uninstallInfo(e.key)))
-    const yes = await confirm(`Uninstall ${installed.length} app${installed.length > 1 ? 's' : ''}?`, <>
-      <p>This removes {bytes(info.reduce((sum, i) => sum + i.bytes, 0))}. Save files are kept, and the apps stay in your library.</p>
-      <ul className="max-h-60 space-y-1 overflow-y-auto rounded-lg bg-black/30 px-3 py-2 text-xs">
-        {installed.map((e, n) => <li key={e.key} className="break-all"><b className="text-white">{portName(e)}</b> · {info[n].dir} · {info[n].saves.length} save files kept{e.mods?.length ? ' · mods kept' : ''}</li>)}
-      </ul>
-    </>, 'Uninstall', true)
-    if (yes) for (const e of installed) await run(recomps.uninstall(e.key))
-  } catch (e) { await showError(String(e)) }
-}
-async function removeMany(entries: Entry[]) {
-  const gone = entries.filter(e => !e.installed)
-  if (!gone.length) return showError('Installed apps have to be uninstalled first.', 'Nothing to remove')
-  const skipped = entries.length - gone.length
-  const yes = await confirm(`Remove ${gone.length} app${gone.length > 1 ? 's' : ''}?`, <>
-    <p>They are taken off your library list. No files are deleted.{skipped > 0 && ` ${skipped} installed app${skipped > 1 ? 's are' : ' is'} left alone.`}</p>
-    <ul className="max-h-60 overflow-y-auto rounded-lg bg-black/30 px-3 py-2 text-xs">{gone.map(e => <li key={e.key}>{portName(e)}</li>)}</ul>
-  </>, 'Remove', true)
-  if (yes) for (const e of gone) await run(recomps.remove(e.key))
-}
-
 export function Library() {
-  const library = useStore(s => s.library), loaded = useStore(s => s.loaded), playlists = useStore(s => s.playlists), ui = useStore(s => s.ui)
-  const navigate = useNavigate()
-  const consoleName = useConsoleName()
-  const [search, setSearch] = useState(kept.search)
-  const [viewId, setView] = useState(kept.view)
-  const [picked, setPicked] = useState(kept.picked)
-  const [ownOrder, setOwnOrder] = useState(kept.own) // in a playlist you made: its own order
-  const [showFilters, setShowFilters] = useState(false)
-  const [selection, setSelection] = useState<Set<string> | null>(null)
-  Object.assign(kept, { search, view: viewId, picked, own: ownOrder })
-  useKeptPlace('library', loaded && !!ui)
-  useEffect(() => { recomps.refreshLists().catch(e => console.error(e)) }, [])
-  const [background, setBackground] = useState<string | null>(null)
-  useEffect(() => { recomps.background().then(setBackground, () => {}) }, [])
-
-  useReleaseDates(ui?.sort === 'release')
-
-  const shownLibrary = useMemo(() => library.filter(e => !e.hidden), [library])
-  const sets = useMemo(() => {
-    const lists = playlists.map(p => ({ p, entries: members(p, shownLibrary) }))
-    const listed = new Set(lists.flatMap(l => l.entries.map(e => e.key)))
-    return {
-      lists,
-      fixed: {
-        all: { label: 'All', entries: shownLibrary },
-        installed: { label: 'Installed', entries: shownLibrary.filter(e => e.installed) },
-        updates: { label: 'Updates', entries: shownLibrary.filter(hasUpdate) },
-        none: { label: 'Not in a playlist', entries: shownLibrary.filter(e => !listed.has(e.key)) },
-        hidden: { label: 'Hidden', entries: library.filter(e => e.hidden) },
-      } as Record<string, { label: string; entries: Entry[] }>,
-    }
-  }, [library, shownLibrary, playlists])
-  const list = sets.lists.find(l => l.p.id === viewId)
-  const view = list?.p.id ?? (sets.fixed[viewId] ? viewId : 'all')
-  const playlist = list?.p
-  const manual = playlist?.kind === 'manual', followed = playlist?.kind === 'followed'
-  const inOwnOrder = manual && ownOrder
-
-  // The cards, in order, in their groups.
-  const groups = useMemo(() => {
-    if (!ui) return []
-    const needle = search.trim().toLowerCase()
-    const found = (list?.entries ?? sets.fixed[view].entries).filter(e =>
-      members({ id: '', name: '', kind: 'smart', keys: [], filter: ui.filter }, [e]).length > 0
-      && `${portName(e)} ${gameName(e)} ${e.app?.games?.map(g => g.title).join(' ') ?? ''} ${e.tags?.join(' ') ?? ''}`.toLowerCase().includes(needle))
-    const sorted = inOwnOrder ? found : sortEntries(found, ui.sort, ui.reverse, ui.released)
-    const items = ui.onePerGame && !inOwnOrder ? stackByGame(sorted) : sorted.map(e => [e])
-    if (ui.group === 'none') return [{ id: '', label: '', items }]
-    const of = { console: (p: Entry[]) => p[0].app?.consoles?.[0], maker: (p: Entry[]) => p[0].app?.makers?.[0], genre: (p: Entry[]) => p[0].app?.genres?.[0] }[ui.group]
-    return groupEntries(items, of, ui.group === 'console' ? consoleName : words, ui.pinned)
-  }, [ui, search, list, sets, view, inOwnOrder, consoleName])
-
-  const closed = (id: string) => ui!.group !== 'none' && ui!.collapsed.includes(`${ui!.group}:${id}`)
-  const shown = ui ? groups.flatMap(g => (closed(g.id) ? [] : g.items)) : []
-  const open = shown.find(p => p.some(e => e.key === picked)) ?? shown[0]
-  const openEntry = open?.find(e => e.key === picked) ?? (open && bestPort(open))
-  const selected = library.filter(e => selection?.has(e.key))
-
-  // The cards are memoised, so the handlers they get never change; they read the latest values from here.
-  const now = useRef({ shown, ui, selection, playlist, anchor: '', inOwnOrder })
-  Object.assign(now.current, { shown, ui, selection, playlist, inOwnOrder })
-  const act = useMemo<Act>(() => {
-    const page = (e: Entry) => (e.app ? () => {
-      const list = now.current.shown.map(p => bestPort(p).app?.slug).filter(Boolean)
-      navigate(`/recomps/app/${e.app!.slug}`, { state: { list } })
-    } : undefined)
-    const toggle = (ports: Entry[], range = false) => {
-      const { shown, selection, anchor } = now.current
-      const next = new Set(selection ?? [])
-      const at = (key: string) => shown.findIndex(p => p.some(e => e.key === key))
-      const from = at(anchor), to = at(ports[0].key)
-      if (range && from >= 0 && to >= 0) shown.slice(Math.min(from, to), Math.max(from, to) + 1).flat().forEach(e => next.add(e.key))
-      else {
-        const all = ports.every(e => next.has(e.key))
-        ports.forEach(e => (all ? next.delete(e.key) : next.add(e.key)))
-        now.current.anchor = ports[0].key
-      }
-      setSelection(next)
-    }
-    const self: Act = {
-      toggle,
-      open(ports, event?: MouseEvent) {
-        const { ui, selection } = now.current
-        const entry = bestPort(ports)
-        if (selection || event?.ctrlKey || event?.metaKey || event?.shiftKey) return toggle(ports, event?.shiftKey)
-        if (ui!.layout === 'list' && now.current.playlist?.kind !== 'followed') return setPicked(entry.key)
-        if (ports.length > 1) return void showPorts(ports, e => (page(e) ?? (() => self.menu([e])))())
-        ;(page(entry) ?? (() => self.menu(ports)))()
-      },
-      menu(ports) {
-        if (ports.length > 1) return void showPorts(ports, e => page(e)?.())
-        const [entry] = ports
-        const { playlist: p, inOwnOrder } = now.current
-        const extra: MenuItem[] = [['Select', !now.current.selection && (() => toggle(ports))]]
-        if (p && p.kind !== 'followed') {
-          const at = p.keys.indexOf(entry.key)
-          const save = (keys: string[]) => () => run(recomps.savePlaylist({ ...p, keys }))
-          extra.push(
-            ['Move earlier', inOwnOrder && at > 0 && save(move(p.keys, entry.key, at - 1))],
-            ['Move later', inOwnOrder && at >= 0 && at < p.keys.length - 1 && save(move(p.keys, entry.key, at + 1))],
-            [`Remove from ${p.name.slice(0, 20)}`, at >= 0 && save(p.keys.filter(k => k !== entry.key))],
-          )
-        }
-        appMenu(entry, extra, page(entry))
-      },
-    }
-    return self
-  }, [navigate])
-  const order = useMemo(() => (inOwnOrder && playlist ? { ids: playlist.keys, save: (keys: string[]) => { run(recomps.savePlaylist({ ...playlist, keys })) } } : undefined), [inOwnOrder, playlist])
+  const { library, loaded, playlists, ui, navigate, search, setSearch, setView, setPicked, setOwnOrder, showFilters, setShowFilters, selection, setSelection, background, shownLibrary, sets, list, view, playlist, manual, followed, inOwnOrder, groups, closed, shown, open, openEntry, selected, now, act, order, fresh, dismissFresh, last, selectAll, saveSearch } = useLib()
 
   if (!loaded || !ui) return <Spinner />
   if (!library.length && !playlists.length) return (
@@ -225,10 +90,8 @@ export function Library() {
     </Empty>
   )
 
-  const fresh = shownLibrary.filter(e => hasUpdate(e) && !ui.notNow.includes(e.update!.releaseId))
   const listLayout = ui.layout === 'list' && !followed
   const top = ui.playlistsAt === 'top' || listLayout
-  const last = shownLibrary.filter(e => e.installed && e.lastPlayed).sort((a, b) => b.lastPlayed! - a.lastPlayed!)[0]
   const width = (baseWidth[ui.picture] * ui.size) / 100
   const grid = { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${width}rem), 1fr))`, gap: `${ui.gap}rem` }
   const nav = <PlaylistNav top={top} at={view} open={id => { setView(id); setSelection(null) }}
@@ -272,7 +135,7 @@ export function Library() {
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-go/40 bg-go/10 px-3 py-2 text-sm" role="status">
             <span className="flex-1 font-semibold">{fresh.length} update{fresh.length > 1 ? 's' : ''} ready</span>
             <Button className="!py-1 !text-xs" onClick={() => navigate('/recomps/downloads')}>See updates</Button>
-            <Button kind="quiet" className="!py-1 !text-xs" onClick={() => setUi({ notNow: [...ui.notNow, ...fresh.map(e => e.update!.releaseId)].slice(-200) })}>Not now</Button>
+            <Button kind="quiet" className="!py-1 !text-xs" onClick={dismissFresh}>Not now</Button>
           </div>
         )}
         {last && view === 'all' && !listLayout && <Hero entry={last} />}
@@ -304,7 +167,7 @@ export function Library() {
             <FilterFields value={ui.filter} library={shownLibrary} onChange={filter => setUi({ filter })} />
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <Button kind="quiet" onClick={manageTags}>Manage tags…</Button>
-              <Button kind="quiet" disabled={!n && !search.trim()} onClick={() => newPlaylist('smart', [], { ...ui.filter, text: search.trim() || undefined }).then(p => { if (p) { setView(p.id); setSearch(''); setUi({ filter: {} }); setShowFilters(false) } })}>Save as smart playlist…</Button>
+              <Button kind="quiet" disabled={!n && !search.trim()} onClick={saveSearch}>Save as smart playlist…</Button>
               <Button disabled={!n} onClick={() => setUi({ filter: {} })}>Clear filters</Button>
             </div>
           </div>
@@ -340,12 +203,9 @@ export function Library() {
         {selection && (
           <div className="sticky bottom-0 z-20 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-surface p-2 shadow-2xl" role="toolbar" aria-label="Selected apps">
             <span className="px-2 text-sm font-semibold tabular-nums">{selected.length} selected</span>
-            <Button onClick={() => setSelection(new Set(shown.flat().map(e => e.key)))}>All</Button>
+            <Button onClick={selectAll}>All</Button>
             <span className="flex-1" />
-            {([['Playlists…', () => appPlaylists(selected)], ['Tags…', () => editTags(selected)],
-              view === 'hidden' ? ['Unhide', () => selected.forEach(e => run(recomps.setMeta(e.key, { hidden: false })))] : ['Hide', () => { hide(selected); setSelection(new Set()) }],
-              ['Add to Steam…', () => addToSteam(selected)], ...selected.some(e => e.inSteam) ? [['Remove from Steam', () => removeFromSteam(selected.filter(e => e.inSteam))]] : [],
-              ['Uninstall…', () => uninstallMany(selected)], ['Remove…', () => removeMany(selected)]] as [string, () => void][])
+            {bulkActions(selected, view, setSelection)
               .map(([label, go]) => <Button key={label} disabled={!selected.length} onClick={go}>{label}</Button>)}
             <Button kind="primary" onClick={() => setSelection(null)}>Done</Button>
           </div>
