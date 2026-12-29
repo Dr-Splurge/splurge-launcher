@@ -1,0 +1,160 @@
+/* Daylight's Games screens. Sizes follow the demo (splurge-ui-designs/clean). */
+html[data-look='daylight'] {
+  .dl-page { max-width: 1120px; margin: 0 auto; padding: 8px 32px 48px; }
+  .dl-page h1, .dl-split h1, .dl-cross h1 { margin: 0; font-size: 30px; font-weight: var(--bold); line-height: 1.2; }
+  .dl-page h2, .dl-cross-pane h2 { font-size: var(--head); font-weight: var(--bold); margin: 0; }
+  .dl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .dl-head p { margin: 4px 0 0; color: var(--soft); }
+  .dl-sect { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+  .dl-page a, .dl-cross a { color: var(--accent-text); }
+  .dl-sect a { font-size: var(--small); }
+  .dl-small, .dl-note, .dl-path { font-size: var(--small); color: var(--soft); }
+  .dl-path { word-break: break-all; }
+  .dl-good { color: var(--good); } .dl-warn { color: var(--warn); } .dl-bad { color: var(--bad); }
+
+  .dl-rows > * { border-bottom: 1px solid var(--rule); }
+  .dl-line { display: flex; align-items: center; gap: 16px; width: 100%; min-height: var(--row); margin: 0; padding: 8px 0; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--rule); text-align: left; }
+  button.dl-line { cursor: pointer; }
+  button.dl-line:hover { background: var(--hover); }
+  .dl-thumb.ui-cover { width: 36px; height: 54px; aspect-ratio: auto; flex: none; }
+  .dl-what { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .dl-what b { font-weight: var(--bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-what > span { font-size: var(--small); color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-what > .dl-good { color: var(--good); } .dl-what > .dl-warn { color: var(--warn); } .dl-what > .dl-bad { color: var(--bad); }
+
+  /* Home */
+  .dl-carry { display: grid; grid-template-columns: minmax(300px, 36%) minmax(0, 1fr); height: clamp(240px, 34vh, 380px); margin-bottom: 24px; overflow: hidden; background: var(--pane); border: 1px solid var(--line); border-radius: 10px; }
+  .dl-carry-what { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; padding: 24px; }
+  .dl-carry-what p { margin: 0; color: var(--soft); }
+  .dl-carry-what h2 { font-size: 30px; line-height: 1.15; margin: 4px 0 8px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .dl-carry-what h2 a { color: var(--ink); text-decoration: none; }
+  .dl-carry-what .ui-button { margin-top: 24px; }
+  .dl-carry-art.ui-cover { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; min-height: 0; }
+  .dl-carry-art img, .dl-art img { object-fit: cover; object-position: 50% 25%; }
+  .dl-recent { margin-bottom: 32px; }
+  .dl-covers { display: grid; gap: 16px; padding-top: 12px; }
+  .dl-covers a { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink); text-decoration: none; font-size: var(--small); }
+  .dl-covers a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+
+  /* Library split: the list and the pane scroll on their own, the page stays put */
+  /* The two-column screens fill <main> and scroll inside themselves. */
+  .shell > main:has(.dl-split, .dl-cross) { display: flex; flex-direction: column; }
+  .shell > main:has(.dl-split, .dl-cross) > div { flex: 1; min-height: 0; }
+  .dl-missing { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  .dl-split { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(400px, 40%) minmax(0, 1fr); height: 100%; min-height: 0; }
+  .dl-list-col { display: flex; flex-direction: column; min-height: 0; padding-left: 16px; }
+  .dl-list-head { display: flex; flex-direction: column; gap: 8px; padding-right: 8px; }
+  .dl-top { display: flex; align-items: center; gap: 8px; }
+  .dl-top h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl-cols, .dl-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 92px 84px; gap: 12px; }
+  .dl-cols { padding: 0 16px 4px 12px; border-bottom: 1px solid var(--rule); }
+  .dl-cols button { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0; border: 0; background: none; color: var(--soft); font-size: var(--small); cursor: pointer; }
+  .dl-cols button:first-child { grid-column: 1 / 3; }
+  .dl-cols button[aria-pressed='true'] { color: var(--ink); }
+  .dl-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 24px 0; }
+  .dl-list[data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; gap: 12px; padding-top: 12px; }
+  .dl-list[data-grid] > .ui-tile { width: auto; }
+  .dl-list[data-grid] > :not(.ui-tile) { grid-column: 1 / -1; }
+  .dl-row { position: relative; align-items: center; width: 100%; min-height: 60px; padding: 3px 16px 3px 12px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 6px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .dl-row > span:not(.dl-what):not(.ui-cover):not(.dl-fav) { font-size: var(--small); color: var(--soft); white-space: nowrap; }
+  .dl-row:hover, .dl-result:hover, .dl-pick:hover { background: var(--hover); }
+  .dl-row[aria-current] { background: var(--wash); }
+  .dl-row[aria-current] b { color: var(--accent-text); }
+  .dl-fav { display: none; color: var(--accent-text); }
+  .dl-fav[data-on] { display: block; position: absolute; right: 2px; top: 4px; font-size: .75rem; }
+  .dl-pane { min-height: 0; overflow-y: auto; background: var(--pane); border-left: 1px solid var(--line); border-top: 1px solid var(--line); border-top-left-radius: 10px; }
+  .dl-pane > .ui-empty { margin-top: 22vh; }
+  .dl-unlist { margin: 16px 0 0 48px; }
+
+  /* One game */
+  .dl-detail { max-width: 860px; padding: 24px 48px; }
+  .dl-art.ui-cover { display: block; width: 100%; height: clamp(132px, 22vh, 250px); aspect-ratio: auto; margin-bottom: 24px; border-radius: 10px; overflow: hidden; }
+  .dl-detail h2, .dl-store > h2 { margin: 0; font-size: 30px; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+  .dl-detail h2 + p, .dl-store > h2 + p { margin: 4px 0 0; color: var(--soft); }
+  .dl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 24px; }
+  .dl-expand { margin-left: auto; }
+  .dl-detail .ui-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; border-top: 1px solid var(--rule); }
+  .dl-detail-tabs { margin-top: 24px; }
+  .dl-tabbody { padding-top: 16px; }
+  .dl-prose { max-width: 62ch; white-space: pre-line; }
+  .dl-back { margin-bottom: 8px; }
+  .dl-full { padding-top: 8px; }
+  .dl-full .dl-detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 48px; max-width: none; padding: 0; align-items: start; }
+  .dl-full .dl-detail > * { grid-column: 1; }
+  .dl-full .dl-detail > .dl-back { grid-column: 1 / -1; justify-self: start; }
+  .dl-full .dl-art.ui-cover { grid-column: 1 / -1; height: clamp(180px, 32vh, 360px); }
+  .dl-full .ui-facts { grid-column: 2; grid-row: 3 / span 2; grid-template-columns: 1fr; }
+  .dl-store { max-width: 960px; }
+  .dl-store > * { margin-bottom: 24px; }
+  .dl-store > h2, .dl-store > .dl-back { margin-bottom: 0; }
+  .dl-store .dl-art { margin: 8px 0 24px; }
+  .dl-store .dl-art.ui-cover { height: clamp(180px, 32vh, 360px); }
+
+  /* Browse */
+  .dl-search { display: flex; gap: 8px; }
+  .dl-search { flex: 1 1 100%; flex-direction: column; align-items: flex-start; }
+  .dl-search .ui-field { align-self: stretch; }
+  .dl-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; font-size: 18px; color: var(--soft); }
+  .dl-sentence .ui-choice { display: flex; align-items: center; gap: 8px; }
+  .dl-sentence .ui-label { color: var(--soft); font-size: 18px; margin: 0; }
+  .dl-sentence select { font-weight: var(--bold); max-width: 18rem; }
+  .dl-sentence p { font-size: var(--small); }
+  .dl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dl-sites { margin-bottom: 16px; }
+  .dl-sites > .ui-button { margin-bottom: 8px; }
+  .dl-result .dl-what > span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .dl-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; border-top: 1px solid var(--rule); }
+  .dl-result { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 40px 16px 8px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .dl-result > .ui-cover { width: 76px; height: 114px; aspect-ratio: auto; flex: none; }
+  .dl-result b { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .dl-result .dl-fav { display: block; position: absolute; right: 8px; top: 16px; color: var(--soft); }
+  .dl-result .dl-fav[data-on] { color: var(--accent-text); font-size: inherit; }
+  .dl-more { height: 1px; }
+
+  /* Mods and Settings: a list on the left, the picked thing on the right */
+  .dl-cross { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100%; min-height: 0; }
+  .dl-cross > nav { min-height: 0; overflow-y: auto; padding: 0 12px 16px 20px; border-right: 1px solid var(--line); }
+  .dl-cross > nav h1 { margin: 8px 0 16px; }
+  .dl-cross > nav h2 { margin: 16px 0 4px; font-size: var(--small); color: var(--soft); font-weight: var(--bold); }
+  .dl-cross > nav p { font-size: var(--small); color: var(--soft); }
+  .dl-pick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .dl-pick[aria-current] { background: var(--wash); color: var(--accent-text); font-weight: var(--bold); }
+  .dl-cross-pane { min-height: 0; overflow-y: auto; }
+  .dl-inner { max-width: 760px; padding: 24px 48px 48px; }
+  .dl-inner > p { color: var(--soft); }
+  .dl-inner > p { margin: 0 0 16px; }
+  .dl-inner h2 { margin: 24px 0 8px; }
+  .dl-inner .ui-field { margin: 8px 0; }
+
+  .dl-group { margin-bottom: 32px; }
+
+  @media (min-width: 1600px) {
+    .dl-page { max-width: 1680px; padding-inline: 48px; }
+    .dl-full { max-width: 1440px; } .dl-full .dl-detail { grid-template-columns: minmax(0, 1fr) 400px; }
+    .dl-store { max-width: 1140px; }
+    .dl-split { grid-template-columns: minmax(640px, 44%) minmax(0, 1fr); }
+    .dl-cols, .dl-row { grid-template-columns: 45px minmax(0, 1fr) 130px 110px; }
+    .dl-row { min-height: 74px; }
+    .dl-row .dl-thumb.ui-cover { width: 44px; height: 66px; }
+    .dl-pane .dl-detail { max-width: 1040px; margin: 0 auto; }
+    .dl-pane .dl-art.ui-cover { height: clamp(250px, 28vh, 360px); }
+    .dl-results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dl-result > .ui-cover { width: 96px; height: 144px; }
+    .dl-cross { grid-template-columns: 340px minmax(0, 1fr); }
+    .dl-inner { max-width: 1040px; }
+  }
+
+  /* Text links are targets too. */
+  .dl-page a, .dl-cross a { display: inline-flex; align-items: center; min-height: 32px; }
+  .dl-page .dl-covers a { align-items: stretch; }
+
+  .dl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; }
+  .dl-cards > button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+  .dl-cards > button:hover { background: var(--hover); }
+  .dl-stack { display: flex; width: 100%; min-height: 96px; }
+  .dl-stack .ui-cover { width: 64px; height: 96px; aspect-ratio: auto; flex: none; }
+  .dl-stack .ui-cover + .ui-cover { margin-left: -16px; box-shadow: -2px 0 0 var(--hover); }
+  .dl-card-name { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+  .dl-card-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

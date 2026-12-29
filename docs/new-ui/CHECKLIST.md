@@ -2,35 +2,35 @@
 
 | Id | Feature | Core hook/action | Panel or screen | Daylight | Hat Trick |
 |---|---|---|---|---|---|
-| G1 | Top tabs reach every Games place | core/nav places | Frame | [ ] | [ ] |
-| G2 | LB and RB step through places | core/nav tabIndexFor | Frame hints | [ ] | [ ] |
+| G1 | Top tabs reach every Games place | core/nav places | Frame | [x] | [x] |
+| G2 | LB and RB step through places | core/nav tabIndexFor | Frame hints | [x] | [x] |
 | G3 | Switch to Recomps and Ports side | core/nav side | Frame | [ ] | [ ] |
 | G4 | Clock, window buttons, Deck Exit, drag | window.api | Frame, ui WindowButtons | [ ] | [ ] |
 | G5 | Update banner with download and restart | useUpdate | UpdateBanner | [ ] | [ ] |
 | G6 | Mod install toast from website links | useToasts | ModToast | [ ] | [ ] |
 | G7 | Selected game art behind the app | core/backdrop | Frame (design may omit) | [ ] | [ ] |
-| G8 | Game tiles with cover fallback and heart | core/covers, toggleFav | ui CoverTile | [ ] | [ ] |
-| G9 | Hint bar with Back and Search | core/nav | look Hints | [ ] | [ ] |
+| G8 | Game tiles with cover fallback and heart | core/covers, toggleFav | ui CoverTile | [x] | [x] |
+| G9 | Hint bar with Back and Search | core/nav | look Hints | [x] | [x] |
 | G10 | Featured game block with View button | useHome hero/open | home | [ ] | [ ] |
 | G11 | Trending row with See all | useHome trending | home | [ ] | [ ] |
 | G12 | New releases row with See all | useHome newGames | home, browse | [ ] | [ ] |
 | G13 | One row per site section | useHome shelves | home, browse | [ ] | [ ] |
 | G14 | Sideways shelves with mouse arrows | useHome shelves | ui Shelf | [ ] | [ ] |
-| G15 | Browse by category buttons | useHome categories | home, browse | [ ] | [ ] |
+| G15 | Browse by category buttons | useHome categories | home, browse | [ ] | [x] |
 | G16 | Loading states with cached results first | useHome loading | home | [ ] | [ ] |
 | G17 | Load error message with Retry | useHome error/reload | home | [ ] | [ ] |
-| G18 | Library grid of installed games | useLibrary items | library | [ ] | [ ] |
-| G19 | Empty library with Browse button | useLibrary | library | [ ] | [ ] |
-| G20 | Game facts, cover, description and Back | useGamePage game | game | [ ] | [ ] |
-| G21 | Collection button shows membership count | useCollections | CollectionMenu | [ ] | [ ] |
+| G18 | Library grid of installed games | useLibrary items | library | [x] | [x] |
+| G19 | Empty library with Browse button | useLibrary | library | [x] | [x] |
+| G20 | Game facts, cover, description and Back | useGamePage game | game | [x] | [x] |
+| G21 | Collection button shows membership count | useCollections | CollectionMenu | [ ] | [x] |
 | G22 | Play, Set and Change executable | useGamePage play/togglePicker | game | [ ] | [ ] |
 | G23 | Browse local files of a game | useGamePage openFiles | FileBrowser | [ ] | [ ] |
-| G24 | Uninstall or remove with confirmation | useGamePage uninstall | game, Dialog | [ ] | [ ] |
+| G24 | Uninstall or remove with confirmation | useGamePage uninstall | game, Dialog | [ ] | [x] |
 | G25 | Launch error and finding-file notice | useGamePage error/installing | game | [ ] | [ ] |
 | G26 | Pick the starting file, unpack, browse | useGamePage choices/unpack | ExePicker | [ ] | [ ] |
 | G27 | Launch options, Proton, Steam entry | useGamePage saveOptions/remakeSteam | LaunchSettings | [ ] | [ ] |
-| G28 | Missing library game with search link | useGamePage missing | game | [ ] | [ ] |
-| G29 | Store game hero with status button | useStoreGame | storeGame | [ ] | [ ] |
+| G28 | Missing library game with search link | useGamePage missing | game | [x] | [x] |
+| G29 | Store game hero with status button | useStoreGame | storeGame | [ ] | [x] |
 | G30 | Download button, queue, progress and errors | useStoreGame quickDownload/progress | DownloadState | [ ] | [ ] |
 | G31 | Installing, Downloaded and Installed states | useStoreGame owned | DownloadState | [ ] | [ ] |
 | G32 | Status notice with Open Downloads link | useStoreGame notice | storeGame | [ ] | [ ] |
@@ -40,54 +40,54 @@
 | G36 | Screenshots grid and full viewer | useStoreGame screenshots | Screenshots | [ ] | [ ] |
 | G37 | About text and system requirements | useStoreGame meta | AboutGame | [ ] | [ ] |
 | G38 | Loading and game not found states | useStoreGame finding | storeGame | [ ] | [ ] |
-| G39 | Mods section opens with installed count | useMods state | GameMods | [ ] | [ ] |
+| G39 | Mods section opens with installed count | useMods state | GameMods | [x] | [x] |
 | G40 | Mod profiles: switch, new, delete | useMods profile | GameMods | [ ] | [ ] |
 | G41 | Update all, check updates, Proton files | useMods check/updateAll | GameMods | [ ] | [ ] |
 | G42 | Unused mods and file clash notices | useMods keepUnused/removeUnused | GameMods | [ ] | [ ] |
 | G43 | Installed mods sort, toggle, order, delete | useMods mine/toggle/move/remove | GameMods | [ ] | [ ] |
 | G44 | Mod search, sort, category, game picker | useMods find | ModSearch | [ ] | [ ] |
 | G45 | Mod result cards with install | useMods find/install | ModSearch | [ ] | [ ] |
-| G46 | Search box across every site | useSearch run | browse | [ ] | [ ] |
+| G46 | Search box across every site | useSearch run | browse | [x] | [x] |
 | G47 | Controller hint before first search | useSearch searched | browse | [ ] | [ ] |
-| G48 | Searching, nothing found and failed messages | useSearch loading/failed | browse | [ ] | [ ] |
+| G48 | Searching, nothing found and failed messages | useSearch loading/failed | browse | [ ] | [x] |
 | G49 | Result count, grid, kept after Back | useSearch games | browse | [ ] | [ ] |
-| G50 | All Games title, count, collecting note | useAllGames total/shown | browse | [ ] | [ ] |
+| G50 | All Games title, count, collecting note | useAllGames total/shown | browse | [x] | [x] |
 | G51 | Site chips, counts, collect games, errors | useAllGames status/collect | SiteStatus | [ ] | [ ] |
 | G52 | Note about sites that block apps | useAllGames status | SiteStatus | [ ] | [ ] |
 | G53 | Filter box and site dropdown | useAllGames filter/site | BrowseFilters | [ ] | [ ] |
 | G54 | Only show feature chips and Clear | useAllGames features/want | BrowseFilters | [ ] | [ ] |
-| G55 | Endless scroll by 60 and empty | useAllGames moreRef/visible | browse | [ ] | [ ] |
-| G56 | Trending grid with ranks and sites | useTrending | browse | [ ] | [ ] |
+| G55 | Endless scroll by 60 and empty | useAllGames moreRef/visible | browse | [ ] | [x] |
+| G56 | Trending grid with ranks and sites | useTrending | browse | [x] | [x] |
 | G57 | Trending spinner and Steam failure | useTrending | browse | [ ] | [ ] |
-| G58 | Category buttons with counts, old links | useCategories | browse | [ ] | [ ] |
-| G59 | New collection button and name box | useCollections create | library, NameForm | [ ] | [ ] |
-| G60 | Collection cards with covers and count | useLibrary views | library | [ ] | [ ] |
+| G58 | Category buttons with counts, old links | useCategories | browse | [ ] | [x] |
+| G59 | New collection button and name box | useCollections create | library, NameForm | [ ] | [x] |
+| G60 | Collection cards with covers and count | useLibrary views | library | [x] | [x] |
 | G61 | Collection colour and rename | useCollection rename/setColor | CollectionOptions | [ ] | [ ] |
-| G62 | Add games popup with search | useCollection searchToAdd | AddGames | [ ] | [ ] |
-| G63 | Delete collection and remove a game | useCollection remove/removeGame | CollectionOptions | [ ] | [ ] |
-| G64 | Favorites view, heart removes a game | useLibrary favorites | library | [ ] | [ ] |
-| G65 | Empty favorites with Browse button | useLibrary favorites | library | [ ] | [ ] |
-| G66 | Mods header counts, check all, settings | useModOverview checkAll | mods | [ ] | [ ] |
-| G67 | Your modded games with update badge | useModOverview modded | mods | [ ] | [ ] |
+| G62 | Add games popup with search | useCollection searchToAdd | AddGames | [ ] | [x] |
+| G63 | Delete collection and remove a game | useCollection remove/removeGame | CollectionOptions | [ ] | [x] |
+| G64 | Favorites view, heart removes a game | useLibrary favorites | library | [x] | [x] |
+| G65 | Empty favorites with Browse button | useLibrary favorites | library | [ ] | [x] |
+| G66 | Mods header counts, check all, settings | useModOverview checkAll | mods | [x] | [ ] |
+| G67 | Your modded games with update badge | useModOverview modded | mods | [x] | [ ] |
 | G68 | Ready to mod installed games | useModOverview ready | mods | [ ] | [ ] |
 | G69 | Popular modding games with site links | useModOverview popular | mods | [ ] | [ ] |
 | G70 | Nexus key notice, loading and error | useModOverview hasKey/error | mods | [ ] | [ ] |
-| G71 | Download rows with progress and speed | useDownloads items | DownloadRow | [ ] | [ ] |
+| G71 | Download rows with progress and speed | useDownloads items | DownloadRow | [x] | [x] |
 | G72 | Pause, Resume, Cancel and Clear buttons | useDownloads actions | DownloadRow | [ ] | [ ] |
 | G73 | Approve install, delete, install anyway | useDownloads install/installAnyway | DownloadRow | [ ] | [ ] |
-| G74 | Coloured notes and empty downloads state | useDownloads | downloads | [ ] | [ ] |
+| G74 | Coloured notes and empty downloads state | useDownloads | downloads | [ ] | [x] |
 | G75 | Download location, drives and concurrent limit | useSettings set/drives | SettingsRows downloads | [ ] | [ ] |
 | G76 | Game sites switches, add and remove | useSettings sites | SettingsRows sites | [ ] | [ ] |
 | G77 | Nexus key and mod link options | useSettings nexus/modLinks | SettingsRows mods | [ ] | [ ] |
 | G78 | Export and import profile file | useSettings profile | SettingsRows profile | [ ] | [ ] |
-| G79 | Settings saved note after changes | useSettings saved | settings, Toast | [ ] | [ ] |
+| G79 | Settings saved note after changes | useSettings saved | settings, Toast | [ ] | [x] |
 | G80 | Collection menu with ticks and new | useCollections | CollectionMenu | [ ] | [ ] |
 | G81 | Screenshot viewer with arrows and Escape | none | Screenshots | [ ] | [ ] |
 | G82 | In-app file browser popup | window.api.listFolder | FileBrowser | [ ] | [ ] |
-| G83 | On-screen keyboard for text boxes | gamepad-keyboard event | OnScreenKeyboard | [ ] | [ ] |
-| G84 | A selects, B goes back | useGamepad | all screens | [ ] | [ ] |
-| G85 | X favorite, Y search, bumpers tabs | useGamepad, core/nav | all screens | [ ] | [ ] |
-| G86 | Delete actions need a second step | action after confirm | Dialog confirm | [ ] | [ ] |
+| G83 | On-screen keyboard for text boxes | gamepad-keyboard event | OnScreenKeyboard | [x] | [ ] |
+| G84 | A selects, B goes back | useGamepad | all screens | [x] | [x] |
+| G85 | X favorite, Y search, bumpers tabs | useGamepad, core/nav | all screens | [x] | [x] |
+| G86 | Delete actions need a second step | action after confirm | Dialog confirm | [x] | [x] |
 | P1 | Ports places with LB and RB | usePortsBar places/step | Frame | [ ] | [ ] |
 | P2 | Tool buttons with order and More | usePortsBar buttons | Frame | [ ] | [ ] |
 | P3 | Downloads badge counts jobs and updates | usePortsBar badge | Frame | [ ] | [ ] |

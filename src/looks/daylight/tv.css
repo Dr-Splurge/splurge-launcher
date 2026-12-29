@@ -1,0 +1,27 @@
+/* TV mode in Daylight: a slim column of words, a calm list, the focused app's picture and facts at the right. */
+html[data-look='daylight'].tv {
+  --tv-bg: var(--page); --tv-card: var(--pane); --tv-card-on: var(--wash); --tv-ink: var(--ink); --tv-soft: var(--soft);
+  --tv-focus: var(--accent-text); --tv-tab-on: var(--side-selected); --tv-tab-on-ink: var(--side-ink);
+  --tv-chip: var(--side-selected); --tv-chip-ink: var(--side-ink);
+}
+html[data-look='daylight'].tv .tv-frame {
+  --column: 14rem;
+  grid-template: 'brand body' auto 'status body' auto 'tabs body' minmax(0, 1fr) 'tabs hints' auto / var(--column) minmax(0, 1fr);
+  column-gap: 2rem;
+  background: linear-gradient(90deg, var(--side) calc(5vw + var(--column) + .8rem), var(--tv-bg) 0);
+}
+html[data-look='daylight'].tv :is(.tv-brand, .tv-tabs, .tv-status) { color: var(--side-ink); }
+html[data-look='daylight'].tv .tv-tabs { flex-direction: column; align-items: stretch; gap: .2rem; }
+html[data-look='daylight'].tv .tv-tabs > .tv-key { align-self: flex-start; margin-left: .4rem; color: var(--side-soft); }
+html[data-look='daylight'].tv .tv-tablist { flex-direction: column; gap: .15rem; }
+html[data-look='daylight'].tv .tv-status { flex-direction: column; align-items: flex-start; gap: .4rem; }
+html[data-look='daylight'].tv .tv-leave { margin-left: -.2rem; }
+html[data-look='daylight'].tv .tv-hints { color: var(--tv-soft); }
+/* A row, not a card, until it is picked: then it is pane coloured with a bar, joined to the facts. */
+html[data-look='daylight'].tv .tv-split .tv-tile { background: transparent; border-radius: .4rem; }
+html[data-look='daylight'].tv .tv-split .tv-tile:focus { background: var(--tv-card-on); box-shadow: inset .45rem 0 0 var(--tv-focus); }
+html[data-look='daylight'].tv :focus { outline: 4px solid var(--tv-focus); outline-offset: 2px; box-shadow: none; }
+html[data-look='daylight'].tv .tv-split .tv-tile:focus { outline: 4px solid var(--tv-focus); outline-offset: -4px; transform: none; box-shadow: inset .7rem 0 0 var(--tv-focus); }
+html[data-look='daylight'].tv .tv-track .tv-tile:focus { outline: 4px solid var(--tv-focus); transform: scale(1.04); }
+html[data-look='daylight'].tv .tv-tile:focus > :first-child { box-shadow: none; }
+html[data-look='daylight'].tv :is(.tv-tabs, .tv-status) :focus { outline-color: var(--side-focus); }
