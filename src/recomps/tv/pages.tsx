@@ -1,21 +1,28 @@
 // The TV tabs: Home, All and consoles, Playlists, Discover, Downloads.
 import { type ReactNode } from 'react'
-import { ask, Sheet } from '../actions'
+import { useNavigate } from 'react-router-dom'
+import { ask, play, Sheet } from '../actions'
+import { useLook } from '../../looks/look'
 import { Button, Empty, Failed, Spinner } from '../../ui'
 import { orderShelves, type Shelf } from '../discover'
-import { Downloads } from '../pages/Downloads'
-import { About, appItem, entryItem, Grid, Row } from './tiles'
+import { About, appItem, compact, entryItem, Grid, pageOf, Row, tiny } from './tiles'
 import type { AppQuery, Facets } from '../types'
 import { catalogSorts, kept, useTvDiscover, useTvHome, useTvLibrary, useTvPlaylists, useTvResults, useTvShelf } from '../../core/tv/pages'
 
 export function Home() {
   const { library, loaded, setFocused, scroller, shown, current, entry } = useTvHome()
-  if (!shown.length) return loaded ? <div className="tv-pad"><Empty title="Nothing here yet"><p>Open Discover to find something to play.</p></Empty></div> : <Spinner />
+  const navigate = useNavigate()
+  const blocks = useLook().look === 'hattrick'
+  if (!shown.length) return loaded ? <div className="tv-pad"><Empty title="Nothing here yet"><p>Open Discover to find something to play.</p><Button kind="main" onClick={() => navigate('/recomps/tv/discover')}>Open Discover</Button></Empty></div> : <Spinner />
   return (
     <>
-      <About className="tv-hero" item={current} />
-      <div ref={scroller} className="tv-scroll">
-        {shown.map(([id, title, items]) => <Row key={id} id={id} title={title} items={items} onFocus={setFocused} />)}
+      {!tiny() && <About className="tv-hero" item={current}>
+        {blocks && current && (current.entry?.installed && !current.entry.running && !current.entry.missing
+          ? <Button kind="main" icon="play" className="tv-go" onClick={() => play(current.entry!.key)}>Play</Button>
+          : <Button kind="main" className="tv-go" onClick={() => navigate(pageOf(current))}>Open</Button>)}
+      </About>}
+      <div ref={scroller} className="tv-scroll tv-rows">
+        {shown.map(([id, title, items]) => <Row key={id} id={id} title={title} items={items} onFocus={setFocused} wide={blocks || compact()} />)}
       </div>
     </>
   )
@@ -89,5 +96,3 @@ export function Discover() {
     </>
   )
 }
-
-export const DownloadsPage = () => <div className="tv-reuse tv-scroll tv-old shell-old"><Downloads /></div>

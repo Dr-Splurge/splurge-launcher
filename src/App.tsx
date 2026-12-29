@@ -24,7 +24,7 @@ export default function App() {
   const tv = isTv(pathname) // full screen, with its own tabs and hints
   const gallery = pathname === '/gallery' && galleryAllowed()
   const bare = tv || gallery
-  const old = useIsOld(pathname) || tv
+  const old = useIsOld(pathname)
   const Frame = useLookModule()?.Frame
   // Remembered so the app opens in the mode it was left in (see main.tsx).
   useEffect(() => localStorage.setItem('mode', recomps ? 'recomps' : 'games'), [recomps])
@@ -35,7 +35,7 @@ export default function App() {
       {old && <div className="shell-under"><Backdrop /></div>}
       <main className={old ? 'shell-old' : ''}>
         {!bare && <UpdateBanner />}
-        <div className={old && !tv ? 'px-10 pt-4 pb-10' : ''}>
+        <div className={old ? 'px-10 pt-4 pb-10' : ''}>
           {gallery ? <Suspense><Gallery /></Suspense> : recomps ? <RecompsApp /> : (
             <Routes>
               {gameRoutes.map(([path, id, Old]) => <Route key={path} path={path} element={<Screen id={id} old={Old} />} />)}

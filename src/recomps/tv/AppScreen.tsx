@@ -50,7 +50,7 @@ function Uninstall({ entry, done }: { entry: Entry; done: () => void }) {
 
 export function AppScreen() {
   const slug = useParams().slug!
-  const { library, own, app, entry, view, box, error, load, consoleName, options, afterUninstall } = useTvApp(slug)
+  const { library, own, app, entry, view, box, error, load, consoleName, options, closePart, afterUninstall } = useTvApp(slug)
 
   // Hat Trick's tabs are under the page: down past the options goes to them, up to Leave TV mode.
   const band = useLook().look === 'hattrick'
@@ -99,7 +99,7 @@ export function AppScreen() {
           {view === 'versions' && <Releases slug={slug} entry={entry} app={(app ?? { slug }) as AppDetail['entry']} />}
           {view === 'saves' && <Saves entry={entry!} />}
           {view === 'mods' && <Mods slug={slug} entry={entry} launcher={app?.launcher} />}
-          {view === 'setup' && <><Setup entry={entry!} /><p className="hidden only:block">This app needs no setup.</p></>}
+          {view === 'setup' && <><Setup entry={entry!} /><div className="hidden only:block"><p className="mb-4">This app needs no setup.</p><Button onClick={closePart}>Back</Button></div></>}
           {view === 'uninstall' && <Uninstall entry={entry!} done={afterUninstall} />}
         </div>
       )}

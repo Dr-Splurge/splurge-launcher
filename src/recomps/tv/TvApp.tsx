@@ -1,5 +1,5 @@
 // TV mode: the tabs, the page, and the buttons that work right now. Each look's tv.css places them.
-import { useLayoutEffect, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useLook } from '../../looks/look'
 import { buttonNames, padSource, type Binds } from '../pure'
@@ -8,7 +8,8 @@ import { actions } from './actions'
 import { AppScreen } from './AppScreen'
 import { leaveTv } from './entry'
 import { buttonName, type Button, type PadStyle } from './logic'
-import { Discover, DownloadsPage, Home, LibraryGrid, Playlists } from './pages'
+import { DownloadsPage } from './Downloads'
+import { Discover, Home, LibraryGrid, Playlists } from './pages'
 import { TvSettings } from './TvSettings'
 import { BASE, lastTab, places, useTvTabs } from '../../core/tv/tabs'
 
@@ -27,13 +28,6 @@ export function TvApp({ notice }: { notice: ReactNode }) {
 
   // Daylight keeps the tabs in a column beside the page, Hat Trick in a band under it.
   const column = useLook().look === 'daylight'
-  // App counts TV as a page not redrawn yet (.shell-old), which pins the dark tokens: in Light that is dark on dark.
-  useLayoutEffect(() => {
-    const main = document.querySelector('main')
-    main?.classList.remove('shell-old')
-    return () => main?.classList.add('shell-old')
-  }, [])
-
   const hint = (keys: Button[], label: string, onClick?: () => void) => (
     <button key={keys.join()} tabIndex={-1} onClick={onClick} disabled={!onClick} className="tv-hint">
       {keys.map(k => <Key key={k} button={k} style={shell.style} binds={prefs.binds} swap={prefs.swapAB} />)}{label}

@@ -90,8 +90,9 @@ export function useTvApp(slug: string) {
     return () => clearInterval(timer)
   }, [view])
 
+  const closePart = () => setView('main')
   useActions({
-    back: () => (view === 'main' ? false : (setView('main'), true)),
+    back: () => (view === 'main' ? false : (closePart(), true)),
     x: entry && view === 'main' ? [pinned.includes(entry.key) ? 'Unpin' : 'Pin', () => togglePin(entry.key)] : undefined,
   })
 
@@ -114,5 +115,5 @@ export function useTvApp(slug: string) {
     option('remove', 'Remove from library', () => remove(entry!), entry && (!entry.installed || theirs)),
   ].flat()
   const afterUninstall = () => { from.current = 'versions'; setView('main') }
-  return { library, own, app, entry, hero, view, box, error, load, consoleName, options, afterUninstall }
+  return { library, own, app, entry, hero, view, box, error, load, consoleName, options, closePart, afterUninstall }
 }

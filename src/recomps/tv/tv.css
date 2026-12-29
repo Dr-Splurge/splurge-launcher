@@ -22,17 +22,23 @@ html.tv .tv-pad { padding: 1rem .75rem; }
 html.tv .tv-h2 { padding: .2rem .75rem 0; font-size: 1.6rem; font-weight: 800; line-height: 1.25; }
 html.tv .tv-soft { color: var(--tv-soft); }
 html.tv .tv-label { font-weight: 800; }
-html.tv .tv-track { display: flex; align-items: flex-start; padding: .5rem .75rem 0; overflow-x: auto; overflow-y: hidden; }
+html.tv .tv-track { display: flex; align-items: flex-start; padding: .6rem .75rem; overflow-x: auto; overflow-y: hidden; }
 html.tv .tv-shelf { min-height: 22rem; }
 html.tv .tv-gridpad { padding-inline: .75rem; }
 html.tv .tv-grid { display: grid; justify-content: center; }
 
 html.tv .tv-tile { position: relative; display: block; flex: none; overflow: hidden; border-radius: .8rem; background: var(--tv-card); color: var(--tv-ink); text-align: left; }
-html.tv .tv-cover { display: block; position: relative; overflow: hidden; }
+html.tv .tv-cover { display: block; position: relative; overflow: hidden; height: 10rem; }
+html.tv .tv-tile.tv-wide { display: flex; align-items: stretch; }
+html.tv .tv-wide .tv-cover { flex: none; width: 5.6rem; height: auto; }
+html.tv .tv-wide .tv-text { flex: 1; align-self: center; }
+html.tv .tv-wide .tv-name { -webkit-line-clamp: 1; }
 html.tv .tv-cover :is(.p-picture, .p-picture > *, img) { width: 100%; height: 100%; object-fit: cover; }
 html.tv .tv-text { display: block; min-width: 0; }
 html.tv .tv-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; padding: .3rem .5rem 0; font-weight: 700; line-height: 1.2; }
-html.tv .tv-tile .ui-rating { display: flex; justify-content: flex-start; gap: .1rem .5rem; padding: 0 .5rem .5rem; border: 0; font-size: 1.25rem; line-height: 1.2; color: inherit; --bar: .45rem; }
+html.tv .tv-tile .ui-rating { display: flex; justify-content: flex-start; gap: .1rem .5rem; padding: 0 .5rem .5rem; border: 0; font-size: 1.25rem; line-height: 1.2; color: inherit; --bar: .45rem; flex-wrap: wrap; }
+/* A long rating takes a second line, never the card's edge. */
+html.tv .tv-tile .ui-rating-word { min-width: 0; max-width: 100%; white-space: normal; border-radius: .8rem; padding-inline: .45rem; }
 html.tv .tv-badge { position: absolute; top: .4rem; left: .4rem; padding: 0 .5rem; border-radius: .5rem; font-size: 1.25rem; font-weight: 800; background: var(--tv-card-on); color: var(--tv-ink); }
 html.tv .tv-job { position: absolute; left: .5rem; right: .5rem; bottom: .4rem; height: .8rem; }
 
@@ -42,7 +48,8 @@ html.tv .tv-split > .tv-scroll { flex: 0 0 55%; }
 html.tv .tv-split .tv-tile { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; width: 100%; padding: .3rem .6rem .3rem .3rem; }
 html.tv .tv-split .tv-cover { height: 5rem; border-radius: .4rem; }
 html.tv .tv-split .tv-name { -webkit-line-clamp: 1; padding: 0; }
-html.tv .tv-split .tv-tile .ui-rating { flex-wrap: nowrap; align-items: center; padding: 0; white-space: nowrap; }
+html.tv .tv-split .tv-tile .ui-rating { flex-wrap: wrap; align-items: center; gap: 0 .5rem; padding: 0; white-space: nowrap; }
+html.tv .tv-split .tv-tile .ui-rating-word { white-space: nowrap; }
 html.tv .tv-split .tv-tile .ui-rating-bar { flex: 1 1 0; min-width: 0; max-width: 6rem; }
 html.tv .tv-split .tv-badge { position: static; }
 html.tv .tv-split .tv-job { position: static; width: 7rem; }
@@ -66,16 +73,28 @@ html.tv .tv-hero > .tv-soft { overflow: hidden; white-space: nowrap; text-overfl
 
 html.tv .tv-appbox { display: flex; flex: 1; min-height: 0; }
 html.tv .tv-app { display: flex; flex: 1; min-width: 0; min-height: 0; align-items: center; gap: 1.5rem; }
-html.tv .tv-app-info { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: .4rem; padding: .3rem .75rem; max-height: 100%; overflow: hidden; }
+html.tv .tv-app-info { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: .4rem; padding: .3rem .75rem; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+html.tv .tv-app-info > * { flex: none; }
+html.tv .tv-app-info > .tv-desc { flex: 0 1 auto; min-height: 0; }
 html.tv .tv-app-info .tv-logo { align-self: flex-start; max-height: 5rem; max-width: 20rem; object-fit: contain; }
-html.tv .tv-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; flex: none; font-size: 2.6rem; font-weight: 850; line-height: 1.1; }
+html.tv .tv-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; flex: none; font-size: 3.8rem; font-weight: 900; line-height: 1.05; }
 html.tv .tv-alert { color: var(--bad, var(--tv-ink)); font-weight: 700; }
 html.tv .tv-main-buttons { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: .8rem; padding: .5rem 0; }
 html.tv .tv-main-buttons .ui-button { min-height: 3.6rem; min-width: 11rem; font-size: 1.5rem; }
+/* the progress gives way so Cancel stays inside the column */
+html.tv .tv-main-buttons .p-state { flex-wrap: wrap; max-width: 100%; }
+html.tv .tv-main-buttons .p-state > div:first-child { flex: 1 1 8rem; width: auto; min-width: 0; }
 html.tv .tv-options { display: flex; flex-direction: column; flex: none; width: 15rem; max-height: 100%; gap: .35rem; padding: .4rem; overflow-y: auto; }
 html.tv .tv-option { flex: none; padding: .35rem .9rem; border-radius: .7rem; background: var(--tv-card); color: var(--tv-ink); font-weight: 700; text-align: left; }
-html.tv .tv-app-pic { flex: none; width: 13rem; height: 19.5rem; overflow: hidden; border-radius: .8rem; }
+html.tv .tv-app-pic { flex: none; width: 36%; height: 100%; max-height: 40rem; overflow: hidden; border-radius: 1.4rem; }
 html.tv .tv-app-pic :is(*, img) { width: 100%; height: 100%; object-fit: cover; }
+/* large TV sizes: the picture gives its room to the words and buttons */
+html.tv .tv-app { container-type: inline-size; }
+@container (max-width: 46rem) {
+  html.tv .tv-app-pic { display: none; }
+  html.tv .tv-app-info .tv-title { font-size: 2.6rem; }
+  html.tv .tv-app-info .ui-button { min-width: 0; }
+}
 
 html.tv .tv-search { display: flex; flex: none; gap: .75rem; padding: .4rem .75rem; }
 html.tv .tv-search input { flex: 1; min-width: 0; padding: .4rem 1rem; border-radius: .7rem; background: var(--tv-card); color: var(--tv-ink); font-size: 1.25rem; }
@@ -103,8 +122,21 @@ html[data-look].tv :is(.tv-frame, [role='dialog'], [data-gamepad-trap]) .\!text-
 html[data-look].tv [data-gamepad-trap] .ui-glyph { font-size: 1.25rem; height: auto; min-height: 1.6em; min-width: 1.6em; }
 html[data-look].tv .tv-frame .tv-main-buttons :is(span, p) { font-size: 1.25rem; }
 html[data-look][data-theme].tv .ui-sheet-title, html[data-look].tv .tv-frame h2:not(.tv-h2) { font-size: 1.5rem; }
-/* The reused Downloads page's green buttons are too faint from a couch: the look's main button instead. */
-html[data-look].tv .tv-old .bg-go { background: var(--main); color: var(--main-ink); border-color: var(--main); }
-/* Downloads is not redrawn yet, so it keeps the dark ground its white text needs, also in a light theme. */
-html[data-look].tv .tv-old.shell-old { background: var(--page); color: var(--ink); --control-ink: var(--ink); --progress-fill: var(--accent-text); --track: var(--line); border-radius: .8rem; }
 html[data-look][data-theme].tv .tv-frame .ui-progress { height: .6rem; }
+
+/* Rows fade out at the bottom, so a cut row reads as more below; the picked one stays clear of the fade. */
+html.tv .tv-body .tv-scroll:not(.tv-old) { mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); padding-bottom: 2.5rem; scroll-padding-bottom: 2.5rem; }
+html.tv .tv-tile { scroll-margin-block: 3rem .5rem; }
+
+/* Downloads: a block for each job. */
+html.tv .tv-dl { display: flex; flex-direction: column; gap: .6rem; padding-inline: .75rem; }
+html.tv .tv-dl > * { flex: none; }
+html.tv .tv-dl-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .4rem .4rem .2rem; }
+html.tv .tv-dl-head .tv-h2 { padding-inline: 0; }
+html.tv .tv-dl ul { display: flex; flex-direction: column; gap: .6rem; padding-inline: .4rem; }
+html[data-look].tv .tv-dl .p-port-download { padding: .8rem 1.2rem; border: 0; border-radius: 1.1rem; background: var(--tv-card); color: var(--tv-ink); }
+html[data-look].tv .tv-dl .p-port-download > div:first-child > :first-child { width: 4.6rem !important; height: 6.4rem; border-radius: .6rem; overflow: hidden; }
+html[data-look].tv .tv-dl .p-port-download .ui-row-title { font-size: 1.7rem; font-weight: 800; }
+html[data-look].tv .tv-dl .p-port-download .ui-row-note { color: var(--tv-soft); }
+html.tv .tv-dl .ui-button { flex: none; scroll-margin-block: 5rem 3rem; }
+html.tv .tv-notes { margin-top: .8rem; max-height: 14rem; overflow-y: auto; padding: .5rem 1rem; border-radius: .7rem; border: 2px solid var(--tv-soft); }
