@@ -20,7 +20,7 @@ html[data-look='hattrick'].tv .tv-hero { position: relative; flex: 1 1 0; min-he
 html[data-look='hattrick'].tv .tv-hero > * { grid-column: 1; padding-left: 2rem; }
 html[data-look='hattrick'].tv .tv-hero > .tv-soft { color: var(--white); }
 html[data-look='hattrick'].tv .tv-hero .tv-heading { font-size: 3.6rem; font-weight: 900; -webkit-line-clamp: 2; }
-html[data-look='hattrick'].tv .tv-hero .tv-art { grid-column: 3; grid-row: 1 / span 6; position: absolute; inset: 0; padding: 0; border-radius: 0; }
+html[data-look='hattrick'].tv .tv-hero .tv-art { grid-column: 3; grid-row: auto; position: absolute; inset: 0; padding: 0; border-radius: 0; }
 html[data-look='hattrick'].tv .tv-hero .tv-go { grid-column: 2; grid-row: 1 / span 5; align-self: center; padding: 0; }
 html[data-look='hattrick'].tv .tv-hero + .tv-rows { flex: none; height: 15rem; }
 /* The desktop's round lemon Play, also on the port screen. */

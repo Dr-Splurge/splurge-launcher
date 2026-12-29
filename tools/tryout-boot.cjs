@@ -89,7 +89,8 @@ ipcMain.handle = (channel, fn) => handle(channel, guards[channel] ? (...args) =>
 
 app.on('browser-window-created', (_, win) => {
   win.on('page-title-updated', e => e.preventDefault())
-  win.setTitle('TRY-OUT - new look')
+  // Later: the window gets its own title just after this event.
+  setImmediate(() => { if (!win.isDestroyed()) win.setTitle('TRY-OUT - new look') })
 })
 
 require('./main.js')
