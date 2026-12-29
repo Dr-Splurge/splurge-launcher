@@ -4,7 +4,7 @@ import { verdict } from '../format'
 import type { CatalogApp } from '../types'
 
 export const tierBars = { runs: 'bg-emerald-500', minor: 'bg-amber-400', major: 'bg-orange-500', broken: 'bg-red-500' }
-export const tierNames = { runs: 'run well', minor: 'minor problems', major: 'major problems', broken: 'not working' }
+export const tierNames = { runs: 'running well', minor: 'with minor problems', major: 'with major problems', broken: 'not working' }
 type Tier = keyof typeof tierBars
 const tiers = Object.keys(tierBars) as Tier[]
 
