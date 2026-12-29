@@ -69,7 +69,7 @@ function Browser({ folder, title, extensions, done }: Want) {
   return (
     <div data-gamepad-trap className="p-browser ui-backdrop fixed inset-0 z-[55] flex items-center justify-center p-6"
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); up() } }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={title} data-wide className="ui-dialog flex max-h-full w-full flex-col p-5">
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} data-wide className="ui-dialog !outline-none flex max-h-full w-full flex-col p-5">
         <h2 className="text-lg font-bold">{title}</h2>
         <p className="mb-3 break-all text-sm ui-row-note">{top ? 'Places' : list?.path}</p>
         {error && <p role="alert" className="mb-2"><Badge tone="bad" className="!inline !whitespace-normal">{error}</Badge></p>}
