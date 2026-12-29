@@ -49,6 +49,6 @@ if (!ok(`gh release view ${tag}`)) {
   const head = execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8' }).trim()
   run(`gh release create ${tag} --draft --title ${tag} --generate-notes --target ${head}`)
 }
-run(`gh release upload ${tag} "${exe}" "${exe}.blockmap" release-linux/SplurgeLauncher-SteamOS.tar.gz release/latest.yml release-linux/latest-steamos.json --clobber`)
+run(`gh release upload ${tag} "${exe}" "${exe}.blockmap" release-linux/SplurgeLauncher-SteamDeck.AppImage release-linux/SplurgeLauncher-SteamOS.tar.gz release/latest.yml release-linux/latest-steamos.json --clobber`)
 run(`gh release edit ${tag} --draft=false --latest`)
 console.log(`\n${tag} published to GitHub Releases!`)
