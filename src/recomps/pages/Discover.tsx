@@ -1,17 +1,15 @@
 import { useNavigate } from 'react-router-dom'
-import { typeName, words } from '../format'
+import { } from '../format'
 import { entryFor, setDiscover } from '../store'
 import { groupByGame } from '../discover'
-import { hideApp, Toggle } from '../components/menus'
+import { hideApp } from '../../panels/ports/menus'
 import { Front } from './discover/Front'
-import { AppCard, gridClass, useOpenApp } from '../components/AppCard'
+import { DiscoverFilters } from '../../panels/ports/DiscoverFilters'
+import { AppCard, gridClass, useOpenApp } from '../../panels/ports/AppCard'
 import { Art, Button, Credit, Empty, Failed, Offline, Spinner } from '../components/ui'
 import { SearchIcon } from '../components/Icons'
 import type { CatalogApp } from '../types'
 import { sorts } from '../../core/ports/discover'
-import { genres } from '../../core/ports/discover'
-import { formats } from '../../core/ports/discover'
-import { verdicts } from '../../core/ports/discover'
 import type { Filters } from '../../core/ports/discover'
 import { useHiddenApps } from '../../core/ports/discover'
 import { useDiscover } from '../../core/ports/discover'
@@ -54,24 +52,12 @@ function GameCard({ ports }: { ports: CatalogApp[] }) {
 }
 
 export function Discover() {
-  const { library, ready, saved, navigate, selection, setSelection, text, setText, term, sort, setSort, filters, panel, setPanel, results, setResults, facets, games, input, sentinel, f, key, current, front, load, openApp, onlyHidden, setOnlyHidden, toggle1, seeAll, chosen, addChosen, shown, set, toggle, brands, developers, chips, clear, toggleGames, toggleFront } = useDiscover()
+  const d = useDiscover()
+  const { library, ready, saved, navigate, selection, setSelection, text, setText, term, sort, setSort, filters, panel, setPanel, results, setResults, games, input, sentinel, f, key, current, front, load, onlyHidden, toggle1, seeAll, chosen, addChosen, shown, set, chips, clear, toggleGames, toggleFront } = d
   const card = (a: CatalogApp) => <AppCard key={a.catalogId || a.id} app={a} entry={entryFor(library, a)}
     selecting={!!selection} selected={selection?.has(a.slug)} onToggle={toggle1} />
 
   const field = 'rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-white focus:border-accent'
-  const select = (label: string, value: string, options: [string, string][], onChange: (v: string) => void) => (
-    <label className="flex flex-col gap-1 text-xs text-muted">{label}
-      <select value={value} onChange={e => onChange(e.target.value)} className={field}>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
-  )
-  const any = (o: Record<string, string>): [string, string][] => [['', 'Any'], ...Object.entries(o)]
-  const pill = (on: boolean, label: string, onClick: () => void, disabled = false) => (
-    <button key={label} onClick={onClick} aria-pressed={on} disabled={disabled}
-      className={`rounded-full px-2.5 py-1 text-xs disabled:opacity-40 ${on ? 'bg-accent text-white' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}>{label}</button>
-  )
-
   return (
     <div onKeyDown={e => { if (e.key === 'Escape' && selection) setSelection(null); else if (e.key === 'Escape') setPanel(false) }}>
       <div className="flex flex-wrap items-center gap-3">
@@ -88,41 +74,7 @@ export function Discover() {
         {!front && !saved.games && <Button aria-pressed={!!selection} kind={selection ? 'primary' : 'plain'} onClick={() => setSelection(selection ? null : new Map())}>Select</Button>}
       </div>
 
-      {panel && (
-        <div className="mt-3 max-h-[45vh] space-y-4 overflow-y-auto rounded-xl border border-white/10 bg-surface/80 p-4">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
-            {select('Platform', f.platforms, any({ windows: 'Windows', linux: 'Linux', macos: 'macOS', android: 'Android', ios: 'iOS' }), v => set({ platforms: v }))}
-            {select('Type', f.projectTypes, any(typeName), v => set({ projectTypes: v }))}
-            {select('Format', f.formats, any(formats), v => set({ formats: v }))}
-            {select('Player verdict', f.verdicts, any(verdicts), v => set({ verdicts: v }))}
-            {select('AI use', f.ai, [['', 'Any'], ['no-generated', 'Hide AI generated'], ['no-ai', 'Hide all AI use']], v => set({ ai: v as Filters['ai'] }))}
-            {select('Developer', f.developer, [['', 'Any'], ...developers], v => set({ developer: v, developerName: developers.find(d => d[0] === v)?.[1] ?? '' }))}
-            {select('My library', f.mine, [['', 'Any'], ['in', 'In my library only'], ['out', 'Not in my library']], v => set({ mine: v as Filters['mine'] }))}
-          </div>
-          <div>
-            <p className="mb-1 text-xs text-muted">Maker</p>
-            <div className="flex flex-wrap gap-1.5">{brands.map(m => pill(f.makers.includes(m), m === 'OtherPlatforms' ? 'Other' : m, () => set({ makers: toggle(f.makers, m) })))}</div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {pill(f.easy, 'Easy setup only', () => set({ easy: !f.easy }))}
-            <Toggle on={saved.hideOwned} onClick={() => setDiscover({ hideOwned: !saved.hideOwned })}>Hide apps in my library</Toggle>
-            <Toggle on={onlyHidden} onClick={() => { setOnlyHidden(!onlyHidden); setSelection(null) }}>Only hidden</Toggle>
-          </div>
-          {brands.map(brand => (
-            <div key={brand}>
-              <p className="mb-1 text-xs text-muted">{brand === 'OtherPlatforms' ? 'Other' : brand}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {facets!.consoles.filter(c => c.brand === brand).map(c =>
-                  pill(f.consoles.includes(c.id), c.name, () => set({ consoles: toggle(f.consoles, c.id) }), !f.consoles.includes(c.id) && f.consoles.length >= 8))}
-              </div>
-            </div>
-          ))}
-          <div>
-            <p className="mb-1 text-xs text-muted">Genre</p>
-            <div className="flex flex-wrap gap-1.5">{genres.map(g => pill(f.genres.includes(g), words(g), () => set({ genres: toggle(f.genres, g) })))}</div>
-          </div>
-        </div>
-      )}
+      {panel && <DiscoverFilters d={d} />}
 
       <div className="mt-3 flex min-h-[1.75rem] flex-wrap items-center gap-1.5">
         {chips.map(([label, patch]) => (

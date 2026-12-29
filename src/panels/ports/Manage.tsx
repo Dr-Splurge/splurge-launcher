@@ -1,22 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { recomps } from '../../api'
-import { chooseProgram, pick, remove, rename, run, uninstall } from '../../actions'
-import { date, portName } from '../../format'
-import { hasUpdate, useStore } from '../../store'
-import { members } from '../../match'
-import { addToSteam, desktopShortcut, removeFromSteam, RunnerRows } from '../../pc'
-import { appPlaylists, editTags, Toggle } from '../../components/menus'
-import { thisOs } from '../../format'
-import { Button } from '../../components/ui'
-import type { Entry } from '../../types'
+import { recomps } from '../../recomps/api'
+import { chooseProgram, pick, remove, rename, run, uninstall } from '../../recomps/actions'
+import { date, portName } from '../../recomps/format'
+import { hasUpdate, useStore } from '../../recomps/store'
+import { members } from '../../recomps/match'
+import { addToSteam, desktopShortcut, removeFromSteam, RunnerRows } from './pc'
+import { appPlaylists, editTags, Toggle } from './menus'
+import { thisOs } from '../../recomps/format'
+import { Badge, Button, Field } from '../../ui'
+import type { Entry } from '../../recomps/types'
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex flex-wrap items-center gap-3 border-b border-white/10 py-3 text-sm">
-    <span className="w-32 shrink-0 text-muted">{label}</span>
+  <div className="flex flex-wrap items-center gap-3 border-b py-3 text-sm">
+    <span className="w-32 shrink-0 ui-row-note">{label}</span>
     {children}
   </div>
 )
-const field = 'rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-sm text-white focus:border-accent'
 
 export function Manage({ entry }: { entry: Entry }) {
   const i = entry.installed
@@ -42,7 +41,7 @@ export function Manage({ entry }: { entry: Entry }) {
   const pre = entry.prereleases === undefined ? '' : String(entry.prereleases)
 
   return (
-    <div>
+    <div className="p-manage">
       <Row label="Name"><span className="min-w-0 flex-1 break-words">{portName(entry)}</span><Button onClick={() => rename(entry)}>Rename</Button></Row>
       <Row label="Playlists"><span className="min-w-0 flex-1 break-words">{inLists.join(', ') || 'None'}</span><Button onClick={() => appPlaylists([entry])}>Playlists…</Button></Row>
       <Row label="Tags"><span className="min-w-0 flex-1 break-words">{entry.tags?.join(', ') || 'None'}</span><Button onClick={() => editTags([entry])}>Tags…</Button></Row>
@@ -51,38 +50,38 @@ export function Manage({ entry }: { entry: Entry }) {
           {entry.kind !== 'local' && <Button onClick={move}>Move…</Button>}</Row>
         <Row label="Version">
           <span className="flex-1">{i.version} · installed {date(i.installedAt)}<br />
-            <span className={i.checked ? 'text-emerald-400' : 'text-amber-300'}>{i.checked ? 'Download matched its checksum' : 'Download was not checked'}</span></span>
+            <Badge tone={i.checked ? 'good' : 'warn'}>{i.checked ? 'Download matched its checksum' : 'Download was not checked'}</Badge></span>
           {hasUpdate(entry) && <Button onClick={() => run(recomps.setEntry(entry.key, { skipVersion: entry.update!.version }))}>Skip {entry.update!.version}</Button>}
         </Row>
         <Row label="Updates">
-          <select value={entry.updateMode ?? ''} onChange={e => run(recomps.setEntry(entry.key, { updateMode: (e.target.value || undefined) as Entry['updateMode'] }))} aria-label="Update method" className={field}>
+          <span className="ui-choice"><select value={entry.updateMode ?? ''} onChange={e => run(recomps.setEntry(entry.key, { updateMode: (e.target.value || undefined) as Entry['updateMode'] }))} aria-label="Update method">
             <option value="">Follow the setting</option>
             <option value="ask">Ask me</option>
             <option value="auto">Automatically</option>
             <option value="pinned">Keep this version</option>
-          </select>
+          </select></span>
         </Row>
         <Row label="Update timing">
-          <select value={entry.timing ?? ''} onChange={e => run(recomps.setMeta(entry.key, { timing: (e.target.value || undefined) as Entry['timing'] }))} aria-label="Update timing" className={field}>
+          <span className="ui-choice"><select value={entry.timing ?? ''} onChange={e => run(recomps.setMeta(entry.key, { timing: (e.target.value || undefined) as Entry['timing'] }))} aria-label="Update timing">
             <option value="">Follow the setting</option>
             <option value="wait">Wait for the 48 hour check</option>
             <option value="early">Get updates right away</option>
-          </select>
-          <span className="min-w-[14rem] flex-1 text-xs text-muted">{entry.timing === 'early' ? 'Takes a new version before the catalog has finished checking it.' : entry.timing === 'wait' ? 'Only takes versions the catalog has checked, about two days after release.' : ''}</span>
+          </select></span>
+          <span className="min-w-[14rem] flex-1 text-xs ui-row-note">{entry.timing === 'early' ? 'Takes a new version before the catalog has finished checking it.' : entry.timing === 'wait' ? 'Only takes versions the catalog has checked, about two days after release.' : ''}</span>
         </Row>
         <Row label="Pre-releases">
-          <select value={pre} onChange={e => run(recomps.setMeta(entry.key, { prereleases: e.target.value ? e.target.value === 'true' : undefined }))} aria-label="Pre-releases" className={field}>
+          <span className="ui-choice"><select value={pre} onChange={e => run(recomps.setMeta(entry.key, { prereleases: e.target.value ? e.target.value === 'true' : undefined }))} aria-label="Pre-releases">
             <option value="">Follow the setting</option><option value="true">Include test versions</option><option value="false">Finished versions only</option>
-          </select>
+          </select></span>
         </Row>
         <Row label="Program"><span className="min-w-0 flex-1 break-all">{i.exe || 'Asked on next Play'}</span><Button onClick={() => chooseProgram(entry.key)}>Change program</Button></Row>
         {launcherSkip !== null && <Row label="Own launcher">
           <Toggle on={launcherSkip} onClick={async () => { if (await run(recomps.setLauncherSkip(entry.key, !launcherSkip))) setLauncherSkip(!launcherSkip) }}>Skip it</Toggle>
-          <span className="min-w-[14rem] flex-1 text-xs text-muted">Go straight to the game, past the port's own launcher window.</span>
+          <span className="min-w-[14rem] flex-1 text-xs ui-row-note">Go straight to the game, past the port's own launcher window.</span>
         </Row>}
         {listed.length > 0 && entry.kind !== 'local' && <Row label="Marker files">
           {listed.map(n => <Toggle key={n} on={markers.includes(n)} onClick={() => run(recomps.setMarkers(entry.key, markers.includes(n) ? markers.filter(x => x !== n) : [...markers, n]))}>{n}</Toggle>)}
-          <span className="min-w-[14rem] flex-1 text-xs text-muted">Empty files beside the program that change where it keeps its data.</span>
+          <span className="min-w-[14rem] flex-1 text-xs ui-row-note">Empty files beside the program that change where it keeps its data.</span>
         </Row>}
         {thisOs() === 'linux' && <RunnerRows entry={entry} />}
         <Row label="Steam">
@@ -94,8 +93,8 @@ export function Manage({ entry }: { entry: Entry }) {
       </>}
       {!i && entry.inSteam && <Row label="Steam"><span className="flex-1">Added</span><Button onClick={() => removeFromSteam([entry])}>Remove from Steam</Button></Row>}
       <Row label="Launch options">
-        <input value={options} onChange={e => setOptions(e.target.value)} onBlur={saveOptions} onKeyDown={e => { if (e.key === 'Enter') saveOptions() }}
-          placeholder="VAR=1 -flag" aria-label="Launch options" className={`${field} min-w-0 flex-1`} />
+        <Field value={options} onChange={e => setOptions(e.target.value)} onBlur={saveOptions} onKeyDown={e => { if (e.key === 'Enter') saveOptions() }}
+          placeholder="VAR=1 -flag" aria-label="Launch options" className="min-w-0 flex-1" />
       </Row>
       <div className="mt-4 flex flex-wrap gap-2">
         {i ? <Button kind="danger" disabled={entry.running} onClick={() => uninstall(entry)}>Uninstall</Button>

@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { recomps } from '../api'
-import { osName, typeName, words } from '../format'
-import { verdictOf } from '../match'
-import { allTags, field, Toggle } from './menus'
-import type { Entry, Facets, LibraryFilter, Os } from '../types'
+import { recomps } from '../../recomps/api'
+import { osName, typeName, words } from '../../recomps/format'
+import { verdictOf } from '../../recomps/match'
+import { allTags, Toggle } from './menus'
+import type { Entry, Facets, LibraryFilter, Os } from '../../recomps/types'
 
 let known: Facets['consoles'] = []
 let asking: Promise<Facets['consoles']> | undefined
@@ -35,7 +35,7 @@ export function FilterFields({ value, library, onChange }: { value: LibraryFilte
     )
   }
   return (
-    <div className="space-y-2">
+    <div className="p-filters space-y-2">
       {group('consoles', 'Console', e => e.app?.consoles ?? [], consoleName)}
       {group('types', 'Type', e => [e.app?.projectType], v => typeName[v] ?? words(v))}
       {group('genres', 'Genre', e => e.app?.genres ?? [], words)}
@@ -44,17 +44,17 @@ export function FilterFields({ value, library, onChange }: { value: LibraryFilte
       {group('platforms', 'Platform', e => e.app?.supportedOS ?? [], v => osName[v as Os] ?? v)}
       {group('tags', 'Your tags', e => allTags([e]), v => v)}
       <Row label="Show">
-        <select aria-label="Installed" className={field} value={value.installed === undefined ? '' : String(value.installed)}
+        <span className="ui-choice"><select aria-label="Installed" value={value.installed === undefined ? '' : String(value.installed)}
           onChange={e => onChange({ ...value, installed: e.target.value ? e.target.value === 'true' : undefined })}>
           <option value="">Installed or not</option><option value="true">Installed</option><option value="false">Not installed</option>
-        </select>
-        <select aria-label="Where from" className={field} value={value.managed ?? ''} onChange={e => onChange({ ...value, managed: (e.target.value || undefined) as LibraryFilter['managed'] })}>
+        </select></span>
+        <span className="ui-choice"><select aria-label="Where from" value={value.managed ?? ''} onChange={e => onChange({ ...value, managed: (e.target.value || undefined) as LibraryFilter['managed'] })}>
           <option value="">From anywhere</option><option value="catalog">From the catalog</option><option value="user">Added by me</option>
-        </select>
+        </select></span>
       </Row>
     </div>
   )
 }
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex items-start gap-3"><span className="w-24 shrink-0 pt-1 text-xs text-muted">{label}</span><div className="flex flex-1 flex-wrap gap-1.5">{children}</div></div>
+  <div className="flex items-start gap-3"><span className="w-24 shrink-0 pt-1 text-xs ui-row-note">{label}</span><div className="flex flex-1 flex-wrap gap-1.5">{children}</div></div>
 )

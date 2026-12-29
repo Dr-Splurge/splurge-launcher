@@ -1,9 +1,9 @@
 // Waits for a button on the controller and gives it to an action.
 import { useEffect, useState } from 'react'
-import { ask, Sheet } from '../actions'
-import { buttonNames, padSource, rebind } from '../pure'
-import { getState, setWindow } from '../store'
-import { Button } from './ui'
+import { ask, Sheet } from '../../recomps/actions'
+import { buttonNames, padSource, rebind } from '../../recomps/pure'
+import { getState, setWindow } from '../../recomps/store'
+import { Button } from '../../ui'
 
 function Capture({ action, label, done }: { action: number; label: string; done: () => void }) {
   const [held, setHeld] = useState<string>()
@@ -36,9 +36,9 @@ function Capture({ action, label, done }: { action: number; label: string; done:
     return () => { cancelAnimationFrame(frame); clearTimeout(giveUp); window.removeEventListener('gamepad-button', keep) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Sheet title={`Press a button for ${label}`} actions={<Button data-autofocus onClick={done}>Cancel</Button>}>
+    <div className="p-pad-capture contents"><Sheet title={`Press a button for ${label}`} actions={<Button data-autofocus onClick={done}>Cancel</Button>}>
       <p role="status">{held ? `${held}: now let go.` : 'Press it on your controller. This closes by itself after 8 seconds.'}</p>
-    </Sheet>
+    </Sheet></div>
   )
 }
 export const captureButton = (action: number, label: string) => ask(done => <Capture action={action} label={label} done={() => done()} />)

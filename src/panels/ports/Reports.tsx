@@ -1,34 +1,35 @@
 import { useCallback, useState } from 'react'
-import { recomps } from '../../api'
-import { date } from '../../format'
-import { reportTiers } from '../../discover'
-import { RatingBar, tierBars as bars } from '../../components/Rating'
-import { Toggle } from '../../components/menus'
-import { Button, Failed, Offline, Spinner } from '../../components/ui'
-import { usePaged } from './usePaged'
-import type { CatalogApp, Review } from '../../types'
+import { recomps } from '../../recomps/api'
+import { date } from '../../recomps/format'
+import { reportTiers } from '../../recomps/discover'
+import { Toggle } from './menus'
+import { Badge, Button, Failed, RatingBar, Spinner } from '../../ui'
+import { Offline } from '../../recomps/components/ui'
+import { usePaged } from '../../recomps/pages/app/usePaged'
+import type { CatalogApp, Review } from '../../recomps/types'
 
 const tiers = {
-  runs: ['Runs well', 'text-emerald-400'], minor: ['Minor problems', 'text-amber-300'],
-  major: ['Major problems', 'text-orange-400'], broken: ['Not working', 'text-red-400'],
-  issues: ['Has problems', 'text-amber-300'],
-}
+  runs: ['Runs well', 'good'], minor: ['Minor problems', 'warn'],
+  major: ['Major problems', 'warn'], broken: ['Not working', 'bad'],
+  issues: ['Has problems', 'warn'],
+} as const
+const filters = ['runs', 'minor', 'major', 'broken'] as const
 
 function Report({ r }: { r: Review }) {
-  const [label, color] = tiers[r.tier ?? r.result] ?? ['', '']
+  const [label, color] = tiers[r.tier ?? r.result] ?? ['', 'info' as const]
   const specs = [r.platform, r.specs?.osVersion, r.specs?.cpu, r.specs?.gpu, r.specs?.ramGb && `${r.specs.ramGb} GB RAM`].filter(Boolean).join(' · ')
   return (
     <>
       <p className="flex flex-wrap items-center gap-2 text-sm">
-        <span className={`font-bold ${color}`}>{label}</span>
+        {label && <Badge tone={color}>{label}</Badge>}
         <span>{r.author}</span>
-        <span className="text-xs text-muted">{[r.version, date(r.createdAt), r.disputed && 'still broken'].filter(Boolean).join(' · ')}</span>
+        <span className="text-xs ui-row-note">{[r.version, date(r.createdAt), r.disputed && 'still broken'].filter(Boolean).join(' · ')}</span>
       </p>
-      {r.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-200">{r.body}</p>}
-      {specs && <p className="mt-1 text-xs text-muted">{specs}</p>}
+      {r.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm">{r.body}</p>}
+      {specs && <p className="mt-1 text-xs ui-row-note">{specs}</p>}
       {r.replies?.map((x, i) => (
-        <div key={x.id ?? i} className="mt-2 border-l-2 border-accent pl-3 text-sm">
-          <p className="text-xs text-accent">Developer reply{x.author ? ` · ${x.author}` : ''}</p>
+        <div key={x.id ?? i} className="ui-row !block mt-2 py-1 pl-3">
+          <p className="ui-row-note">Developer reply{x.author ? ` · ${x.author}` : ''}</p>
           <p className="whitespace-pre-wrap break-words">{x.body}</p>
         </div>
       ))}
@@ -41,24 +42,24 @@ export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
   const counts = reportTiers(app)
   const list = usePaged(useCallback((cursor?: string) => recomps.reviews(slug, cursor), [slug]))
   return (
-    <div className="space-y-3">
+    <div className="p-reports space-y-3">
       {list.stale && <Offline />}
       {counts.total > 0 && <>
-        <RatingBar app={app} className="h-2.5" />
+        <RatingBar app={app} />
         <div className="flex flex-wrap gap-1.5">
           <Toggle on={!tier} onClick={() => setTier('')}>All {counts.total}</Toggle>
-          {(Object.keys(bars) as (keyof typeof bars)[]).map(k => <Toggle key={k} on={tier === k} onClick={() => setTier(tier === k ? '' : k)}>{tiers[k][0]} {counts[k]}</Toggle>)}
+          {filters.map(k => <Toggle key={k} on={tier === k} onClick={() => setTier(tier === k ? '' : k)}>{tiers[k][0]} {counts[k]}</Toggle>)}
         </div>
       </>}
       {list.items.filter(r => !tier || (r.tier ?? r.result) === tier).map(r => (
-        <article key={r.id} className="rounded-xl bg-black/20 p-4">
+        <article key={r.id} className="ui-row !block p-4">
           {r.fixed && r.disputed ? <>
-              <p className="mb-2 text-sm font-semibold text-red-400">Still broken, though marked fixed in {r.fixed.version}</p>
+              <p className="mb-2 font-semibold"><Badge tone="bad" className="!inline !whitespace-normal">Still broken, though marked fixed in {r.fixed.version}</Badge></p>
               <Report r={r} />
             </>
           : r.fixed ? (
             <details>
-              <summary tabIndex={0} className="cursor-pointer text-sm text-muted">Fixed in {r.fixed.version} · report by {r.author}</summary>
+              <summary tabIndex={0} className="cursor-pointer text-sm ui-row-note">Fixed in {r.fixed.version} · report by {r.author}</summary>
               <div className="mt-2"><Report r={r} /></div>
             </details>
           ) : <Report r={r} />}
@@ -66,7 +67,7 @@ export function Reports({ slug, app }: { slug: string; app: CatalogApp }) {
       ))}
       {list.error ? <Failed message={list.error} retry={list.retry} /> : list.busy ? <Spinner />
         : list.next ? <Button onClick={list.more}>Show more</Button>
-        : !list.items.length && <p className="text-sm text-muted">No player reports yet.</p>}
+        : !list.items.length && <p className="text-sm ui-row-note">No player reports yet.</p>}
     </div>
   )
 }

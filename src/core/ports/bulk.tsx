@@ -1,9 +1,9 @@
 // What can be done to the apps selected in the library.
 import { recomps } from '../../recomps/api'
 import { confirm, hide, run, showError } from '../../recomps/actions'
-import { addToSteam, removeFromSteam } from '../../recomps/pc'
+import { addToSteam, removeFromSteam } from '../../panels/ports/pc'
 import { bytes, portName } from '../../recomps/format'
-import { appPlaylists, editTags } from '../../recomps/components/menus'
+import { appPlaylists, editTags } from '../../panels/ports/menus'
 import type { Entry } from '../../recomps/types'
 
 async function uninstallMany(entries: Entry[]) {

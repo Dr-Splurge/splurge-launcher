@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SiteInfo } from '../types'
+import { setLook } from '../looks/look'
+import { KEY, profileLook, readLook } from '../looks/saved'
 
 export function useSettings() {
   const [settings, setSettings] = useState<Record<string, string>>({})
@@ -68,6 +70,7 @@ export function useSettings() {
     const localData: Record<string, any> = {}
     try { localData.favorites = JSON.parse(localStorage.getItem('splurge-favorites') || '[]') } catch {}
     try { localData.collections = JSON.parse(localStorage.getItem('splurge-collections') || '[]') } catch {}
+    localData.look = readLook(localStorage.getItem(KEY))
     const r = await window.api.exportProfile(localData)
     if (r.ok) setProfileMsg({ ok: true, text: `Exported to ${r.path}` })
   }
@@ -79,6 +82,8 @@ export function useSettings() {
     const d = r.data
     if (d.favorites) localStorage.setItem('splurge-favorites', JSON.stringify(d.favorites))
     if (d.collections) localStorage.setItem('splurge-collections', JSON.stringify(d.collections))
+    const look = profileLook(d)
+    if (look) setLook(look)
     setProfileMsg({ ok: true, text: 'Profile imported. Restart the app to see all changes.' })
   }
 

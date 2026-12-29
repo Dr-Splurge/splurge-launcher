@@ -1,12 +1,12 @@
 // Playlists: the side panel or top row, and the popups that make, edit, share and import them.
 import { useState, type DragEvent, type ReactNode } from 'react'
-import { errorText, recomps } from '../api'
-import { ask, confirm, run, Sheet, showError } from '../actions'
-import { useStore } from '../store'
+import { errorText, recomps } from '../../recomps/api'
+import { ask, confirm, run, Sheet, showError } from '../../recomps/actions'
+import { useStore } from '../../recomps/store'
 import { FilterFields } from './Filters'
-import { field, menu } from './menus'
-import { Button } from './ui'
-import type { LibraryFilter, Playlist } from '../types'
+import { menu } from './menus'
+import { Badge, Button, Field } from '../../ui'
+import type { LibraryFilter, Playlist } from '../../recomps/types'
 
 export const move = <T,>(list: T[], item: T, to: number) => {
   const rest = list.filter(x => x !== item)
@@ -35,16 +35,16 @@ function PlaylistForm({ playlist, kind, keys, filter, done }: { playlist?: Playl
     catch (e) { await showError(errorText(e)) }
   }
   return (
-    <Sheet title={playlist ? `Edit ${playlist.name}` : smart ? 'New smart playlist' : 'New playlist'}
-      actions={<><Button onClick={() => done()}>Cancel</Button><Button kind="primary" onClick={save}>Save</Button></>}>
-      <input data-autofocus value={name} maxLength={100} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
-        placeholder="Name" aria-label="Name" className={`${field} w-full`} />
+    <div className="p-playlists contents"><Sheet title={playlist ? `Edit ${playlist.name}` : smart ? 'New smart playlist' : 'New playlist'}
+      actions={<><Button onClick={() => done()}>Cancel</Button><Button kind="main" onClick={save}>Save</Button></>}>
+      <Field data-autofocus value={name} maxLength={100} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
+        placeholder="Name" aria-label="Name" className="w-full" />
       {smart && <>
         <p>Apps that match all of these are in it. You can also add apps by hand.</p>
-        <input value={rules.text ?? ''} onChange={e => setRules({ ...rules, text: e.target.value || undefined })} placeholder="Name contains" aria-label="Name contains" className={`${field} w-full`} />
+        <Field value={rules.text ?? ''} onChange={e => setRules({ ...rules, text: e.target.value || undefined })} placeholder="Name contains" aria-label="Name contains" className="w-full" />
         <FilterFields value={rules} library={library} onChange={setRules} />
       </>}
-    </Sheet>
+    </Sheet></div>
   )
 }
 export const newPlaylist = (kind: 'manual' | 'smart', keys: string[] = [], filter?: LibraryFilter) =>
@@ -59,15 +59,15 @@ function Paste({ title, label, submit, work, done }: { title: string; label: str
     if (!text.trim() || busy) return
     setBusy(true); setNote(undefined)
     try { const result = await work(text.trim()); if (result) setNote(result); else done() }
-    catch (e) { setNote(<span className="text-red-300">{errorText(e)}</span>) }
+    catch (e) { setNote(<span><Badge tone="bad" className="!inline !whitespace-normal">{errorText(e)}</Badge></span>) }
     setBusy(false)
   }
   return (
-    <Sheet title={title} actions={<><Button onClick={done}>Close</Button><Button kind="primary" onClick={go}>{busy ? 'Working…' : submit}</Button></>}>
-      <input data-autofocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go() } }}
-        placeholder={label} aria-label={label} className={`${field} w-full`} />
+    <div className="p-playlists contents"><Sheet title={title} actions={<><Button onClick={done}>Close</Button><Button kind="main" onClick={go}>{busy ? 'Working…' : submit}</Button></>}>
+      <Field data-autofocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go() } }}
+        placeholder={label} aria-label={label} className="w-full" />
       <div role="status">{note}</div>
-    </Sheet>
+    </Sheet></div>
   )
 }
 const follow = () => ask(done => <Paste title="Follow a list" label="List link or short name" submit="Follow" done={() => done()} work={async t => { await recomps.followList(t) }} />)
@@ -88,10 +88,10 @@ function Share({ code, done }: { code: string; done: () => void }) {
   const copy = () => navigator.clipboard.writeText(code).then(() => setStatus('Copied. Paste it to a friend.'), () => setStatus('Could not copy: select the code and copy it yourself.'))
   useState(copy)
   return (
-    <Sheet title="Share this playlist" actions={<><Button onClick={copy}>Copy</Button><Button kind="primary" data-autofocus onClick={done}>Done</Button></>}>
-      <textarea readOnly value={code} rows={4} aria-label="Playlist code" onFocus={e => e.currentTarget.select()} className={`${field} w-full break-all`} />
+    <div className="p-playlists contents"><Sheet title="Share this playlist" actions={<><Button onClick={copy}>Copy</Button><Button kind="main" data-autofocus onClick={done}>Done</Button></>}>
+      <span className="ui-field w-full break-all"><textarea readOnly value={code} rows={4} aria-label="Playlist code" onFocus={e => e.currentTarget.select()} className="w-full" /></span>
       <p role="status">{status}</p>
-    </Sheet>
+    </Sheet></div>
   )
 }
 export async function sharePlaylist(p: Playlist) {
@@ -125,17 +125,17 @@ export function PlaylistNav({ top, views, lists, at, open }: { top: boolean; vie
     <button key={v.id} data-focus-id={`view:${v.id}`} onClick={() => open(v.id)} aria-pressed={at === v.id}
       {...(p && dragSort(p.id, ids, next => run(recomps.orderPlaylists(next))))}
       onContextMenu={p && (e => { e.preventDefault(); playlistMenu(p, playlists) })}
-      className={`flex items-center justify-between gap-2 rounded-lg text-sm font-semibold ${top ? 'shrink-0 px-3 py-1.5' : 'w-full px-3 py-1.5 text-left'} ${at === v.id ? 'bg-accent/25 text-white' : 'text-gray-300 hover:bg-white/5'}`}>
-      <span className="truncate">{v.label}</span><span className="text-xs text-muted tabular-nums">{v.count}</span>
+      data-state={at === v.id ? 'selected' : undefined} className={`ui-row !flex-nowrap justify-between !gap-2 ${top ? 'shrink-0 px-3 py-1.5' : 'w-full px-3 py-1.5 text-left'}`}>
+      <span className="truncate">{v.label}</span><span className="text-xs ui-row-note tabular-nums">{v.count}</span>
     </button>
   )
   const plus = <Button kind="quiet" className="shrink-0 !px-2 !py-1" aria-label="Add a playlist" onClick={addPlaylist}>+{top ? ' Playlist' : ''}</Button>
-  if (top) return <div className="scrollbar-hide -mx-1 mb-2 flex items-center gap-1 overflow-x-auto p-1">{views.map(v => item(v))}<span className="mx-1 h-5 w-px shrink-0 bg-white/15" />{lists.map(l => item(l, l.playlist))}{plus}</div>
+  if (top) return <div className="p-playlists scrollbar-hide -mx-1 mb-2 flex items-center gap-1 overflow-x-auto p-1">{views.map(v => item(v))}<span aria-hidden="true" className="ui-row-note mx-1 shrink-0">|</span>{lists.map(l => item(l, l.playlist))}{plus}</div>
   return (
-    <aside className="w-44 shrink-0">
+    <aside className="p-playlists w-44 shrink-0">
       <div className="sticky top-4 max-h-[calc(100vh-9rem)] space-y-0.5 overflow-y-auto p-1">
         {views.map(v => item(v))}
-        <div className="!mt-4 flex items-center justify-between pl-3 text-xs font-semibold uppercase tracking-wider text-muted">Playlists{plus}</div>
+        <div className="!mt-4 flex items-center justify-between pl-3 text-xs font-semibold uppercase tracking-wider ui-row-note">Playlists{plus}</div>
         {lists.map(l => item(l, l.playlist))}
       </div>
     </aside>

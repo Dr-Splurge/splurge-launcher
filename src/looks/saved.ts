@@ -12,3 +12,6 @@ export function readLook(raw: string | null): Look {
     theme: v.theme === 'light' || v.theme === 'dark' ? v.theme : DEFAULT.theme,
   }
 }
+
+// The look a profile file carries; null for one from before looks, which changes nothing.
+export const profileLook = (data: { look?: unknown }) => data.look ? readLook(JSON.stringify(data.look)) : null

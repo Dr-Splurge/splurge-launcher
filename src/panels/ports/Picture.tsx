@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { recomps } from '../api'
-import { artFor, heroFor } from '../format'
-import { Art } from './ui'
-import type { ArtSlot, CatalogApp, Entry } from '../types'
+import { recomps } from '../../recomps/api'
+import { artFor, heroFor } from '../../recomps/format'
+import { Cover } from '../../ui'
+import type { ArtSlot, CatalogApp, Entry } from '../../recomps/types'
 
 // The user's own pictures, read once per version (the number in entry.art changes with the picture).
 const loaded = new Map<string, string>()
@@ -28,7 +28,8 @@ export function Picture({ entry, app = entry?.app, kind = 'box', name, className
     : [cover, ...artFor(app)]
   // A picture of their own is on its way: wait for it, so the catalog's doesn't flash first.
   const waiting = kind === 'box' && entry?.art?.cover && !cover
-  return <Art sources={waiting ? [] : sources} name={waiting ? '' : name} className={className} />
+  // The part is always as wide as its box, so the caller's size goes on a box around it.
+  return <div className={`p-picture overflow-hidden ${className ?? ''}`}><Cover sources={waiting ? [] : sources} title={waiting ? '' : name} shape={kind} className="h-full" /></div>
 }
 
 export function useHero(entry: Entry | undefined, app = entry?.app) {

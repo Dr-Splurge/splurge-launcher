@@ -6,9 +6,9 @@ import { recompsLinks } from '../nav'
 import { isActive } from '../store'
 import { BackIcon } from './Icons'
 import { barButtons } from './bar'
-import { menu } from './menus'
+import { menu } from '../../panels/ports/menus'
 import { MoreIcon } from './Icons'
-import { MusicControls } from './MusicControls'
+import { MusicControls } from '../../panels/ports/MusicControls'
 import { usePortsBar } from '../../core/ports/bar'
 
 export function RecompsBar() {

@@ -1,29 +1,13 @@
 import { type ReactNode } from 'react'
 import { install, play } from '../actions'
 import { bytes, jobFraction, portName } from '../format'
-import { Art, Button, Empty, Progress, Spinner, StopButton } from '../components/ui'
-import { Markdown } from '../components/Markdown'
-import { Picture } from '../components/Picture'
+import { Button, Empty, Spinner, StopButton } from '../components/ui'
+import { PortDownloadRow } from '../../panels/ports/PortDownloadRow'
+import { Markdown } from '../../panels/ports/Markdown'
 import type { Entry, Job } from '../types'
 import { useReleaseNotes } from '../../core/ports/downloads'
 import { usePortDownloads } from '../../core/ports/downloads'
 
-function Row({ entry, art, name, note, bar, under, children }: { entry?: Entry; art?: string; name: string; note: string; bar?: number; under?: ReactNode; children?: ReactNode }) {
-  return (
-    <li className="rounded-xl bg-surface/80 p-3">
-      <div className="flex items-center gap-4">
-        {entry ? <Picture entry={entry} name="" className="h-14 w-10 shrink-0 rounded-md" /> : <Art sources={[art]} name="" className="h-14 w-10 shrink-0 rounded-md" />}
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{name}</p>
-          <p className="text-xs text-muted break-words">{note}</p>
-          {bar != null && <div className="mt-1.5"><Progress value={bar} /></div>}
-        </div>
-        {children}
-      </div>
-      {under}
-    </li>
-  )
-}
 const Section = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) =>
   <section className="mt-6"><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">{title}</h2>{action}</div><ul className="space-y-2">{children}</ul></section>
 
@@ -36,7 +20,7 @@ export function Downloads() {
   const { jobs, opened, setOpened, busy, active, queued, failed, finished, updates, entryOf, updateAll, progress, moveJob, cancel, retry, clear } = usePortDownloads()
   const row = (j: Job, note: string, children?: ReactNode, bar?: number) => {
     const e = entryOf(j)
-    return <Row key={j.id} entry={e} art={j.art} name={e ? portName(e) : j.name} note={`${j.version} · ${note}`} bar={bar}>{children}</Row>
+    return <PortDownloadRow key={j.id} entry={e} art={j.art} name={e ? portName(e) : j.name} note={`${j.version} · ${note}`} bar={bar}>{children}</PortDownloadRow>
   }
   return (
     <div className="mx-auto max-w-4xl">
@@ -59,10 +43,10 @@ export function Downloads() {
       </Section>}
       {updates.length > 0 && <Section title="Updates waiting" action={<Button kind="go" disabled={busy} onClick={updateAll}>Update all</Button>}>
         {updates.map(e => (
-          <Row key={e.key} entry={e} name={portName(e)} note={`${e.installed!.version} to ${e.update!.version}`} under={opened === e.key && <WhatsNew entry={e} />}>
+          <PortDownloadRow key={e.key} entry={e} name={portName(e)} note={`${e.installed!.version} to ${e.update!.version}`} under={opened === e.key && <WhatsNew entry={e} />}>
             <Button aria-expanded={opened === e.key} onClick={() => setOpened(opened === e.key ? '' : e.key)}>What's new</Button>
             <Button kind="go" onClick={() => install(e.app?.slug ?? e.key, { releaseId: e.update!.releaseId })}>Update</Button>
-          </Row>
+          </PortDownloadRow>
         ))}
       </Section>}
       {failed.length > 0 && <Section title="Failed">

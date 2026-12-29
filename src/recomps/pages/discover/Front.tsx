@@ -1,12 +1,12 @@
 // Discover's front page: featured slides, then shelves that load as they scroll near.
-import { heroFor, verdict } from '../../format'
+import { heroFor } from '../../format'
 import { entryFor, setDiscover, useStore } from '../../store'
 import { orderShelves, type Shelf } from '../../discover'
-import { AppCard } from '../../components/AppCard'
-import { ask, Sheet } from '../../actions'
-import { move } from '../../components/Playlists'
-import { Toggle } from '../../components/menus'
+import { AppCard } from '../../../panels/ports/AppCard'
+import { ask } from '../../actions'
+import { Shelves } from '../../../panels/ports/Shelves'
 import { Button, Failed, Offline, Spinner } from '../../components/ui'
+import { Rating } from '../../../ui'
 import type { AppQuery } from '../../types'
 import { useFeatured } from '../../../core/ports/shelf'
 import { useNearShelf } from '../../../core/ports/shelf'
@@ -15,7 +15,6 @@ function Slides() {
   const { open, ui, library, data, error, retry, slides, at, setAt, setHeld, n, step } = useFeatured()
   if (!n) return <div className="h-64 rounded-2xl border border-white/10 bg-surface/60">{error ? <Failed message={error} retry={retry} /> : !data && <Spinner />}</div>
   const app = slides[at % n]
-  const v = verdict(app)
   return (
     <section aria-label="Featured" className="relative h-64 overflow-hidden rounded-2xl border border-white/10"
       onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
@@ -24,7 +23,7 @@ function Slides() {
       <div className="relative flex h-full max-w-[60%] flex-col justify-end p-6">
         <h2 className="truncate text-3xl font-black">{app.projectName}</h2>
         <p className="line-clamp-2 text-sm text-gray-200">{app.description ?? app.games?.[0]?.title}</p>
-        <p className={`mt-1 text-xs font-semibold ${v.color}`}>{v.text}</p>
+        <Rating app={app} variant="line" className="mt-1" />
         <div className="mt-3 flex items-center gap-3">
           <Button kind="primary" data-focus-id="slide" onClick={() => open(app.slug)}>View</Button>
           {n > 1 && <>
@@ -59,26 +58,6 @@ function Row({ shelf, seeAll }: { shelf: Shelf; seeAll: (q: AppQuery) => void })
         </div>
       )}
     </section>
-  )
-}
-
-function Shelves({ done }: { done: () => void }) {
-  const ui = useStore(s => s.discover!)
-  const list = orderShelves(ui.order), ids = list.map(s => s.id)
-  return (
-    <Sheet title="Shelves" actions={<><Button onClick={() => setDiscover({ order: [], off: [] })}>Reset</Button><Button kind="primary" onClick={done}>Done</Button></>}>
-      {list.map((s, i) => {
-        const on = !ui.off.includes(s.id)
-        return (
-          <div key={s.id} className="flex items-center gap-2">
-            <span className={`flex-1 ${on ? 'text-white' : 'text-muted'}`}>{s.title}</span>
-            <Toggle on={on} aria-label={`Show ${s.title}`} onClick={() => setDiscover({ off: on ? [...ui.off, s.id] : ui.off.filter(x => x !== s.id) })}>{on ? 'Shown' : 'Hidden'}</Toggle>
-            <Button className="!px-3 !py-1" aria-label={`Move ${s.title} up`} aria-disabled={!i} onClick={() => setDiscover({ order: move(ids, s.id, i - 1) })}>↑</Button>
-            <Button className="!px-3 !py-1" aria-label={`Move ${s.title} down`} aria-disabled={i === list.length - 1} onClick={() => setDiscover({ order: move(ids, s.id, i + 1) })}>↓</Button>
-          </div>
-        )
-      })}
-    </Sheet>
   )
 }
 

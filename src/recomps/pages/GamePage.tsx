@@ -1,6 +1,6 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { entryFor } from '../store'
-import { AppCard, gridClass } from '../components/AppCard'
+import { AppCard, gridClass } from '../../panels/ports/AppCard'
 import { Art, Button, Chip, Failed, Link, Offline, Spinner } from '../components/ui'
 import { BackIcon } from '../components/Icons'
 import { useGameGroup } from '../../core/ports/pages'

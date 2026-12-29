@@ -4,7 +4,7 @@ import { recomps, errorText } from '../../recomps/api'
 import { thisOs } from '../../recomps/format'
 import { entryFor, useStore } from '../../recomps/store'
 import { visible, type Shelf } from '../../recomps/discover'
-import { useOpenApp } from '../../recomps/components/AppCard'
+import { useOpenApp } from '../../panels/ports/AppCard'
 import type { AppQuery, CatalogApp } from '../../recomps/types'
 
 // Kept while the app is open, so coming back shows the shelves at once.

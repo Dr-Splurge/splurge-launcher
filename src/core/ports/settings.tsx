@@ -6,7 +6,7 @@ import { bytes } from '../../recomps/format'
 import { useStore, reloadUi, setWindow } from '../../recomps/store'
 import type { RecompsSettings } from '../../recomps/types'
 import { loadMusic, play, useMusic } from '../../recomps/music'
-import { useRunners } from '../../recomps/pc'
+import { useRunners } from '../../panels/ports/pc'
 import { barIds } from '../../recomps/components/bar'
 
 export function useTokens() {

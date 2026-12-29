@@ -1,7 +1,7 @@
 // The top bar's icon buttons. Which show, and in what order, is the user's choice; Settings always stays.
 import { recomps } from '../api'
 import { run } from '../actions'
-import { addApp } from './AddApp'
+import { addApp } from '../../panels/ports/AddApp'
 import { AddIcon, DownloadIcon, FullscreenIcon, GearIcon, RefreshIcon } from './Icons'
 
 interface BarButton { label: string; Icon: typeof GearIcon; to?: string; act?: () => unknown }

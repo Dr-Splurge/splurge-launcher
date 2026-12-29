@@ -1,13 +1,13 @@
 // The app page's Mods tab: what is installed, and browsing Thunderstore and GameBanana.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorText, recomps } from '../../api'
-import { ask, confirm, pick, run, Sheet, showError } from '../../actions'
-import { ago, bytes } from '../../format'
-import { modSites, type ModSites } from '../../mods'
-import { Markdown, Viewer } from '../../components/Markdown'
-import { field, Toggle } from '../../components/menus'
-import { Art, Button, Failed, Link, Spinner } from '../../components/ui'
-import type { Entry, InstalledMod, LauncherInfo, ModItem, ModQuery } from '../../types'
+import { errorText, recomps } from '../../recomps/api'
+import { ask, confirm, pick, run, Sheet, showError } from '../../recomps/actions'
+import { ago, bytes } from '../../recomps/format'
+import { modSites, type ModSites } from '../../recomps/mods'
+import { Markdown, Viewer } from './Markdown'
+import { Toggle } from './menus'
+import { Button, Failed, Link, Spinner, Field, Badge, Cover } from '../../ui'
+import type { Entry, InstalledMod, LauncherInfo, ModItem, ModQuery } from '../../recomps/types'
 
 const siteName = { thunderstore: 'Thunderstore', gamebanana: 'GameBanana' }
 const sorts = { popular: 'Most downloaded', new: 'Newest', updated: 'Recently updated', rated: 'Best rated' }
@@ -24,16 +24,16 @@ function ModPage({ appKey, mod, can, done }: { appKey: string; mod: Ref; can: st
   useEffect(load, [load])
   const item = info?.item
   return (
-    <Sheet title={mod.name} actions={<>
+    <div className="p-mods contents"><Sheet title={mod.name} actions={<>
       {item && <Link url={item.web}>Open on {siteName[mod.provider]}</Link>}
       <span className="flex-1" />
       <Button data-autofocus onClick={() => done()}>Close</Button>
-      {!can && <Button kind="go" onClick={() => done(true)}>Install</Button>}
+      {!can && <Button kind="main" onClick={() => done(true)}>Install</Button>}
     </>}>
       {error ? <Failed message={error} retry={load} /> : !info || !item ? <Spinner /> : <>
-        <p className="text-muted">{[item.author && `by ${item.author}`, item.version && `version ${item.version}`, item.downloads != null && `${item.downloads.toLocaleString()} downloads`, item.updatedAt && `updated ${ago(item.updatedAt)}`].filter(Boolean).join(' · ')}</p>
-        {info.needs.length > 0 && <p className="text-amber-200">Needs: {info.needs.join(', ')}</p>}
-        {can && <p className="text-amber-200">{can}</p>}
+        <p className="ui-row-note">{[item.author && `by ${item.author}`, item.version && `version ${item.version}`, item.downloads != null && `${item.downloads.toLocaleString()} downloads`, item.updatedAt && `updated ${ago(item.updatedAt)}`].filter(Boolean).join(' · ')}</p>
+        {info.needs.length > 0 && <p><Badge tone="warn" className="!inline !whitespace-normal">Needs: {info.needs.join(', ')}</Badge></p>}
+        {can && <p><Badge tone="warn" className="!inline !whitespace-normal">{can}</Badge></p>}
         {info.images.length > 0 && (
           <div className="flex gap-2 overflow-x-auto p-1">
             {info.images.map((src, i) => (
@@ -46,15 +46,15 @@ function ModPage({ appKey, mod, can, done }: { appKey: string; mod: Ref; can: st
         {shown && <Viewer images={info.images} start={shown.at} close={() => { shown.from.focus(); setShown(undefined) }} />}
         <Markdown text={info.body} html={mod.provider === 'gamebanana'} rawBase={item.web} />
       </>}
-    </Sheet>
+    </Sheet></div>
   )
 }
 
 export function Mods({ slug, entry, launcher }: { slug: string; entry?: Entry; launcher?: LauncherInfo }) {
   const sites = modSites(launcher)
   return (
-    <div className="space-y-5 text-sm">
-      {!entry ? <div className="flex items-center gap-3"><p className="flex-1 text-muted">Add this app to your library to browse and install its mods.</p><Button kind="primary" onClick={() => run(recomps.add(slug))}>Add to library</Button></div>
+    <div className="p-mods space-y-5 text-sm">
+      {!entry ? <div className="flex items-center gap-3"><p className="flex-1 ui-row-note">Add this app to your library to browse and install its mods.</p><Button kind="main" onClick={() => run(recomps.add(slug))}>Add to library</Button></div>
         : <InApp entry={entry} sites={sites} />}
       {sites.links.length > 0 && (
         <section className="flex flex-col items-start gap-1">
@@ -128,16 +128,16 @@ function InApp({ entry, sites }: { entry: Entry; sites: ModSites }) {
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-bold">Installed mods</h2>
             <Button className="!py-1 !text-xs" disabled={checking} onClick={check}>{checking ? 'Checking…' : 'Check for updates'}</Button>
-            {updates.length > 0 && <Button kind="go" className="!py-1 !text-xs" disabled={!!cant || !!working} onClick={async () => { for (const m of updates) await install(m) }}>Update all</Button>}
+            {updates.length > 0 && <Button kind="main" className="!py-1 !text-xs" disabled={!!cant || !!working} onClick={async () => { for (const m of updates) await install(m) }}>Update all</Button>}
           </div>
           {mods.map(m => (
-            <div key={`${m.provider}:${m.id}`} className="mt-1 flex flex-wrap items-center gap-3 rounded-lg bg-black/25 px-3 py-2">
-              <Art sources={[m.icon]} name="" className="h-10 w-10 shrink-0 rounded-md" />
+            <div key={`${m.provider}:${m.id}`} className="ui-row mt-1 flex flex-wrap items-center gap-3 px-3 py-2">
+              <Cover title="" sources={[m.icon]} shape="icon" className="h-10 !w-10 shrink-0 rounded-md" />
               <button className="min-w-[10rem] flex-1 rounded text-left" onClick={() => open(m)}>
                 <span className="block truncate font-semibold">{m.name}</span>
-                <span className="block truncate text-xs text-muted">{[siteName[m.provider], m.version, m.update && `${m.update} is ready`, m.needs?.length && `needs ${m.needs.join(', ')}`].filter(Boolean).join(' · ')}</span>
+                <span className="block truncate text-xs ui-row-note">{[siteName[m.provider], m.version, m.update && `${m.update} is ready`, m.needs?.length && `needs ${m.needs.join(', ')}`].filter(Boolean).join(' · ')}</span>
               </button>
-              {m.update && <Button kind="go" className="!py-1 !text-xs" disabled={!!cant || !!working} onClick={() => install(m)}>{working === `${m.provider}:${m.id}` ? 'Updating…' : 'Update'}</Button>}
+              {m.update && <Button kind="main" className="!py-1 !text-xs" disabled={!!cant || !!working} onClick={() => install(m)}>{working === `${m.provider}:${m.id}` ? 'Updating…' : 'Update'}</Button>}
               <Toggle on={m.enabled} aria-label={`${m.name} on`} disabled={!!cant} onClick={() => run(recomps.toggleMod(key, m.provider, m.id, !m.enabled))}>{m.enabled ? 'On' : 'Off'}</Toggle>
               <Button kind="quiet" className="!py-1 !text-xs" disabled={!!cant} onClick={() => remove(m)}>Remove</Button>
             </div>
@@ -149,22 +149,22 @@ function InApp({ entry, sites }: { entry: Entry; sites: ModSites }) {
         <section>
           <div className="flex flex-wrap items-center gap-2">
             {sites.providers.length > 1 && sites.providers.map(p => <Toggle key={p} on={query.provider === p} onClick={() => setQuery({ ...query, provider: p })}>{siteName[p]}</Toggle>)}
-            <input type="search" value={text} onChange={e => setText(e.target.value)} placeholder={`Search ${siteName[query.provider!]}`} aria-label="Search mods" className={`${field} min-w-[10rem] flex-1`} />
-            <select value={query.sort} onChange={e => setQuery({ ...query, sort: e.target.value as ModQuery['sort'] })} aria-label="Sort mods" className={field}>
+            <Field type="search" value={text} onChange={e => setText(e.target.value)} placeholder={`Search ${siteName[query.provider!]}`} aria-label="Search mods" className="min-w-[10rem] flex-1" />
+            <span className="ui-choice"><select value={query.sort} onChange={e => setQuery({ ...query, sort: e.target.value as ModQuery['sort'] })} aria-label="Sort mods">
               {Object.entries(sorts).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            </select></span>
             <Toggle on={!!query.nsfw} onClick={() => setQuery({ ...query, nsfw: !query.nsfw })}>Adult content</Toggle>
           </div>
-          {cant && <p className="mt-2 text-amber-200">{cant}</p>}
+          {cant && <p className="mt-2"><Badge tone="warn" className="!inline !whitespace-normal">{cant}</Badge></p>}
           <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
             {list.items.map(m => (
-              <div key={`${m.provider}:${m.id}`} className="flex flex-col rounded-lg bg-black/25 p-2">
+              <div key={`${m.provider}:${m.id}`} className="ui-row flex flex-col p-2">
                 <button className="flex flex-1 gap-2 rounded-lg text-left" onClick={() => open(m)}>
-                  <Art sources={[m.icon]} name="" className="h-14 w-14 shrink-0 rounded-md" />
+                  <Cover title="" sources={[m.icon]} shape="icon" className="h-14 !w-14 shrink-0 rounded-md" />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{m.name}</span>
-                    <span className="block truncate text-xs text-muted">{[m.author, m.downloads != null && `${m.downloads.toLocaleString()} downloads`].filter(Boolean).join(' · ')}</span>
-                    <span className="line-clamp-2 text-xs text-gray-400">{m.summary}</span>
+                    <span className="block truncate text-xs ui-row-note">{[m.author, m.downloads != null && `${m.downloads.toLocaleString()} downloads`].filter(Boolean).join(' · ')}</span>
+                    <span className="line-clamp-2 text-xs ui-row-note">{m.summary}</span>
                   </span>
                 </button>
                 <Button className="mt-2 !py-1 !text-xs" disabled={!!cant || !!working || !!has(m)} onClick={() => install(m)}>
@@ -173,7 +173,7 @@ function InApp({ entry, sites }: { entry: Entry; sites: ModSites }) {
               </div>
             ))}
           </div>
-          {list.error ? <Failed message={list.error} retry={() => load(list.page + 1)} /> : list.busy ? <Spinner /> : !list.items.length && <p className="py-4 text-muted">No mods found.</p>}
+          {list.error ? <Failed message={list.error} retry={() => load(list.page + 1)} /> : list.busy ? <Spinner /> : !list.items.length && <p className="py-4 ui-row-note">No mods found.</p>}
           <div ref={sentinel} className="h-px" />
         </section>
       )}

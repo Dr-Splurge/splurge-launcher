@@ -2,7 +2,7 @@
 import { type ReactNode } from 'react'
 import { ask, Sheet } from '../actions'
 import { Button, Empty, Failed, Spinner } from '../components/ui'
-import { Logo, useHero } from '../components/Picture'
+import { Logo, useHero } from '../../panels/ports/Picture'
 import { orderShelves, type Shelf } from '../discover'
 import { ago, gameName, playtime, verdict } from '../format'
 import { hasUpdate } from '../store'

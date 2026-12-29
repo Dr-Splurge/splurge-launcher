@@ -1,5 +1,5 @@
 // TV mode's settings rows. Each has its value and how to step to the next one.
-import { useConsoleName } from '../../recomps/components/Filters'
+import { useConsoleName } from '../../panels/ports/Filters'
 import { setWindow, useStore } from '../../recomps/store'
 import { leaveTv, setTv } from '../../recomps/tv/entry'
 import { consoleTabs, tvDefaults, tvSizes } from '../../recomps/tv/logic'

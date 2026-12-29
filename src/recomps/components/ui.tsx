@@ -1,5 +1,6 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { recomps } from '../api'
+import { Badge, Button as UiButton } from '../../ui'
 
 const kinds = {
   plain: 'bg-white/10 hover:bg-white/15 text-white',
@@ -21,10 +22,10 @@ export function StopButton({ appKey, className = '' }: { appKey: string; classNa
     return () => clearTimeout(t)
   }, [armed])
   return (
-    <Button kind={armed ? 'danger' : 'plain'} className={className} title="Running. Stops the app." onBlur={() => setArmed(false)}
+    <UiButton kind={armed ? 'danger' : 'plain'} className={className} title="Running. Stops the app." onBlur={() => setArmed(false)}
       onClick={() => { if (!armed) return setArmed(true); setArmed(false); recomps.stopApp(appKey).catch(e => console.error(e)) }}>
       {armed ? 'Press again' : 'Stop'}
-    </Button>
+    </UiButton>
   )
 }
 
@@ -50,7 +51,8 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export const Failed = ({ message, retry }: { message: string; retry: () => void }) => (
   <Empty title="Could not load this"><p>{message}</p><Button kind="primary" onClick={retry}>Retry</Button></Empty>
 )
-export const Offline = () => <p className="mb-3 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-sm text-amber-200">The catalog could not be reached. Showing saved copies.</p>
+export const field = 'rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-sm text-white focus:border-accent'
+export const Offline = () => <p className="mb-3"><Badge tone="warn">The catalog could not be reached. Showing saved copies.</Badge></p>
 
 export const Chip = ({ children, className = '' }: { children: ReactNode; className?: string }) =>
   <span className={`rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-gray-200 whitespace-nowrap ${className}`}>{children}</span>

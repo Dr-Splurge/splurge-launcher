@@ -2,8 +2,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { jobFraction, portName } from '../format'
-import { Picture } from '../components/Picture'
-import { Rating } from '../components/Rating'
+import { Picture } from '../../panels/ports/Picture'
+import { Rating } from '../../ui'
 import { Progress } from '../components/ui'
 import { entryFor, hasUpdate, jobFor, useStore } from '../store'
 import { letterJump } from './logic'
@@ -34,7 +34,7 @@ const Tile = memo(function Tile({ item, focusId, index }: { item: Item; focusId:
         {job && <div className="absolute inset-x-1.5 bottom-1.5"><Progress value={jobFraction(job)} /></div>}
       </div>
       <p className="mt-1.5 h-6 truncate text-sm font-semibold">{item.name}</p>
-      {item.app && <Rating app={item.app} />}
+      {item.app && <Rating app={item.app} variant="card" className="mt-1" />}
     </button>
   )
 })

@@ -1,10 +1,10 @@
 // Choosing a file or folder with a controller, where the system's chooser can't be used.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { errorText, recomps, setChooser } from '../api'
-import { Button } from '../components/ui'
-import { Toggle } from '../components/menus'
-import { getState } from '../store'
-import { isTv } from './entry'
+import { errorText, recomps, setChooser } from '../../recomps/api'
+import { Button, Badge } from '../../ui'
+import { Toggle } from './menus'
+import { getState } from '../../recomps/store'
+import { isTv } from '../../recomps/tv/entry'
 
 interface Want { folder: boolean; extensions?: string[]; title: string; done: (path: string | null) => void }
 let want: Want | null = null
@@ -61,29 +61,29 @@ function Browser({ folder, title, extensions, done }: Want) {
   const up = () => (top ? done(null) : setAt(error ? null : list?.parent ?? null))
   const choose = (path: string) => { lastFolder = at; done(path) }
   const row = (key: string, label: string, mark: string, onClick: () => void) => (
-    <button key={key} data-row onClick={onClick} className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-4 py-2 text-left [scroll-margin:1rem] hover:bg-accent/25">
-      <span className="w-16 shrink-0 text-xs uppercase text-muted">{mark}</span><span className="min-w-0 flex-1 break-all">{label}</span>
+    <button key={key} data-row onClick={onClick} className="flex w-full items-center gap-3 rounded-lg ui-row px-4 py-2 text-left [scroll-margin:1rem]">
+      <span className="w-16 shrink-0 text-xs uppercase ui-row-note">{mark}</span><span className="min-w-0 flex-1 break-all">{label}</span>
     </button>
   )
 
   return (
-    <div data-gamepad-trap className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-6"
+    <div data-gamepad-trap className="p-browser ui-backdrop fixed inset-0 z-[55] flex items-center justify-center p-6"
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); up() } }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-full w-full flex-col rounded-2xl border border-white/10 bg-surface p-5 shadow-2xl">
+      <div ref={box} role="dialog" aria-modal="true" aria-label={title} data-wide className="ui-dialog flex max-h-full w-full flex-col p-5">
         <h2 className="text-lg font-bold">{title}</h2>
-        <p className="mb-3 break-all text-sm text-muted">{top ? 'Places' : list?.path}</p>
-        {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
+        <p className="mb-3 break-all text-sm ui-row-note">{top ? 'Places' : list?.path}</p>
+        {error && <p role="alert" className="mb-2"><Badge tone="bad" className="!inline !whitespace-normal">{error}</Badge></p>}
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1">
           {!top && row('..', 'Up one folder', 'Back', up)}
           {!error && list?.dirs.map(name => row(name, name, top ? 'Place' : 'Folder', () => setAt(full(name))))}
           {!error && !folder && list?.files.map(name => row(name, name, 'File', () => choose(full(name))))}
-          {!error && list && !top && !list.dirs.length && (folder || !list.files.length) && <p className="px-4 py-2 text-sm text-muted">{folder ? 'No folders in here.' : 'Nothing fitting in here.'}</p>}
+          {!error && list && !top && !list.dirs.length && (folder || !list.files.length) && <p className="px-4 py-2 text-sm ui-row-note">{folder ? 'No folders in here.' : 'Nothing fitting in here.'}</p>}
         </div>
         <div className="mt-3 flex justify-end gap-2">
           <Toggle on={hidden} onClick={() => setHidden(showHidden = !hidden)}>Show hidden folders</Toggle>
           <span className="flex-1" />
           <Button onClick={() => done(null)}>Cancel</Button>
-          {folder && !top && !error && list && <Button kind="primary" onClick={() => choose(list.path)}>Use this folder</Button>}
+          {folder && !top && !error && list && <Button kind="main" onClick={() => choose(list.path)}>Use this folder</Button>}
         </div>
       </div>
     </div>

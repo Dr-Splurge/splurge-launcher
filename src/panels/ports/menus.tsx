@@ -1,30 +1,29 @@
 // Popups about library apps: the card menu, tags, playlists an app is in.
 import { useState } from 'react'
-import { errorText, recomps } from '../api'
-import { ask, askText, confirm, hide, install, play, remove, rename, run, Sheet, showError, showToast, uninstall } from '../actions'
-import { canInstall, catalogUrl, portName, projectUrl } from '../format'
-import { members } from '../match'
-import { getState, hasUpdate, setDiscover, useStore } from '../store'
+import { errorText, recomps } from '../../recomps/api'
+import { ask, askText, confirm, hide, install, play, remove, rename, run, Sheet, showError, showToast, uninstall } from '../../recomps/actions'
+import { canInstall, catalogUrl, portName, projectUrl } from '../../recomps/format'
+import { members } from '../../recomps/match'
+import { getState, hasUpdate, setDiscover, useStore } from '../../recomps/store'
 import { artwork } from './Artwork'
 import { newPlaylist } from './Playlists'
-import { pcItems } from '../pc'
-import { appTabs } from '../nav'
-import { Button } from './ui'
-import type { CatalogApp, Entry, Playlist } from '../types'
+import { pcItems } from './pc'
+import { appTabs } from '../../recomps/nav'
+import { Button, Chip, Field, Icon } from '../../ui'
+import type { CatalogApp, Entry, Playlist } from '../../recomps/types'
 
-export const field = 'rounded-lg border border-white/10 bg-surface-dark px-3 py-2 text-sm text-white focus:border-accent'
-export const Toggle = ({ on, ...props }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) =>
-  <button type="button" aria-pressed={on} {...props} className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? 'bg-accent text-white' : 'bg-white/10 text-gray-300 hover:bg-white/15'}`} />
+export const Toggle = ({ on, onClick, ...props }: { on: boolean; onClick: () => void } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>) =>
+  <Chip on={on} onClick={onClick} {...props} />
 
 export type MenuItem = [string, (() => unknown) | false | undefined]
 export async function menu(title: string, items: MenuItem[]) {
   const shown = items.filter(i => i[1]) as [string, () => unknown][]
   const chosen = await ask<() => unknown>(done => (
-    <Sheet title={title} actions={<Button onClick={() => done()}>Close</Button>}>
+    <div className="p-menus contents"><Sheet title={title} actions={<Button onClick={() => done()}>Close</Button>}>
       <div className="grid grid-cols-2 gap-1.5">
         {shown.map(([label, action]) => <Button key={label} className="!justify-start" onClick={() => done(action)}>{label}</Button>)}
       </div>
-    </Sheet>
+    </Sheet></div>
   ))
   if (chosen) setTimeout(chosen) // after the menu has given the focus back
 }
@@ -71,17 +70,17 @@ function Tags({ keys, done }: { keys: string[]; done: () => void }) {
   }
   const add = (tag: string) => { if (tag.trim()) { change(t => [...t, tag.trim()]); setValue('') } }
   return (
-    <Sheet title={entries.length === 1 ? `Tags for ${portName(entries[0])}` : `Tags for ${entries.length} apps`} actions={<Button onClick={done}>Done</Button>}>
+    <div className="p-menus contents"><Sheet title={entries.length === 1 ? `Tags for ${portName(entries[0])}` : `Tags for ${entries.length} apps`} actions={<Button onClick={done}>Done</Button>}>
       <div className="flex min-h-[1.75rem] flex-wrap gap-1.5">
         {have.map(t => <Toggle key={t} on aria-label={`Remove tag ${t}`} onClick={() => change(all => all.filter(x => x !== t))}>{t} ×</Toggle>)}
-        {!have.length && <span className="text-muted">No tags yet.</span>}
+        {!have.length && <span>No tags yet.</span>}
       </div>
       <form className="flex gap-2" onSubmit={e => { e.preventDefault(); add(value) }}>
-        <input value={value} maxLength={50} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(value) } }} placeholder="New tag" aria-label="New tag" className={`${field} min-w-0 flex-1`} />
-        <Button type="submit" kind="primary">Add</Button>
+        <Field value={value} maxLength={50} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(value) } }} placeholder="New tag" aria-label="New tag" className="min-w-0 flex-1" />
+        <Button type="submit" kind="main">Add</Button>
       </form>
       {others.length > 0 && <div className="flex flex-wrap gap-1.5">{others.slice(0, 30).map(t => <Toggle key={t} on={false} onClick={() => add(t)}>+ {t}</Toggle>)}</div>}
-    </Sheet>
+    </Sheet></div>
   )
 }
 export const editTags = (entries: Entry[]) => ask(done => <Tags keys={entries.map(e => e.key)} done={() => done()} />)
@@ -91,16 +90,16 @@ function ManageTags({ done }: { done: () => void }) {
   const [editing, setEditing] = useState<{ tag: string; name?: string }>() // no name: asking to delete
   const rename = async (from: string, to: string | null) => { if (await run(recomps.renameTag(from, to))) setEditing(undefined) }
   return (
-    <Sheet title="Your tags" actions={<Button onClick={done}>Done</Button>}>
+    <div className="p-menus contents"><Sheet title="Your tags" actions={<Button onClick={done}>Done</Button>}>
       {!allTags(library).length && <p>No tags yet. Add them from an app's menu.</p>}
       {allTags(library).map(tag => (
         <div key={tag} className="flex items-center gap-2">
           {editing?.tag === tag && editing.name !== undefined ? <>
-            <input autoFocus value={editing.name} maxLength={50} aria-label="Tag name" onChange={e => setEditing({ tag, name: e.target.value })}
-              onKeyDown={e => { if (e.key === 'Enter' && editing.name!.trim()) rename(tag, editing.name!.trim()) }} className={`${field} min-w-0 flex-1`} />
-            <Button kind="primary" onClick={() => editing.name!.trim() && rename(tag, editing.name!.trim())}>Save</Button>
+            <Field autoFocus value={editing.name} maxLength={50} aria-label="Tag name" onChange={e => setEditing({ tag, name: e.target.value })}
+              onKeyDown={e => { if (e.key === 'Enter' && editing.name!.trim()) rename(tag, editing.name!.trim()) }} className="min-w-0 flex-1" />
+            <Button kind="main" onClick={() => editing.name!.trim() && rename(tag, editing.name!.trim())}>Save</Button>
           </> : <>
-            <span className="min-w-0 flex-1 truncate text-white">{tag} <span className="text-xs text-muted">{library.filter(e => e.tags?.includes(tag)).length}</span></span>
+            <span className="min-w-0 flex-1 truncate">{tag} <span className="text-xs">{library.filter(e => e.tags?.includes(tag)).length}</span></span>
             <Button onClick={() => setEditing({ tag, name: tag })}>Rename</Button>
             <Button kind={editing?.tag === tag ? 'danger' : 'plain'} onClick={() => (editing?.tag === tag ? rename(tag, null) : setEditing({ tag }))}>
               {editing?.tag === tag ? 'Delete everywhere?' : 'Delete'}
@@ -108,7 +107,7 @@ function ManageTags({ done }: { done: () => void }) {
           </>}
         </div>
       ))}
-    </Sheet>
+    </Sheet></div>
   )
 }
 export const manageTags = () => ask(done => <ManageTags done={() => done()} />)
@@ -118,22 +117,21 @@ function InPlaylists({ keys, done }: { keys: string[]; done: (make?: boolean) =>
   const library = useStore(s => s.library)
   const toggle = (p: Playlist, all: boolean) => run(recomps.savePlaylist({ ...p, keys: all ? p.keys.filter(k => !keys.includes(k)) : [...new Set([...p.keys, ...keys])] }))
   return (
-    <Sheet title="Playlists" actions={<><Button onClick={() => done(true)}>New playlist…</Button><Button kind="primary" onClick={() => done()}>Done</Button></>}>
+    <div className="p-menus contents"><Sheet title="Playlists" actions={<><Button onClick={() => done(true)}>New playlist…</Button><Button kind="main" onClick={() => done()}>Done</Button></>}>
       {!playlists.length && <p>You have no playlists yet.</p>}
       {playlists.map(p => {
         const all = keys.every(k => p.keys.includes(k))
         // In a smart playlist by its rules, not picked by hand: nothing to untick.
         const auto = !all && p.kind === 'smart' && members(p, library).filter(e => keys.includes(e.key)).length === keys.length
         return (
-          <button key={p.id} role="checkbox" aria-checked={all || auto} onClick={() => toggle(p, all)}
-            className="flex w-full items-center gap-3 rounded-lg bg-white/5 px-3 py-2.5 text-left hover:bg-accent/25">
-            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${all || auto ? 'border-accent bg-accent' : 'border-white/30'}`}>{(all || auto) && '✓'}</span>
-            <span className="min-w-0 flex-1 truncate text-white">{p.name}</span>
-            {p.kind === 'smart' && <span className="text-xs text-muted">{auto ? 'by its rules' : 'smart'}</span>}
+          <button key={p.id} role="checkbox" aria-checked={all || auto} onClick={() => toggle(p, all)} className="ui-check flex w-full items-center gap-3 text-left">
+            <span className="w-5 shrink-0">{all || auto ? <Icon name="check" /> : null}</span>
+            <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            {p.kind === 'smart' && <span className="text-xs">{auto ? 'by its rules' : 'smart'}</span>}
           </button>
         )
       })}
-    </Sheet>
+    </Sheet></div>
   )
 }
 export async function appPlaylists(entries: Entry[]) {

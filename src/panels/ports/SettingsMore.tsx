@@ -1,15 +1,14 @@
 // The Settings sections for saves, the look, sound, the controller and resetting.
-import { recomps } from '../api'
-import { run } from '../actions'
-import { bytes, thisOs } from '../format'
-import { loadMusic, next, pause, play, setVolume } from '../music'
-import { setWindow } from '../store'
-import { barButtons } from '../components/bar'
-import { field } from '../components/menus'
-import { Button } from '../components/ui'
+import { recomps } from '../../recomps/api'
+import { run } from '../../recomps/actions'
+import { bytes, thisOs } from '../../recomps/format'
+import { loadMusic, next, pause, play, setVolume } from '../../recomps/music'
+import { setWindow } from '../../recomps/store'
+import { barButtons } from '../../recomps/components/bar'
+import { Button } from '../../ui'
 import { Item, Row, Section, Slider, Switch } from './settingsParts'
-import { buttonNames, padActions, padSource } from '../pure'
-import { captureButton } from '../components/PadCapture'
+import { buttonNames, padActions, padSource } from '../../recomps/pure'
+import { captureButton } from './PadCapture'
 import { useMoreSettings } from '../../core/ports/settings'
 import type { Props } from '../../core/ports/settings'
 
@@ -21,9 +20,9 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
       <Section title="Saves">
         <Row title="Save backups" note="After playing and before updating or uninstalling."><Switch label="Save backups" on={s.backups} set={v => save({ backups: v })} /></Row>
         <Row title="Backups to keep" note="For each app. The oldest go first.">
-          <select value={s.keepBackups} onChange={e => save({ keepBackups: +e.target.value })} aria-label="Backups to keep" className={field}>
+          <span className="ui-choice"><select value={s.keepBackups} onChange={e => save({ keepBackups: +e.target.value })} aria-label="Backups to keep">
             {[...new Set([3, 5, 10, 20, 50, s.keepBackups])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </select></span>
         </Row>
         <Row title="Sync folder" note="Pick a folder that Dropbox, OneDrive or Syncthing copies between your computers, and your saves follow you."
           below={s.syncDir && <Item label={s.syncDir}><Button className="!py-1 !text-xs" onClick={() => save({ syncDir: null })}>Stop syncing</Button></Item>}>
@@ -34,9 +33,9 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
       <Section title="Kept downloads">
         <Row title="Keep downloads" note="Keep checked downloads, so reinstalling works without the internet."><Switch label="Keep downloads" on={s.keepDownloads} set={v => save({ keepDownloads: v })} /></Row>
         <Row title="Size limit">
-          <select value={s.keepDownloadsGb} onChange={e => save({ keepDownloadsGb: +e.target.value })} aria-label="Size limit for kept downloads" className={field}>
+          <span className="ui-choice"><select value={s.keepDownloadsGb} onChange={e => save({ keepDownloadsGb: +e.target.value })} aria-label="Size limit for kept downloads">
             {[...new Set([5, 10, 25, 50, 100, 250, s.keepDownloadsGb])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n} GB</option>)}
-          </select>
+          </select></span>
         </Row>
         <Row title="Space used" note={kept ? `${bytes(kept.bytes)} in ${kept.files} file${kept.files === 1 ? '' : 's'}` : ''}>
           <Button disabled={!kept?.files} onClick={async () => { if (await run(recomps.clearKeptDownloads())) loadKept() }}>Clear</Button>
@@ -57,7 +56,7 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
               <Item key={id} label={label}>
                 <Button className="!px-3 !py-1" aria-label={`Move ${label} left`} disabled={at < 1} onClick={() => moveButton(id, -1)}>←</Button>
                 <Button className="!px-3 !py-1" aria-label={`Move ${label} right`} disabled={at < 0 || at === ids.length - 1} onClick={() => moveButton(id, 1)}>→</Button>
-                {id === 'settings' ? <span className="w-12 text-center text-xs text-muted">Always</span>
+                {id === 'settings' ? <span className="w-12 text-center text-xs ui-row-note">Always</span>
                   : <span className="w-12 text-center"><Switch label={label} on={at >= 0} set={on => setWindow({ bar: on ? [...ids, id] : ids.filter(x => x !== id) })} /></span>}
               </Item>
             )
@@ -71,10 +70,10 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
           {s.musicDir && <Button onClick={() => musicFolder(null)}>Remove</Button>}
         </Row>
         {prefs.music && music.lists.length > 0 && <Row title="Playlist" note="Each folder inside your music folder.">
-          <select value={prefs.musicList ?? ''} aria-label="Playlist" className={field} onChange={async e => { setWindow({ musicList: e.target.value || undefined }); if (await loadMusic()) play() }}>
+          <span className="ui-choice"><select value={prefs.musicList ?? ''} aria-label="Playlist" onChange={async e => { setWindow({ musicList: e.target.value || undefined }); if (await loadMusic()) play() }}>
             <option value="">All music</option>
             {music.lists.map(l => <option key={l} value={l}>{l}</option>)}
-          </select>
+          </select></span>
         </Row>}
         {prefs.music && music.count > 0 && <Row title="Now playing" note={music.name}>
           <Button onClick={() => (music.playing ? pause() : play())}>{music.playing ? 'Pause' : 'Play'}</Button>
@@ -89,7 +88,7 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
         <Row title="Buttons" note="Move an action to another button, for Recomps and Ports only. The two buttons change places."
           below={padActions.map(([i, label]) => (
             <Item key={i} label={label}>
-              <span className="text-sm text-muted">{buttonNames[padSource(i, prefs.binds ?? {}, prefs.swapAB)]}</span>
+              <span className="text-sm ui-row-note">{buttonNames[padSource(i, prefs.binds ?? {}, prefs.swapAB)]}</span>
               <Button className="!py-1 !text-xs" aria-label={`Change the button for ${label}`} onClick={() => captureButton(i, label)}>Change…</Button>
             </Item>
           ))}>
@@ -103,10 +102,10 @@ export function SettingsMore({ settings: s, save, reload }: Props) {
 
       {thisOs() === 'linux' && <Section title="Windows apps">
         <Row title="Proton or Wine" note="Used for Windows builds, unless an app has its own choice under Manage.">
-          <select value={s.runner ?? ''} onChange={e => save({ runner: e.target.value || null })} aria-label="Proton or Wine" className={field}>
+          <span className="ui-choice"><select value={s.runner ?? ''} onChange={e => save({ runner: e.target.value || null })} aria-label="Proton or Wine">
             <option value="">The best one found</option>
             {runners.map(r => <option key={r.path} value={r.path}>{r.name}</option>)}
-          </select>
+          </select></span>
         </Row>
       </Section>}
 

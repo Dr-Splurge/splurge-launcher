@@ -1,7 +1,8 @@
+import { Button } from '../../ui'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { recomps } from '../api'
+import { recomps } from '../../recomps/api'
 
 const resolve = (url: string, base?: string) => { try { return new URL(url, base) } catch { return null } }
 const slugify = (s: string) => s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-')
@@ -60,7 +61,7 @@ export function Viewer({ images, start, close }: { images: string[]; start: numb
   const step = (by: number) => setI(n => (n + by + images.length) % images.length)
   return (
     <div data-gamepad-trap data-gamepad-keys tabIndex={0} ref={el => el?.focus()} role="dialog" aria-label="Picture viewer"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-10"
+      className="p-markdown ui-backdrop fixed inset-0 z-50 flex items-center justify-center p-10"
       onClick={close}
       onKeyDown={e => {
         if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close() }
@@ -68,7 +69,7 @@ export function Viewer({ images, start, close }: { images: string[]; start: numb
         if (e.key === 'ArrowRight') step(1)
       }}>
       <img src={images[i]} alt="" className="max-h-full max-w-full object-contain" />
-      <p className="absolute bottom-3 text-xs text-gray-400">{images.length > 1 && `${i + 1} / ${images.length} · Left / Right · `}Esc to close</p>
+      <p className="absolute bottom-3 text-xs ui-row-note">{images.length > 1 && `${i + 1} / ${images.length} · Left / Right · `}Esc to close</p>
     </div>
   )
 }
@@ -110,19 +111,18 @@ function Find({ body, html }: { body: RefObject<HTMLDivElement | null>; html: st
     return () => window.removeEventListener('keydown', open)
   }, [])
   const step = (by: number) => matches.length && setAt((at + by + matches.length) % matches.length)
-  const button = 'rounded-md bg-white/10 px-2.5 py-1 text-sm hover:bg-white/20 disabled:opacity-40'
   return (
-    <div className="sticky top-0 z-10 mb-3 flex items-center justify-end gap-1.5">
-      <style>{'::highlight(find){background:#7b2fff99;color:#fff}::highlight(find-current){background:#ff6b35;color:#fff}'}</style>
-      <input ref={input} value={query} onChange={e => setQuery(e.target.value)} placeholder="Find on this page (Ctrl+F)" aria-label="Find on this page"
+    <div className="p-markdown sticky top-0 z-10 mb-3 flex items-center justify-end gap-1.5">
+      <style>{'::highlight(find){background:var(--hover);color:var(--ink);text-decoration:underline}::highlight(find-current){background:var(--main);color:var(--main-ink)}'}</style>
+      <span className="ui-field w-56"><input ref={input} value={query} onChange={e => setQuery(e.target.value)} placeholder="Find on this page (Ctrl+F)" aria-label="Find on this page"
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1) }
           if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') }
         }}
-        className="w-56 rounded-lg border border-white/10 bg-surface-dark px-3 py-1 text-sm text-white focus:border-accent" />
-      <span className="w-14 text-center text-xs tabular-nums text-muted" role="status">{query.trim() ? `${matches.length ? at + 1 : 0}/${matches.length}` : ''}</span>
-      <button className={button} disabled={!matches.length} aria-label="Previous match" onClick={() => step(-1)}>↑</button>
-      <button className={button} disabled={!matches.length} aria-label="Next match" onClick={() => step(1)}>↓</button>
+        className="w-full" /></span>
+      <span className="w-14 text-center text-xs tabular-nums ui-row-note" role="status">{query.trim() ? `${matches.length ? at + 1 : 0}/${matches.length}` : ''}</span>
+      <Button size="small" disabled={!matches.length} aria-label="Previous match" onClick={() => step(-1)}>↑</Button>
+      <Button size="small" disabled={!matches.length} aria-label="Next match" onClick={() => step(1)}>↓</Button>
     </div>
   )
 }

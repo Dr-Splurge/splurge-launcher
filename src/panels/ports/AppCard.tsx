@@ -1,17 +1,16 @@
 import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ago, aiName, osName, typeName } from '../format'
+import { ago, aiName, osName, typeName } from '../../recomps/format'
 import { Picture, shapes } from './Picture'
-import { Rating } from './Rating'
+
 import { AppState } from './AppState'
 import { catalogMenu } from './menus'
-import { MoreIcon } from './Icons'
-import { Button } from './ui'
-import { install, play } from '../actions'
-import { canInstall } from '../format'
-import { useStore } from '../store'
+import { Badge, Icon, IconButton, Rating } from '../../ui'
+import { install, play } from '../../recomps/actions'
+import { canInstall } from '../../recomps/format'
+import { useStore } from '../../recomps/store'
 import { useConsoleName } from './Filters'
-import type { CatalogApp, Entry } from '../types'
+import type { CatalogApp, Entry } from '../../recomps/types'
 
 export const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-2 gap-y-4 -mx-2'
 // Off-screen cards are skipped when painting; the padding keeps the focus ring inside the card.
@@ -49,31 +48,31 @@ export const AppCard = memo(function AppCard({ app, entry, selected, selecting, 
     openApp(app.slug, from)
   }
   return (
-    <div className={cardClass} onContextMenu={e => { e.preventDefault(); catalogMenu(app, entry, () => openApp(app.slug, e.currentTarget)) }}>
-      <button data-focus-id={app.slug} data-app={app.slug} aria-pressed={selecting ? !!selected : undefined} onClick={e => open(e.currentTarget)} className="block w-full rounded-xl text-left">
+    <div className={`p-card ${cardClass}`} onContextMenu={e => { e.preventDefault(); catalogMenu(app, entry, () => openApp(app.slug, e.currentTarget)) }}>
+      <button data-focus-id={app.slug} data-app={app.slug} aria-pressed={selecting ? !!selected : undefined} onClick={e => open(e.currentTarget)} className="ui-tile !w-full">
         {onToggle && <span data-fav hidden onClick={e => { e.stopPropagation(); onToggle(app) }} />}
-        <div className={`relative ${look?.wide ? shapes.wide : shapes.box} overflow-hidden rounded-xl border ${selected ? 'border-accent ring-2 ring-accent' : 'border-white/10'}`}>
+        <div className={`ui-tile-art relative ${look?.wide ? shapes.wide : shapes.box}`}>
           <Picture entry={entry} app={app} kind={look?.wide ? 'wide' : 'box'} name={app.projectName} className="h-full w-full" />
-          {selecting && <span className={`absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md border-2 text-sm font-bold ${selected ? 'border-accent bg-accent' : 'border-white/70 bg-black/60'}`}>{selected && '✓'}</span>}
+          {selecting && <Badge tone="info" className="absolute left-1.5 top-1.5 h-6 w-6 justify-center">{selected ? <Icon name="check" /> : null}</Badge>}
           <div className="absolute right-1.5 top-1.5 flex flex-wrap justify-end gap-1">
-            {show('systems') && app.supportedOS?.filter(o => o !== 'unknown').map(o => <span key={o} className="rounded bg-black/70 px-1 text-[0.6rem] font-semibold text-white">{o === 'windows' ? 'Win' : osName[o]}</span>)}
+            {show('systems') && app.supportedOS?.filter(o => o !== 'unknown').map(o => <Badge key={o} tone="info">{o === 'windows' ? 'Win' : osName[o]}</Badge>)}
           </div>
           {show('labels') && labels.length > 0 && (
-            <div className="absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/90 to-transparent px-2 pb-1.5 pt-6 text-[0.65rem] font-bold uppercase tracking-wider">
-              {labels.map(l => <span key={l} className={l === 'Easy setup' ? 'text-accent' : 'text-white/80'}>{l}</span>)}
+            <div className="absolute inset-x-1.5 bottom-1.5 flex flex-col items-start gap-1">
+              {labels.map(l => <Badge key={l} tone={l === 'Easy setup' ? 'good' : 'info'}>{l}</Badge>)}
             </div>
           )}
         </div>
-        {show('kind') && <p className={`mt-2 ${line} text-[0.65rem] font-semibold uppercase tracking-wider text-muted`}>{[typeName[app.projectType ?? ''], console].filter(Boolean).join(' · ') || ' '}</p>}
-        <p className={`${show('kind') ? '' : 'mt-2 '}${line} text-sm font-bold`}>{app.projectName}</p>
-        {show('game') && <p className={`${line} text-xs text-gray-400`}>{game}</p>}
+        {show('kind') && <p className={`ui-tile-sub mt-2 ${line} uppercase`}>{[typeName[app.projectType ?? ''], console].filter(Boolean).join(' · ') || ' '}</p>}
+        <p className={`ui-tile-title ${show('kind') ? '' : 'mt-2 '}${line}`}>{app.projectName}</p>
         {show('verdict') && <Rating app={app} className="mt-1" />}
-        {show('updated') && <p className={`${line} text-xs text-muted`}>{released ? `Updated ${ago(released)}` : ' '}</p>}
+        {show('game') && <p className={`ui-tile-sub ${line}`}>{game}</p>}
+        {show('updated') && <p className={`ui-tile-sub ${line}`}>{released ? `Updated ${ago(released)}` : ' '}</p>}
       </button>
       <div className="mt-2 flex gap-1.5">
         <div className="min-w-0 flex-1"><AppState app={app} entry={entry} slug={app.slug} /></div>
-        <Button className="shrink-0 !px-2 !py-1.5" aria-label={`Menu for ${app.projectName}`}
-          onClick={e => { const from = e.currentTarget; catalogMenu(app, entry, () => openApp(app.slug, from), onToggle && !selecting ? [['Select', () => onToggle(app)]] : []) }}><MoreIcon /></Button>
+        <IconButton icon="more" className="shrink-0" label={`Menu for ${app.projectName}`}
+          onClick={e => { const from = e.currentTarget; catalogMenu(app, entry, () => openApp(app.slug, from), onToggle && !selecting ? [['Select', () => onToggle(app)]] : []) }} />
       </div>
     </div>
   )
