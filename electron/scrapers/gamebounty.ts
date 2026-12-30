@@ -2,24 +2,26 @@ import * as cheerio from 'cheerio'
 import { fetchPage, pageImages } from './http'
 import type { Scraper, SearchResult, GamePage, HomepageSection } from './types'
 
+const BASE = 'https://gamebounty.st'
+
 export const gamebounty: Scraper = {
   name: 'GameBounty',
-  baseUrl: 'https://gamebounty.world',
+  baseUrl: BASE,
 
   async search(query: string): Promise<SearchResult[]> {
-    const html = await fetchPage(`https://gamebounty.world/search?q=${encodeURIComponent(query)}`)
+    const html = await fetchPage(`${BASE}/search?q=${encodeURIComponent(query)}`)
     const results = parseGames(html)
     if (results.length) return results
-    const mainHtml = await fetchPage('https://gamebounty.world')
+    const mainHtml = await fetchPage(BASE)
     return parseGames(mainHtml, query)
   },
 
   async listPage(page: number): Promise<SearchResult[]> {
-    return parseGames(await fetchPage(`https://gamebounty.world/?page=${page}`))
+    return parseGames(await fetchPage(`${BASE}/?page=${page}`))
   },
 
   async getHomepage(): Promise<HomepageSection[]> {
-    const html = await fetchPage('https://gamebounty.world')
+    const html = await fetchPage(BASE)
     const games = parseGames(html)
     return [{ label: 'Latest Games', games }]
   },
@@ -42,7 +44,8 @@ export const gamebounty: Scraper = {
       const href = $a.attr('href') || ''
       const label = $a.text().trim()
       if (isDownloadLink(href, label)) {
-        download_links.push({ label: label || 'Download', url: href, host: extractHost(href) })
+        const full = href.startsWith('/') ? `${BASE}${href}` : href
+        download_links.push({ label: label || 'Download', url: full, host: extractHost(full) })
       }
     })
 
@@ -66,7 +69,7 @@ function parseGames(html: string, query?: string): SearchResult[] {
     if (!title || title.length < 3) return
 
     const image_url = $img.attr('src') || null
-    const url = href.startsWith('http') ? href : `https://gamebounty.world${href}`
+    const url = href.startsWith('http') ? href : `${BASE}${href}`
 
     if (seen.has(url)) return
     seen.add(url)
@@ -80,8 +83,10 @@ function parseGames(html: string, query?: string): SearchResult[] {
 }
 
 function isDownloadLink(href: string, label: string): boolean {
+  if (/\/api\/dl\//.test(href)) return true
   const hosts = ['mega.nz', 'mediafire.com', 'gofile.io', '1fichier.com', 'pixeldrain.com',
-    'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com']
+    'buzzheavier.com', 'datanodes.to', 'qiwi.gg', 'krakenfiles.com', 'filesyard.com',
+    'dropdrive.rip', 'vikingfile.com', 'megadb.net', 'filekeeper']
   const combined = (href + ' ' + label).toLowerCase()
   return hosts.some(h => combined.includes(h)) || /download/i.test(label)
 }
