@@ -13,8 +13,6 @@ export const FMHY_FALLBACK: FmhySite[] = [
   { name: 'Kryoto', url: 'https://kryo.to/' },
   { name: 'SteamUnderground', url: 'https://steamunderground.net/' },
   { name: 'GOG Revived', url: 'https://gog-rev.com/' },
-  { name: 'Online Fix', url: 'https://online-fix.me/' },
-  { name: 'ZeiGames', url: 'https://zeigames.com/' },
   { name: 'Ova Games', url: 'https://www.ovagames.com/' },
 ]
 
@@ -24,7 +22,7 @@ export function parseFmhy(md: string): FmhySite[] {
   const out: FmhySite[] = []
   for (const m of section.matchAll(/^\* ⭐ \*\*\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\*\*/gm)) {
     const name = m[1].replace(/[​-‍⁠﻿]/g, '').trim()
-    if (/forum|search/i.test(name + ' ' + m[2])) continue
+    if (/forum|search|online-fix|zeigames/i.test(name + ' ' + m[2])) continue
     out.push({ name, url: m[2] })
   }
   return out

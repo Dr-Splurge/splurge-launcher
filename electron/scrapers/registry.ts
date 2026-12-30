@@ -5,7 +5,6 @@ import { astralgames } from './astralgames'
 import { gamebounty } from './gamebounty'
 import { ankergames } from './ankergames'
 import { kryoto } from './kryoto'
-import { onlinefix } from './onlinefix'
 import { createGenericScraper } from './generic'
 import type { FmhySite } from './fmhy'
 
@@ -14,7 +13,7 @@ const host = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 // Sites with their own scraper; any other starred FMHY site gets the generic one.
 const KNOWN: Record<string, [string, Scraper]> = Object.fromEntries(
   ([['ovagames', ovagames], ['steamrip', steamrip], ['astralgames', astralgames], ['gamebounty', gamebounty],
-    ['ankergames', ankergames], ['kryoto', kryoto], ['onlinefix', onlinefix]] as [string, Scraper][])
+    ['ankergames', ankergames], ['kryoto', kryoto]] as [string, Scraper][])
     .map(([key, s]) => [host(s.baseUrl), [key, s]]))
 
 export class ScraperRegistry {

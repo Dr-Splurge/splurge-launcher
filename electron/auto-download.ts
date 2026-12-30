@@ -71,11 +71,50 @@ export const PAGE_STEPS: { match: RegExp; script: string }[] = [
     })()`,
   },
   {
-    // AnkerGames: press the "Direct download" button; its next page has a human check the user does.
+    // AnkerGames game page: call generateDownloadUrl to get the signed download link, then navigate there.
+    // AnkerGames download page (/download/...): after the Turnstile check, click the download button.
     match: /(^|\.)ankergames\.net$/,
-    script: `(() => {
-      const b = document.querySelector('[x-on\\\\:click\\\\.prevent^="generateDownloadUrl"], [\\\\@click\\\\.prevent^="generateDownloadUrl"]')
-      if (b) b.click()
+    script: `(async () => {
+      if (location.pathname.startsWith('/download')) {
+        const guide = () => {
+          const cf = document.querySelector('.ag-turnstile, iframe[src*="turnstile"], .cf-turnstile, [id*="turnstile"]')
+          if (!cf || document.getElementById('ag-pad-hint')) return
+          cf.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          const box = document.createElement('div')
+          box.id = 'ag-pad-hint'
+          box.style.cssText = 'position:relative;margin:16px auto;max-width:420px;text-align:center'
+          box.innerHTML = '<div style="border:3px solid #e94560;border-radius:12px;padding:12px;animation:ag-glow 1.5s ease-in-out infinite;margin-bottom:8px">' +
+            '<style>@keyframes ag-glow{0%,100%{box-shadow:0 0 8px #e9456066}50%{box-shadow:0 0 20px #e94560cc}}</style></div>' +
+            '<div style="color:#eee;font:600 15px sans-serif;background:#000c;border-radius:999px;padding:8px 20px;display:inline-block">' +
+            '\\u24B6 Tick the box, then the download starts by itself</div>'
+          const wrapper = box.firstElementChild
+          cf.parentNode.insertBefore(box, cf)
+          wrapper.appendChild(cf)
+        }
+        for (let i = 0; i < 30; i++) {
+          const el = document.querySelector('.download-page')
+          const ad = el?.__x?.$data || el?._x_dataStack?.[0]
+          if (ad?.state === 'ready' || ad?.state === 'downloading') {
+            if (ad.handleDownloadClick) ad.handleDownloadClick()
+            return null
+          }
+          if (i === 2) guide()
+          await new Promise(r => setTimeout(r, 1000))
+        }
+        return null
+      }
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.content || ''
+      const btn = document.querySelector('.download-button')
+      if (!btn) return null
+      const m = [...btn.attributes].find(a => a.value.includes('generateDownloadUrl'))?.value?.match(/generateDownloadUrl\\((\\d+)\\)/)
+      if (!m) return null
+      const r = await fetch('/generate-download-url/' + m[1], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+        body: '{}'
+      })
+      const data = await r.json()
+      if (data.success && data.download_url) return data.download_url
       return null
     })()`,
   },
